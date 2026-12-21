@@ -15,8 +15,11 @@ export const OFFER_ICONS: readonly OfferIcon[] = ["megaphone", "tag", "sparkles"
 export type OfferAudience =
   | { kind: "all" }
   | { kind: "areas"; areaIds: string[] }
-  /** Customers whose current plan includes one of these items. */
-  | { kind: "items"; itemIds: string[] };
+  /** Customers the owner picked by name. Capped at MAX_OFFER_CUSTOMERS so the offer doc stays small. */
+  | { kind: "customers"; customerIds: string[] };
+
+/** Most customers one offer can name (about 20 chars each, far inside the 1 MiB doc limit; also keeps the picker usable). */
+export const MAX_OFFER_CUSTOMERS = 200;
 
 export interface Offer {
   businessId: string;
@@ -42,7 +45,6 @@ export interface Offer {
 export interface AudienceMember {
   customerId: string;
   areaId: string | null;
-  itemIds: string[];
 }
 
 export function audienceMatches(a: OfferAudience, m: AudienceMember): boolean {
@@ -51,8 +53,10 @@ export function audienceMatches(a: OfferAudience, m: AudienceMember): boolean {
       return true;
     case "areas":
       return m.areaId != null && a.areaIds.includes(m.areaId);
-    case "items":
-      return m.itemIds.some((i) => a.itemIds.includes(i));
+    case "customers":
+      return a.customerIds.includes(m.customerId);
+    default:
+      return false; // an older or unknown audience (for example the retired "items") shows to nobody
   }
 }
 
@@ -88,7 +92,8 @@ export function offerProblem(f: { title: string; validTill: string; startsAt: Da
   if (f.validTill < istDay(now)) return "Valid till is in the past.";
   if (istDay(f.startsAt) > f.validTill) return "Valid till is before the start.";
   if (f.audience.kind === "areas" && f.audience.areaIds.length === 0) return "Pick at least one society.";
-  if (f.audience.kind === "items" && f.audience.itemIds.length === 0) return "Pick at least one item.";
+  if (f.audience.kind === "customers" && f.audience.customerIds.length === 0) return "Pick at least one customer.";
+  if (f.audience.kind === "customers" && f.audience.customerIds.length > MAX_OFFER_CUSTOMERS) return `Pick at most ${MAX_OFFER_CUSTOMERS} customers.`;
   return null;
 }
 

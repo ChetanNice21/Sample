@@ -245,10 +245,10 @@ export default function BackupPage() {
     <section className={card}>
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-row font-semibold">Back up when the app opens</h2>
-          <p className="text-caption text-muted-foreground">Once a day, the first time you open DoorDelee</p>
+          <h2 className="text-row font-semibold">Back up on open</h2>
+          <p className="text-caption text-muted-foreground">Automatic, once a day: the first time you open DoorDelee</p>
         </div>
-        <Toggle checked={base.backup.onOpen} onChange={(v) => void toggleOnOpen(v)} label="Back up when the app opens" />
+        <Toggle checked={base.backup.onOpen} onChange={(v) => void toggleOnOpen(v)} label="Back up on open" />
       </div>
       <p className="text-caption text-muted-foreground">Keeps the last 30 daily backups and one a month for 12 months.</p>
     </section>

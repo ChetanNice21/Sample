@@ -1,27 +1,30 @@
 import { describe, expect, it } from "vitest";
-import { audienceCount, audienceMatches, istInstant, offerProblem, offerShareText, offerStatus, offerVisible, type AudienceMember, type OfferAudience } from "./index";
+import { MAX_OFFER_CUSTOMERS, audienceCount, audienceMatches, istInstant, offerProblem, offerShareText, offerStatus, offerVisible, type AudienceMember, type OfferAudience } from "./index";
 
-const m = (over: Partial<AudienceMember> = {}): AudienceMember => ({ customerId: "c1", areaId: "a1", itemIds: ["milk"], ...over });
+const m = (over: Partial<AudienceMember> = {}): AudienceMember => ({ customerId: "c1", areaId: "a1", ...over });
 
 describe("audience selection", () => {
-  it("all matches everyone", () => expect(audienceMatches({ kind: "all" }, m({ areaId: null, itemIds: [] }))).toBe(true));
+  it("all matches everyone", () => expect(audienceMatches({ kind: "all" }, m({ areaId: null }))).toBe(true));
   it("areas match by area only; a customer with no area never matches", () => {
     const a: OfferAudience = { kind: "areas", areaIds: ["a1", "a2"] };
     expect(audienceMatches(a, m())).toBe(true);
     expect(audienceMatches(a, m({ areaId: "a3" }))).toBe(false);
     expect(audienceMatches(a, m({ areaId: null }))).toBe(false);
   });
-  it("items match when the plan has any of the items", () => {
-    const a: OfferAudience = { kind: "items", itemIds: ["ghee", "paneer"] };
-    expect(audienceMatches(a, m())).toBe(false);
-    expect(audienceMatches(a, m({ itemIds: ["milk", "paneer"] }))).toBe(true);
-    expect(audienceMatches({ kind: "items", itemIds: [] }, m())).toBe(false);
+  it("selected customers match by id only", () => {
+    const a: OfferAudience = { kind: "customers", customerIds: ["c1", "c9"] };
+    expect(audienceMatches(a, m())).toBe(true);
+    expect(audienceMatches(a, m({ customerId: "c2" }))).toBe(false);
+    expect(audienceMatches({ kind: "customers", customerIds: [] }, m())).toBe(false);
+  });
+  it("a retired or unknown audience kind shows to nobody", () => {
+    expect(audienceMatches({ kind: "items", itemIds: ["milk"] } as unknown as OfferAudience, m())).toBe(false);
   });
   it("reach counts only matching customers", () => {
-    const list = [m(), m({ customerId: "c2", areaId: "a2" }), m({ customerId: "c3", areaId: "a3", itemIds: [] })];
+    const list = [m(), m({ customerId: "c2", areaId: "a2" }), m({ customerId: "c3", areaId: "a3" })];
     expect(audienceCount({ kind: "all" }, list)).toBe(3);
     expect(audienceCount({ kind: "areas", areaIds: ["a1", "a2"] }, list)).toBe(2);
-    expect(audienceCount({ kind: "items", itemIds: ["milk"] }, list)).toBe(2);
+    expect(audienceCount({ kind: "customers", customerIds: ["c1", "c3", "zz"] }, list)).toBe(2);
   });
 });
 
@@ -53,7 +56,10 @@ describe("scheduling", () => {
     expect(offerProblem({ ...ok, validTill: "2026-12-26" }, now)).toMatch(/before the start/);
     expect(offerProblem({ ...ok, startsAt: now, validTill: "2026-12-19" }, now)).toMatch(/past/);
     expect(offerProblem({ ...ok, audience: { kind: "areas", areaIds: [] } }, now)).toMatch(/society/);
-    expect(offerProblem({ ...ok, audience: { kind: "items", itemIds: [] } }, now)).toMatch(/item/);
+    expect(offerProblem({ ...ok, audience: { kind: "customers", customerIds: [] } }, now)).toMatch(/customer/);
+    const many = Array.from({ length: MAX_OFFER_CUSTOMERS + 1 }, (_, i) => `c${i}`);
+    expect(offerProblem({ ...ok, audience: { kind: "customers", customerIds: many.slice(0, MAX_OFFER_CUSTOMERS) } }, now)).toBeNull();
+    expect(offerProblem({ ...ok, audience: { kind: "customers", customerIds: many } }, now)).toMatch(/at most/);
   });
 });
 

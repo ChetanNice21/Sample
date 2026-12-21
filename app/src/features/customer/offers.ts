@@ -1,4 +1,4 @@
-import { latestPlans, offerQueryBound, offerVisible, type AudienceMember, type Customer } from "@doordelee/shared";
+import { offerQueryBound, offerVisible, type AudienceMember, type Customer } from "@doordelee/shared";
 import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from "firebase/firestore";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toOfferRow, type OfferRow } from "@/features/offers/data";
@@ -13,7 +13,7 @@ const HOUR_MS = 3_600_000;
 
 /**
  * The customer's offers: per vendor, the latest 10 that have started (query `startsAt <= now`, which the rules
- * require), filtered here by valid-till, audience (society or plan items) and mute. One listener per vendor while the
+ * require), filtered here by valid-till, audience (society or selected customers) and mute. One listener per vendor while the
  * customer app is open, plus one read of the customer's own doc for their society. The listener restarts once an hour
  * so offers that start while the app stays open appear; a refused query (device clock ahead) retries further back.
  */
@@ -54,10 +54,8 @@ export function useCustomerOffers(vendors: VendorData[], uid: string, now: Date,
   }, [key, uid, hour]);
 
   return useMemo(() => {
-    const day = new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
     return vendors.flatMap((v) => {
-      const plans = latestPlans(v.plans, day).get(v.customerId);
-      const m: AudienceMember = { customerId: v.customerId, areaId: area[v.bid] ?? null, itemIds: (plans?.items ?? []).map((l) => l.itemId) };
+      const m: AudienceMember = { customerId: v.customerId, areaId: area[v.bid] ?? null };
       return (raw[v.bid] ?? []).filter((o) => offerVisible(o, m, now, muted.has(v.bid))).map((o) => ({ ...o, bid: v.bid }));
     });
   }, [vendors, raw, area, now, muted]);

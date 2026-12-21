@@ -40,7 +40,7 @@ export default function OfferDetailPage() {
   if (offer === null) return <div className="h-40 animate-pulse rounded-[16px] bg-surface2" aria-busy />;
   if (offer === "error") return <EmptyState title="Offer not found" body="It may have been deleted." action={<Button onClick={back}>Back to offers</Button>} />;
   const status = offerStatus(offer, now);
-  const aud = (a: OfferAudience) => (a.kind === "all" ? "All customers" : a.kind === "areas" ? `Societies: ${a.areaIds.map((x) => base.areas.find((y) => y.id === x)?.name ?? "Removed").join(", ")}` : `Customers with ${a.itemIds.map((x) => base.items.find((y) => y.id === x)?.name ?? "an item").join(", ")}`);
+  const aud = (a: OfferAudience) => (a.kind === "all" ? "All customers" : a.kind === "areas" ? `Societies: ${a.areaIds.map((x) => base.areas.find((y) => y.id === x)?.name ?? "Removed").join(", ")}` : a.kind === "customers" ? `${a.customerIds.length} selected customer${a.customerIds.length === 1 ? "" : "s"}` : "Earlier audience");
   const share = whatsappUrl(offerShareText(base.name, offer, nice(offer.validTill), location.origin));
 
   return (

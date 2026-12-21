@@ -767,6 +767,11 @@ describe("Phase 2 Step 5: plan change, one-time orders, holidays, Not received",
       await assertFails(setDoc(doc(db(OWNER), "businesses/b1/offers/o2"), offer({ title: "" })));
       await assertFails(setDoc(doc(db(OWNER), "businesses/b1/offers/o2"), offer({ color: "pink" })));
       await assertFails(setDoc(doc(db(OWNER), "businesses/b1/offers/o2"), offer({ audience: { kind: "everyone" } })));
+      await assertFails(setDoc(doc(db(OWNER), "businesses/b1/offers/o2"), offer({ audience: { kind: "items", itemIds: ["i1"] } }))); // retired
+      await assertSucceeds(setDoc(doc(db(OWNER), "businesses/b1/offers/o4"), offer({ audience: { kind: "customers", customerIds: ["c1", "c2"] } })));
+      await assertFails(setDoc(doc(db(OWNER), "businesses/b1/offers/o5"), offer({ audience: { kind: "customers", customerIds: Array.from({ length: 201 }, (_, i) => `c${i}`) } })));
+      await assertFails(setDoc(doc(db(OWNER), "businesses/b1/offers/o5"), offer({ audience: { kind: "customers", customerIds: "c1" } })));
+      await assertSucceeds(deleteDoc(doc(db(OWNER), "businesses/b1/offers/o4")));
       await assertFails(setDoc(doc(db(OWNER), "businesses/b1/offers/o2"), offer({ validTill: "tomorrow" })));
       await assertFails(setDoc(doc(db(OWNER2), "businesses/b1/offers/o2"), offer())); // another vendor
       await assertFails(setDoc(doc(db(OWNER), "businesses/b2/offers/o2"), offer({ businessId: "b2" }))); // not their business

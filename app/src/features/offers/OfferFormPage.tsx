@@ -1,6 +1,6 @@
-import { audienceCount, formatMinutes, istInstant, offerProblem, OFFER_COLORS, OFFER_ICONS, type AudienceMember, type OfferAudience, type OfferColor, type OfferIcon, today as todayKey, tomorrow as tomorrowKey } from "@doordelee/shared";
+import { audienceCount, formatMinutes, MAX_OFFER_CUSTOMERS, istInstant, offerProblem, OFFER_COLORS, OFFER_ICONS, type OfferAudience, type OfferColor, type OfferIcon, today as todayKey, tomorrow as tomorrowKey } from "@doordelee/shared";
 import { format, parseISO } from "date-fns";
-import { ArrowLeft, Clock, Send } from "lucide-react";
+import { ArrowLeft, Check, Clock, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -15,9 +15,10 @@ import { Input } from "@/components/ui/input";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import { useOwner } from "@/features/owner/owner-context";
 import { cn } from "@/lib/utils";
-import { createOffer, loadMembers } from "./data";
+import { createOffer, loadMembers, type PickMember } from "./data";
 
 const card = "flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4";
+const PAGE = 20;
 const nice = (d: string) => format(parseISO(d), "EEE d MMM");
 const toMinutes = (hhmm: string) => {
   const [h = 0, m = 0] = hhmm.split(":").map(Number);
@@ -26,7 +27,7 @@ const toMinutes = (hhmm: string) => {
 
 /**
  * OFC_m / OFC_d: create an offer. Text, colour and icon only (no image upload on the free plan). Audience: everyone,
- * chosen societies, or customers whose plan has a chosen item. Send now or schedule: the customer app and the rules
+ * chosen societies, or customers picked by name (up to 200). Send now or schedule: the customer app and the rules
  * both hold an offer back until its start time. Results come from one small view doc per customer.
  */
 export default function OfferFormPage() {
@@ -45,24 +46,28 @@ export default function OfferFormPage() {
   const [validTill, setValidTill] = useState(tomorrow);
   const [kind, setKind] = useState<OfferAudience["kind"]>("all");
   const [areaIds, setAreaIds] = useState<string[]>([]);
-  const [itemIds, setItemIds] = useState<string[]>([]);
+  const [customerIds, setCustomerIds] = useState<string[]>([]);
+  const [find, setFind] = useState("");
+  const [shown, setShown] = useState(PAGE);
   const [when, setWhen] = useState<"now" | "later">("now");
   const [date, setDate] = useState(tomorrow);
   const [time, setTime] = useState("07:00");
-  const [members, setMembers] = useState<AudienceMember[] | null>(null);
+  const [members, setMembers] = useState<PickMember[] | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
-    loadMembers(base.bid, kind === "items")
+    loadMembers(base.bid)
       .then((m) => live && setMembers(m))
       .catch(() => live && setMembers([]));
     return () => {
       live = false;
     };
-  }, [base.bid, kind]);
+  }, [base.bid]);
 
-  const audience: OfferAudience = kind === "all" ? { kind } : kind === "areas" ? { kind, areaIds } : { kind, itemIds };
+  const audience: OfferAudience = kind === "all" ? { kind } : kind === "areas" ? { kind, areaIds } : { kind, customerIds };
+  const q = find.trim().toLowerCase();
+  const matches = (members ?? []).filter((c) => !q || `${c.name} ${c.sub}`.toLowerCase().includes(q));
   const reach = members ? audienceCount(audience, members) : null;
   const startsAt = when === "now" ? null : istInstant(date, toMinutes(time));
   const problem = offerProblem({ title, validTill, startsAt: startsAt ?? new Date(), audience });
@@ -132,20 +137,33 @@ export default function OfferFormPage() {
         <h2 className="font-display text-section">Who gets it</h2>
         <p className="text-caption text-muted-foreground">Only your own customers</p>
       </div>
-      <SegmentedControl label="Audience" value={kind} onChange={setKind} options={[{ value: "all", label: "All" }, { value: "areas", label: "Societies" }, { value: "items", label: "By item" }]} />
+      <SegmentedControl label="Audience" value={kind} onChange={setKind} options={[{ value: "all", label: "All" }, { value: "areas", label: "Societies" }, { value: "customers", label: "Selected customers" }]} />
       {kind === "areas" && (
         <ChipGroup label="Societies">
           {base.areas.map((a) => <Chip key={a.id} selected={areaIds.includes(a.id)} onClick={() => toggle(areaIds, setAreaIds, a.id)}>{a.name}</Chip>)}
           {base.areas.length === 0 && <p className="text-caption text-muted-foreground">Add societies in Settings first.</p>}
         </ChipGroup>
       )}
-      {kind === "items" && (
-        <>
-          <ChipGroup label="Items">
-            {base.items.filter((i) => i.active).map((i) => <Chip key={i.id} selected={itemIds.includes(i.id)} onClick={() => toggle(itemIds, setItemIds, i.id)}>{i.name}</Chip>)}
-          </ChipGroup>
-          <p className="text-meta text-muted-foreground">Customers whose regular order includes the item.</p>
-        </>
+      {kind === "customers" && (
+        <div className="flex flex-col gap-2">
+          <Input type="search" aria-label="Search customers" placeholder="Search by name, flat or phone" value={find} onChange={(e) => { setFind(e.target.value); setShown(PAGE); }} />
+          <ul className="flex flex-col divide-y divide-border rounded-[12px] border border-border" aria-label="Customers">
+            {matches.slice(0, shown).map((c) => {
+              const on = customerIds.includes(c.customerId);
+              return (
+                <li key={c.customerId}>
+                  <button type="button" aria-pressed={on} disabled={!on && customerIds.length >= MAX_OFFER_CUSTOMERS} onClick={() => toggle(customerIds, setCustomerIds, c.customerId)} className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left disabled:opacity-50">
+                    <span className={cn("grid size-6 shrink-0 place-items-center rounded-md border-2", on ? "border-primary bg-primary text-primary-foreground" : "border-border")}>{on && <Check className="size-4" aria-hidden />}</span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-label font-bold">{c.name}</span>{c.sub && <span className="block truncate text-caption text-muted-foreground">{c.sub}</span>}</span>
+                  </button>
+                </li>
+              );
+            })}
+            {members && matches.length === 0 && <li className="px-3 py-3 text-caption text-muted-foreground">No customers match.</li>}
+          </ul>
+          {matches.length > shown && <Button variant="outline" onClick={() => setShown(shown + PAGE)}>Show more ({matches.length - shown} left)</Button>}
+          <p className="text-meta text-muted-foreground">{customerIds.length} of {MAX_OFFER_CUSTOMERS} selected. One offer can name up to {MAX_OFFER_CUSTOMERS} customers; use Societies or All for more.</p>
+        </div>
       )}
       <p className="text-label font-bold text-primary" aria-live="polite">{reach == null ? "Counting customers…" : `Reaches ${reach} customer${reach === 1 ? "" : "s"}`}</p>
     </section>

@@ -1,4 +1,4 @@
-import { latestPlans, type AudienceMember, type Customer, type Offer, type OfferAudience, type OfferColor, type OfferIcon, type Plan } from "@doordelee/shared";
+import { type AudienceMember, type Customer, type Offer, type OfferAudience, type OfferColor, type OfferIcon } from "@doordelee/shared";
 import { collection, doc, getCountFromServer, getDocs, limit, orderBy, query, serverTimestamp, setDoc, startAfter, Timestamp, updateDoc, where, deleteDoc, type QueryDocumentSnapshot } from "firebase/firestore";
 import { MINUTE, readCache } from "@/lib/cache";
 import { db } from "@/lib/firebase";
@@ -71,20 +71,24 @@ export function createOffer(bid: string, f: OfferForm): string {
 export const endOffer = (bid: string, id: string, yesterday: string) => updateDoc(doc(db, "businesses", bid, "offers", id), { validTill: yesterday });
 export const deleteOffer = (bid: string, id: string) => deleteDoc(doc(db, "businesses", bid, "offers", id));
 
+/** A customer as the audience check and the picker need them. */
+export interface PickMember extends AudienceMember {
+  name: string;
+  /** Second line in the picker: society and flat, or the phone. */
+  sub: string;
+}
+
 /**
- * Everyone who could get an offer, for "Reaches N customers". One read per customer, cached for 5 minutes. Item
- * audiences also need the current plans (one read per plan version): loaded only when that audience is picked.
+ * Everyone who could get an offer, for "Reaches N customers" and the "Selected customers" picker. One read per
+ * customer (up to 1000), cached for 5 minutes. No plans are read any more (the item audience is gone).
  */
-export function loadMembers(bid: string, withItems: boolean): Promise<AudienceMember[]> {
-  return readCache.get(`offerMembers:${bid}:${withItems}`, 5 * MINUTE, async () => {
-    const [cs, ps] = await Promise.all([
-      getDocs(query(col(bid, "customers"), limit(1000))),
-      withItems ? getDocs(query(col(bid, "plans"), limit(3000))) : Promise.resolve(null),
-    ]);
-    const plans = ps ? latestPlans(ps.docs.map((d) => d.data() as Plan), new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10)) : new Map<string, Plan>();
+export function loadMembers(bid: string): Promise<PickMember[]> {
+  return readCache.get(`offerMembers:${bid}`, 5 * MINUTE, async () => {
+    const cs = await getDocs(query(col(bid, "customers"), limit(1000)));
     return cs.docs
       .map((d) => ({ id: d.id, c: d.data() as Customer }))
       .filter((x) => x.c.status !== "removed")
-      .map((x) => ({ customerId: x.id, areaId: x.c.areaId, itemIds: (plans.get(x.id)?.items ?? []).map((l) => l.itemId) }));
+      .map((x) => ({ customerId: x.id, areaId: x.c.areaId, name: x.c.name, sub: [x.c.flat ?? x.c.houseNo, x.c.phone].filter(Boolean).join(" · ") }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   });
 }

@@ -1,6 +1,6 @@
 # Rules and indexes to paste (final list after Phase 2)
 
-One clean list for the Firebase console. **Last changed: Phase 2 Step 8** (credit-the-day freeze). This replaces the
+One clean list for the Firebase console. **Last changed: Phase 2 follow-up** (offer audience "customers", max 200 ids; earlier: Step 8 credit-the-day freeze). This replaces the
 step-by-step running list (Phase 2 Steps 1-7); git history has it.
 
 `firestore.rules` and `firestore.indexes.json` in git are the source of truth. The copy below is the same file at the
@@ -62,6 +62,7 @@ time of writing; if they ever differ, paste the file. No Firebase CLI login is u
 | 5 Schedules, holidays, Not received | 90-day pauses; customer plans and one-time orders before cutoff; complaints and `credit_` pairing; customers read holidays | None |
 | 6 Offers | Offer field checks; customers read started offers only; `views` | None |
 | 7 Backup and restore | None | None |
+| Follow-up Offers | Offer `audience.kind` is `all`, `areas` or `customers` (was `items`); a `customers` audience needs a `customerIds` list of at most 200 | None |
 | 8 Review | Credit the day needs the delivery marked delivered and stamped `creditId` in the same batch; a credited delivery's status, lines and extras are frozen for owner and staff | None (the customer deliveries query now orders `date` descending to match index #1 exactly) |
 
 ## The full rules
@@ -396,7 +397,7 @@ service cloud.firestore {
 
       // ---------- Offers: text, colour and icon banners (no images). Owner writes; linked customers read once started ----------
       // startsAt is checked against server time here, so a scheduled offer cannot be read early by changing a device
-      // clock. Customers must query with `startsAt <= now` (the app does). The audience (all, societies, items) is
+      // clock. Customers must query with `startsAt <= now` (the app does). The audience (all, societies, selected customers) is
       // applied by the customer app; the rules only guarantee vendor isolation and the schedule.
       match /offers/{oid} {
         function offerOk(d) {
@@ -407,7 +408,8 @@ service cloud.firestore {
             && d.color in ['amber', 'green', 'red', 'neutral']
             && d.icon in ['megaphone', 'tag', 'sparkles', 'milk', 'gift']
             && d.startsAt is timestamp && isDay(d.validTill)
-            && d.audience.kind in ['all', 'areas', 'items']
+            && d.audience.kind in ['all', 'areas', 'customers']
+            && (d.audience.kind != 'customers' || (d.audience.customerIds is list && d.audience.customerIds.size() <= 200))
             && d.reach is int && d.reach >= 0;
         }
         allow create, update: if isOwner(bid) && offerOk(request.resource.data) && inBusiness(bid);

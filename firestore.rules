@@ -327,7 +327,7 @@ service cloud.firestore {
 
       // ---------- Offers: text, colour and icon banners (no images). Owner writes; linked customers read once started ----------
       // startsAt is checked against server time here, so a scheduled offer cannot be read early by changing a device
-      // clock. Customers must query with `startsAt <= now` (the app does). The audience (all, societies, items) is
+      // clock. Customers must query with `startsAt <= now` (the app does). The audience (all, societies, selected customers) is
       // applied by the customer app; the rules only guarantee vendor isolation and the schedule.
       match /offers/{oid} {
         function offerOk(d) {
@@ -338,7 +338,8 @@ service cloud.firestore {
             && d.color in ['amber', 'green', 'red', 'neutral']
             && d.icon in ['megaphone', 'tag', 'sparkles', 'milk', 'gift']
             && d.startsAt is timestamp && isDay(d.validTill)
-            && d.audience.kind in ['all', 'areas', 'items']
+            && d.audience.kind in ['all', 'areas', 'customers']
+            && (d.audience.kind != 'customers' || (d.audience.customerIds is list && d.audience.customerIds.size() <= 200))
             && d.reach is int && d.reach >= 0;
         }
         allow create, update: if isOwner(bid) && offerOk(request.resource.data) && inBusiness(bid);
