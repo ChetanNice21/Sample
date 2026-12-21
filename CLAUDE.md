@@ -33,3 +33,6 @@ Cloud Functions, FCM, Storage, Hosting). Use the Firebase Emulator Suite for loc
 - design/png and design/html hold exported artboards (about 70): mobile 390 px, desktop 1440 px.
 - Key boards: DS (design system, light and dark), TD_m / TD_m_dk / TD_d / TD_d_dk (Today, restyled), LogoD / LogoM (logo).
 - Only Today is restyled with the new design system so far. Apply the design system to all other screens.
+
+## Session start
+- At the start of every session, read docs/PROGRESS.md.
