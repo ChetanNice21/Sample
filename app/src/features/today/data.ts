@@ -197,7 +197,7 @@ export async function buildSheet(base: OwnerBase, date: string, opts: { reconcil
       const own = [CUSTOMER_SKIPPED, CUSTOMER_PAUSED, HOLIDAY_NOTE, OUT_OF_STOCK_NOTE];
       if (cur.status !== "pending" && !(cur.status === "skipped" && own.includes(cur.note ?? ""))) continue;
       const same = cur.status === e.data.status && cur.note === e.data.note && JSON.stringify(cur.lines) === JSON.stringify(e.data.lines) && JSON.stringify(cur.extras ?? []) === JSON.stringify(e.data.extras);
-      if (!same) track(updateDoc(doc(db, "businesses", bid, "deliveries", e.id), { status: e.data.status, lines: e.data.lines, extras: e.data.extras, note: e.data.note }));
+      if (!same) track(updateDoc(doc(db, "businesses", bid, "deliveries", e.id), { status: e.data.status, lines: e.data.lines, extras: e.data.extras, note: e.data.note, editedAt: Timestamp.now() }));
     }
   }
   // One write per doc, not awaited (works offline). If another device (or an offline build syncing late)
@@ -242,7 +242,7 @@ export function markMany(bid: string, ids: string[], uid: string, m: Mark) {
 /** Owner only: partial quantities and extra items change lines and extras (staff rules do not allow it). */
 export function saveException(bid: string, id: string, uid: string, p: { lines: DeliveryLine[]; extras: DeliveryExtra[]; mark?: Mark }) {
   const batch = writeBatch(db);
-  batch.update(doc(db, "businesses", bid, "deliveries", id), { lines: p.lines, extras: p.extras, ...(p.mark ? markFields(uid, p.mark) : {}) });
+  batch.update(doc(db, "businesses", bid, "deliveries", id), { lines: p.lines, extras: p.extras, editedAt: Timestamp.now(), ...(p.mark ? markFields(uid, p.mark) : {}) });
   trackMark(batch.commit());
 }
 

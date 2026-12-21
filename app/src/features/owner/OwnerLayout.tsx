@@ -12,6 +12,7 @@ import { OfflineBanner } from "@/components/app/OfflineBanner";
 import { Button } from "@/components/ui/button";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import { db } from "@/lib/firebase";
+import { AutoBackup } from "@/features/backup/AutoBackup";
 import { ensureDuesCache } from "@/features/billing/ledger";
 import { deleteDemoBusiness } from "@/features/setup/data";
 import { cn } from "@/lib/utils";
@@ -55,6 +56,13 @@ async function loadBase(bid: string): Promise<OwnerBase | null> {
     upiId: biz.get("upiId") ?? "",
     delivery: biz.get("delivery") ?? null,
     closedThrough: biz.get("closedThrough") ?? null,
+    backup: {
+      lastAt: (biz.get("lastBackupAt") as Timestamp | null)?.toDate?.() ?? null,
+      lastId: biz.get("lastBackupId") ?? null,
+      lastFileId: biz.get("lastBackupFileId") ?? null,
+      lastReads: biz.get("lastBackupReads") ?? null,
+      onOpen: biz.get("backupOnOpen") !== false,
+    },
     firstMonth: monthKey(dayKey((biz.get("createdAt") as Timestamp | null)?.toDate?.() ?? new Date(), biz.get("tz") ?? DEFAULT_TZ)),
     areas: areas.docs.map((a) => ({ id: a.id, ...(a.data() as Area) })).sort((a, b) => a.routeOrder - b.routeOrder),
     items: items.docs.map((i) => ({ id: i.id, ...(i.data() as Item) })),
@@ -100,6 +108,7 @@ export default function OwnerLayout() {
   const tabs = TABS.filter((t) => desktop || !t.desktopOnly);
   const banners = (
     <>
+      <AutoBackup base={base} refresh={refresh} />
       {base.demo && <DemoBanner onDelete={() => setConfirm(true)} busy={busy} />}
       {!base.setupDone && !base.demo && (
         <div className="flex items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-3">

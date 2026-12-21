@@ -23,7 +23,7 @@ export default defineConfig({
       filename: "sw.ts",
       registerType: "prompt",
       injectRegister: false,
-      injectManifest: { globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest}"] },
+      injectManifest: { globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest}"], globIgnores: ["**/xlsx-*.js"] }, // Excel is only for backups, which need a connection
       devOptions: { enabled: false, type: "module" },
       manifest: {
         name: brand.name,

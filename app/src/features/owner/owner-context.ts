@@ -15,6 +15,8 @@ export type OwnerBase = {
   closedThrough: string | null;
   /** The business's first month (from createdAt, business timezone): month close starts there. */
   firstMonth: string;
+  /** Backups (Phase 2 Step 7): last Google Drive backup, and whether to back up when the app opens. */
+  backup: { lastAt: Date | null; lastId: string | null; lastFileId: string | null; lastReads: number | null; onOpen: boolean };
   areas: (Area & { id: string })[];
   items: (Item & { id: string })[];
 };

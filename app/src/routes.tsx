@@ -33,6 +33,7 @@ const PaymentPage = lazy(() => import("@/features/billing/PaymentPage"));
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const RatesPage = lazy(() => import("@/features/settings/RatesPage"));
 const HolidaysPage = lazy(() => import("@/features/settings/HolidaysPage"));
+const BackupPage = lazy(() => import("@/features/backup/BackupPage"));
 const ComplaintsPage = lazy(() => import("@/features/billing/ComplaintsPage"));
 const OwnerOffersPage = lazy(() => import("@/features/offers/OffersPage"));
 const OwnerOfferFormPage = lazy(() => import("@/features/offers/OfferFormPage"));
@@ -94,6 +95,7 @@ export const router = createBrowserRouter([
           { path: "settings", element: <SettingsPage /> },
           { path: "settings/rates", element: <RatesPage /> },
           { path: "settings/holidays", element: <HolidaysPage /> },
+          { path: "settings/backup", element: <BackupPage /> },
           { path: "complaints", element: <ComplaintsPage /> },
           { path: "offers", element: <OwnerOffersPage /> },
           { path: "offers/new", element: <OwnerOfferFormPage /> },

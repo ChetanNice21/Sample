@@ -131,3 +131,16 @@ Assumptions: 200 customers, about 5 areas and 5 items, 1 helper with half the ro
 | Resolve a complaint | Customer, delivery, rates (cached) = 2-3 reads | 3 (complaint, ledger entry, customer dues cache) in one batch |
 | Holidays screen (S3) | Upcoming holidays (≤ 100) once; a sheet re-sync reads customers and plans for today or tomorrow only when the holiday is that near | 1 per day marked |
 
+## 10. Changes made in Phase 2 Step 7 (backup and restore)
+
+| Action | Reads | Writes |
+|---|---|---|
+| Daily backup built on the previous one (one vendor, 200 customers): business + customers, plans, items, areas, rates, pauses, holidays, offers, members, join requests whole (~500-700); order changes, one-time orders (3 days) and summaries (7 days) (~50); deliveries built, marked or edited in the last ~4 days (~800-1,200); ledger, bills, claims, complaints created or changed in the last ~4 days (~50-300) | **~1,500-2,500 a day** | 1 (business doc `lastBackupAt`) |
+| First backup, or no recent backup at hand: every doc once. The app shows the estimate first (count queries, ~20 reads) and never starts an automatic one above 5,000 | = number of docs (a 200-customer vendor: ~6,000 a month of deliveries, so ~75,000 after a year: more than one day's quota; take it after the reset or accept the warning) | 1 |
+| Previous backup: from this device's IndexedDB, else downloaded from Drive | 0 | 0 |
+| Restore preview: 9 count queries | ~9-90 | 0 |
+| Restore: safety backup (as a daily backup), then only docs that differ | as above | ≤ docs in the backup; usually a few hundred. Capped at 15,000 a day (resume the next day) |
+| Drive list, upload, prune | 0 (Google Drive API, not Firestore) | 0 |
+
+5 vendors backing up daily add ~7,500-12,500 reads to the ~36K-43K normal day: **~44K-55K, at or over the 50K limit.** Until reads are cut elsewhere, owners of a busy project can switch "Back up when the app opens" off and back up every 2-3 days, or backup reads move to Blaze (LATER 10b). The "Back up on open" banner is the main control: it never reads anything until the owner taps.
+

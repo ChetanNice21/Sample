@@ -116,7 +116,7 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 ### 16. Cloud Storage (backups, offer images, logos)
 - **What:** `storage.rules` exists; no bucket is in use.
 - **Why skipped:** new Storage buckets need the Blaze plan, and nothing in Phase 1 uses Storage.
-- **When:** Phase 2 (backup and restore, offers).
+- **When:** only for offer images and logos now (backups go to the owner's Google Drive since Phase 2 Step 7).
 - **How:** upgrade to Blaze with a budget alert, create the bucket in asia-south1, paste `storage.rules` in the console.
 
 ### 17. Push notifications (FCM)
@@ -246,3 +246,12 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **Why skipped:** no Cloud Functions or Storage on the free plan; no emulator here.
 - **When:** with Blaze (push, images) or when owners ask for customer-level audiences.
 - **How:** an FCM function on offer create for push; a `customerIds` audience with a picker; mirror mute and read state into `users/{uid}`.
+
+## Backup and restore (Phase 2 Step 7)
+
+### 38. Backup and restore: limits
+- **What:** (a) No backup while the app is closed: "Back up on open" runs once a day when the owner opens the app; the Google access token lasts about an hour and the browser has no refresh token, so it is usually a one-tap banner rather than silent (PAID_FEATURES.md, nightly backup row). (b) The token is kept in localStorage for that hour (per user); an XSS bug could use it, but it only reaches files this app made. (c) Daily backups are built on the previous one: small lists are re-read whole, dated lists for the last 3-7 days, deliveries, ledger, bills, claims and complaints by `builtAt`/`markedAt`/`editedAt`/`createdAt`/`sentAt`/`decidedAt` since the last backup minus 3 days. A change that sets none of these on an older record (for example the one-time `customerUid` stamp on old ledger entries) waits for the next full backup, which happens when no recent backup is at hand (another device without Drive access, or older than 40 days); there is no "Full backup" button yet. (d) Restore never deletes: records added since the backup stay; ledger, bills and rates are create-only, so changed money records are kept as they are (shown as "kept" in the plan); customers' claims, complaints, one-time orders, offer views, members and join requests are not written (customers or the join flow own them). The design's "will be removed" rows are shown as "stay" (brief and ledger rules win). (e) Another business's backup goes only into a business with no customers, ledger, bills or deliveries; customer links are dropped then (customers join again). (f) A restore writes at most 15,000 docs a day, then pauses for Resume the next day; the unfinished plan lives in this browser's IndexedDB, so Resume works only on the same device. (g) If Drive is not reachable at restore time, the safety copy is downloaded to the device instead and reads everything once. (h) The Excel copy has the last 62 days of deliveries (the JSON has all). (i) Backup files grow with every delivery ever made (no archive yet); after a few years a phone may struggle with the JSON.
+- **Why skipped:** no Cloud Functions or Storage on the free plan; no server to hold a refresh token.
+- **When:** with Blaze (scheduled backup function to Storage) or when files pass ~20 MB.
+- **How:** a scheduled function using the Firestore export API, or a yearly archive file (backup to Drive, then delete old delivery docs within the 20K deletes a day); a "Full backup" button; resumable restore jobs stored in Firestore instead of IndexedDB.
+
