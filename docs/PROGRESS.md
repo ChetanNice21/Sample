@@ -72,7 +72,7 @@ Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared
 - **Firebase dev project (to create, console.firebase.google.com):**
   1. Add project, e.g. `doordelee-dev` (Analytics off). Spark (free) plan is enough for now.
   2. Build > Firestore Database > Create, **production mode**, location `asia-south1` (Mumbai). The location cannot be changed later.
-  3. Build > Authentication > Get started. Enable **Google**. Enable **Phone** and add test numbers under "Phone numbers for testing" (e.g. +91 98000 00001 / 123456) so no real SMS is sent. `localhost` is an authorised domain by default.
+  3. Build > Authentication > Get started. Enable **Google** only (phone sign-in is off for now). `localhost` is an authorised domain by default.
   4. Project settings > Your apps > add a **Web app** (no Hosting) and copy its config into `.env`.
   5. Storage: skip for now. New Storage buckets need the Blaze plan; needed only from Phase 2 (backups, offer images).
   6. Put the project ID in `.firebaserc` (`dev`), run `npx firebase login`, then `npm run deploy:rules`. Redeploy whenever firestore.rules or indexes change.
