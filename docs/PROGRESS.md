@@ -67,7 +67,7 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 | P2 Step 7: owner dashboard (Today/Week/Month from dailySummaries, collections and dues, attention list), Billing tab, customer bill + wa.me message with cumulative dues (shared `buildBill`, tests) | be9b9e4 |
 | P2 Step 8: wrap-up: global offline banner, error states with retry (owner shell, setup, staff), meta description, README, Phase 1 gaps list, Lighthouse and bundle check | 22001d2 |
 
-| Phase 2 Step 1: free-plan budget (docs/FREE_PLAN_BUDGET.md, Spark limits quoted), customer/billing lists read only the loaded page, cached reads, sheet build once a day, bounded pauses query, fewer summary writes, PAID_FEATURES and RULES_TO_PASTE | (this commit, see git log) |
+| Phase 2 Step 1: free-plan budget (docs/FREE_PLAN_BUDGET.md, Spark limits quoted), customer/billing lists read only the loaded page, cached reads, sheet build once a day, bounded pauses query, fewer summary writes, PAID_FEATURES and RULES_TO_PASTE | d5c88a1 |
 Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared unit tests), `npm run test:rules` (CI only), `npm run emulators`, `npm run icons -w app` (regenerate PWA icons from assets/brand).
 
 ## 3. Next
