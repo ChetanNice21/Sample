@@ -96,11 +96,8 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **When:** Phase 3.
 - **How:** i18next (pinned) with `en`, `hi`, `mr`. Show the Welcome buttons only once translations exist. The fonts already include Devanagari.
 
-### 14. Offers tab
-- **What:** the 5th owner tab.
-- **Why skipped:** offers are Phase 2.
-- **When:** Phase 2, Step 6.
-- **How:** unhide the tab when OFC/OFL/OFD are built.
+### 14. Offers tab (done in Phase 2 Step 6)
+- **What:** the 5th owner tab. Now visible; see item 37 for what offers still lack.
 
 ### 15. "Add custom field" on items
 - **What:** the design's custom field button.
@@ -244,3 +241,8 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **When:** with Functions or if owners report double credits.
 - **How:** Functions to validate plan lines and send push; a `creditedDay` flag on the delivery so the bill skips it.
 
+### 37. Offers and notifications: limits (Phase 2 Step 6)
+- **What:** (a) No images: banners are text, colour and icon (PAID_FEATURES.md, Storage needs Blaze). (b) No push: customers see an offer when they open the app; the owner's "Share on WhatsApp" is the alert. (c) The audience (all, societies, customers whose plan has an item) is applied by the customer app, not by the rules: a customer of the same vendor who crafts a query can read offers meant for other societies (rules do enforce vendor isolation and the `startsAt` schedule). (d) "By selected customers" from the brief and the OFC board is not built; "By item" replaces it. (e) The notification list is worked out from existing docs (offers, bills, confirmed or rejected payments, holidays with a creation time), nothing is stored; unread and mute live on the device (localStorage), so a new phone starts with everything unread and offers unmuted. The bell counts unread offers only. Cutoff reminders, delivered notices and "cutoff summary" are not listed. (f) "Saw it" is recorded when the banner is on screen or the offer opens, once per device; a customer on two phones is still one doc. (g) The owner's seen and ordered counts need a connection (server count queries). (h) The customer's offers query allows 60 s of clock drift, and "Send now" starts the offer 2 minutes in the past so it shows at once. (i) `reach` is counted when the offer is made (customers on the owner's device, up to 1000) and not updated later. (j) If the rules reject the customer's `startsAt <=` list query (Firestore has to prove it from the query; not testable without the emulator on this machine), the customer sees no offers: check the CI rules test "a linked customer reads started offers only".
+- **Why skipped:** no Cloud Functions or Storage on the free plan; no emulator here.
+- **When:** with Blaze (push, images) or when owners ask for customer-level audiences.
+- **How:** an FCM function on offer create for push; a `customerIds` audience with a picker; mirror mute and read state into `users/{uid}`.

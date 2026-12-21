@@ -123,7 +123,7 @@ service cloud.firestore {
 
       // Plain owner-managed collections.
       function ownerManaged(coll) {
-        return coll in ['items', 'itemCosts', 'areas', 'customers', 'plans', 'orderChanges', 'pauses', 'holidays', 'offers', 'dailySummaries'];
+        return coll in ['items', 'itemCosts', 'areas', 'customers', 'plans', 'orderChanges', 'pauses', 'holidays', 'dailySummaries'];
       }
       match /{coll}/{docId} {
         allow create, update: if ownerManaged(coll) && isOwner(bid) && inBusiness(bid);
@@ -316,6 +316,44 @@ service cloud.firestore {
         allow create: if orderOk(request.resource.data);
         allow update: if orderOk(request.resource.data) && resource.data.customerUid == me();
         allow delete: if signedIn() && resource.data.customerUid == me() && cutoffOpen(resource.data.date);
+      }
+
+      // ---------- Offers: text, colour and icon banners (no images). Owner writes; linked customers read once started ----------
+      // startsAt is checked against server time here, so a scheduled offer cannot be read early by changing a device
+      // clock. Customers must query with `startsAt <= now` (the app does). The audience (all, societies, items) is
+      // applied by the customer app; the rules only guarantee vendor isolation and the schedule.
+      match /offers/{oid} {
+        function offerOk(d) {
+          return d.businessId == bid
+            && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+            && d.message is string && d.message.size() <= 500
+            && d.get('offerText', '') is string && d.get('offerText', '').size() <= 80
+            && d.color in ['amber', 'green', 'red', 'neutral']
+            && d.icon in ['megaphone', 'tag', 'sparkles', 'milk', 'gift']
+            && d.startsAt is timestamp && isDay(d.validTill)
+            && d.audience.kind in ['all', 'areas', 'items']
+            && d.reach is int && d.reach >= 0;
+        }
+        allow create, update: if isOwner(bid) && offerOk(request.resource.data) && inBusiness(bid);
+        allow delete: if isOwner(bid);
+        allow read: if isLinked(bid) && resource.data.startsAt <= request.time;
+
+        // One small doc per customer per offer: "saw it" on first view, "ordered" once. Counted by the owner
+        // (count queries), so there is no shared counter to hot-spot.
+        match /views/{cid} {
+          allow create: if ownChange(request.resource.data)
+            && cid == request.resource.data.customerId
+            && request.resource.data.keys().hasOnly(['businessId', 'offerId', 'customerId', 'customerUid', 'ordered', 'seenAt', 'orderedAt'])
+            && request.resource.data.offerId == oid
+            && request.resource.data.seenAt == request.time
+            && request.resource.data.ordered is bool
+            && (request.resource.data.ordered == false || request.resource.data.orderedAt == request.time)
+            && get(/databases/$(database)/documents/businesses/$(bid)/offers/$(oid)).data.startsAt <= request.time;
+          allow update: if signedIn() && resource.data.customerUid == me()
+            && changed().hasOnly(['ordered', 'orderedAt'])
+            && resource.data.ordered == false && request.resource.data.ordered == true
+            && request.resource.data.orderedAt == request.time;
+        }
       }
 
       // ---------- "Not received" complaints: id {date}_{customerId}; customers create once, the owner resolves once ----------

@@ -14,3 +14,4 @@ export * from "./payments";
 export * from "./sending";
 export * from "./holidays";
 export * from "./complaints";
+export * from "./offers";

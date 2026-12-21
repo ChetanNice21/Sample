@@ -747,6 +747,60 @@ describe("Phase 2 Step 5: plan change, one-time orders, holidays, Not received",
     await assertFails(setDoc(doc(db(OWNER), `businesses/b2/holidays/x`), { ...h, businessId: "b2" }));
   });
 
+  describe("offers", () => {
+    const offer = (extra: Record<string, unknown> = {}) => ({
+      businessId: "b1", title: "Chhas", message: "Fresh", offerText: "₹25", color: "amber", icon: "megaphone", itemId: null, packSizeId: null,
+      validTill: plusDays(5), audience: { kind: "all" }, startsAt: Timestamp.fromMillis(Date.now() - HOUR), reach: 2, createdAt: serverTimestamp(), ...extra,
+    });
+    const future = () => Timestamp.fromMillis(Date.now() + 2 * 24 * HOUR);
+    const view = (extra: Record<string, unknown> = {}) => ({ businessId: "b1", offerId: "o1", customerId: "c1", customerUid: CUST, ordered: false, seenAt: serverTimestamp(), ...extra });
+    const started = (ts: Timestamp) => query(collection(db(CUST), "businesses/b1/offers"), where("startsAt", "<=", ts));
+
+    it("only the owner writes offers, with valid fields and only in their own business", async () => {
+      await assertSucceeds(setDoc(doc(db(OWNER), "businesses/b1/offers/o1"), offer()));
+      await assertFails(setDoc(doc(db(OWNER), "businesses/b1/offers/o2"), offer({ title: "" })));
+      await assertFails(setDoc(doc(db(OWNER), "businesses/b1/offers/o2"), offer({ color: "pink" })));
+      await assertFails(setDoc(doc(db(OWNER), "businesses/b1/offers/o2"), offer({ audience: { kind: "everyone" } })));
+      await assertFails(setDoc(doc(db(OWNER), "businesses/b1/offers/o2"), offer({ validTill: "tomorrow" })));
+      await assertFails(setDoc(doc(db(OWNER2), "businesses/b1/offers/o2"), offer())); // another vendor
+      await assertFails(setDoc(doc(db(OWNER), "businesses/b2/offers/o2"), offer({ businessId: "b2" }))); // not their business
+      await assertFails(setDoc(doc(db(OWNER), "businesses/b1/offers/o2"), offer({ businessId: "b2" })));
+      await assertFails(setDoc(doc(db(CUST), "businesses/b1/offers/o3"), offer()));
+      await assertSucceeds(deleteDoc(doc(db(OWNER), "businesses/b1/offers/o1")));
+    });
+    it("a linked customer reads started offers only; scheduled ones stay hidden until startsAt", async () => {
+      await admin(async (s) => {
+        await setDoc(doc(s, "businesses/b1/offers/live"), offer());
+        await setDoc(doc(s, "businesses/b1/offers/later"), offer({ startsAt: future() }));
+      });
+      await assertSucceeds(getDoc(doc(db(CUST), "businesses/b1/offers/live")));
+      await assertFails(getDoc(doc(db(CUST), "businesses/b1/offers/later")));
+      await assertSucceeds(getDocs(started(Timestamp.fromMillis(Date.now() - 60_000))));
+      await assertFails(getDocs(query(collection(db(CUST), "businesses/b1/offers")))); // must filter on startsAt
+      await assertFails(getDocs(started(future()))); // a query that could include scheduled offers
+      await assertFails(getDoc(doc(db(null), "businesses/b1/offers/live")));
+      await assertFails(getDoc(doc(db(OWNER2), "businesses/b1/offers/live")));
+    });
+    it("views: one per customer per offer for themselves; ordered flips once; the owner reads and counts", async () => {
+      await admin((s) => setDoc(doc(s, "businesses/b1/offers/o1"), offer()));
+      const path = "businesses/b1/offers/o1/views/c1";
+      await assertSucceeds(setDoc(doc(db(CUST), path), view()));
+      await assertFails(setDoc(doc(db(CUST), path), view())); // seenAt cannot be rewritten
+      await assertFails(setDoc(doc(db(CUST2), "businesses/b1/offers/o1/views/c1"), view({ customerUid: CUST2 }))); // c1 is not CUST2's customer
+      await assertFails(setDoc(doc(db(CUST2), "businesses/b1/offers/o1/views/c2"), view({ customerId: "c2" }))); // uid mismatch
+      await assertFails(updateDoc(doc(db(CUST), path), { ordered: true })); // needs orderedAt = server time
+      await assertSucceeds(updateDoc(doc(db(CUST), path), { ordered: true, orderedAt: serverTimestamp() }));
+      await assertFails(updateDoc(doc(db(CUST), path), { ordered: false, orderedAt: serverTimestamp() }));
+      await assertFails(getDoc(doc(db(CUST2), path)));
+      await assertSucceeds(getDocs(collection(db(OWNER), "businesses/b1/offers/o1/views")));
+      await assertFails(getDocs(collection(db(OWNER2), "businesses/b1/offers/o1/views")));
+    });
+    it("a view of an offer that has not started is refused", async () => {
+      await admin((s) => setDoc(doc(s, "businesses/b1/offers/o1"), offer({ startsAt: future() })));
+      await assertFails(setDoc(doc(db(CUST), "businesses/b1/offers/o1/views/c1"), view()));
+    });
+  });
+
   describe("Not received", () => {
     const cid = `${TODAY}_c1`;
     const complaint = (extra: Record<string, unknown> = {}) => ({

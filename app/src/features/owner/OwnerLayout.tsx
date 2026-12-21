@@ -1,6 +1,6 @@
 import { dayKey, DEFAULT_TZ, monthKey, type Area, type Item } from "@doordelee/shared";
 import { collection, doc, getDoc, getDocs, type Timestamp } from "firebase/firestore";
-import { BarChart3, ListChecks, Receipt, Settings, Users, type LucideIcon } from "lucide-react";
+import { BarChart3, ListChecks, Megaphone, Receipt, Settings, Users, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -21,6 +21,7 @@ const TABS: { to: string; label: string; icon: LucideIcon; desktopOnly?: boolean
   { to: "today", label: "Today", icon: ListChecks },
   { to: "customers", label: "Customers", icon: Users },
   { to: "billing", label: "Billing", icon: Receipt },
+  { to: "offers", label: "Offers", icon: Megaphone },
   { to: "dashboard", label: "Dashboard", icon: BarChart3, desktopOnly: true },
   { to: "settings", label: "Settings", icon: Settings },
 ];

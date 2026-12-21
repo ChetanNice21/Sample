@@ -34,6 +34,12 @@ const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const RatesPage = lazy(() => import("@/features/settings/RatesPage"));
 const HolidaysPage = lazy(() => import("@/features/settings/HolidaysPage"));
 const ComplaintsPage = lazy(() => import("@/features/billing/ComplaintsPage"));
+const OwnerOffersPage = lazy(() => import("@/features/offers/OffersPage"));
+const OwnerOfferFormPage = lazy(() => import("@/features/offers/OfferFormPage"));
+const OwnerOfferDetailPage = lazy(() => import("@/features/offers/OfferDetailPage"));
+const CustomerOffersPage = lazy(() => import("@/features/customer/OffersPage"));
+const CustomerOfferPage = lazy(() => import("@/features/customer/OfferPage"));
+const CustomerNotificationsPage = lazy(() => import("@/features/customer/NotificationsPage"));
 const CustomerOrderPage = lazy(() => import("@/features/customer/OrderPage"));
 const CustomerNotReceivedPage = lazy(() => import("@/features/customer/NotReceivedPage"));
 
@@ -89,6 +95,9 @@ export const router = createBrowserRouter([
           { path: "settings/rates", element: <RatesPage /> },
           { path: "settings/holidays", element: <HolidaysPage /> },
           { path: "complaints", element: <ComplaintsPage /> },
+          { path: "offers", element: <OwnerOffersPage /> },
+          { path: "offers/new", element: <OwnerOfferFormPage /> },
+          { path: "offers/:id", element: <OwnerOfferDetailPage /> },
           { path: "*", element: <Navigate to="today" replace /> },
         ],
       },
@@ -105,6 +114,9 @@ export const router = createBrowserRouter([
           { path: "not-received", element: <CustomerNotReceivedPage /> },
           { path: "bills", element: <CustomerBillsPage /> },
           { path: "pay", element: <CustomerPayPage /> },
+          { path: "offers", element: <CustomerOffersPage /> },
+          { path: "offers/:id", element: <CustomerOfferPage /> },
+          { path: "notifications", element: <CustomerNotificationsPage /> },
           { path: "profile", element: <CustomerProfilePage /> },
           { path: "*", element: <Navigate to="home" replace /> },
         ],

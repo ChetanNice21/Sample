@@ -7,7 +7,7 @@ import {
   today,
 } from "@doordelee/shared";
 import { format, parseISO } from "date-fns";
-import { ChevronRight, Package, Pause, Phone } from "lucide-react";
+import { Bell, ChevronRight, Package, Pause, Phone } from "lucide-react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { AmountText } from "@/components/app/AmountText";
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { useCustomer, type VendorData } from "./context";
 import { CustomerPage } from "./CustomerPage";
 import { saveDayChange, useMonthDeliveries, type DeliveryDoc } from "./data";
+import { OfferCarousel } from "./OfferCarousel";
 import { dayView, toPlanLines } from "./plan";
 
 const card = "rounded-[14px] border border-border bg-surface p-4";
@@ -157,7 +158,7 @@ function MonthSoFar({ v, docs, now }: { v: VendorData; docs: DeliveryDoc[]; now:
 
 /** CustomerHome (mobile) and CHO_d (desktop): today per vendor, tomorrow's change, pause, month so far. */
 export default function HomePage() {
-  const { uid, vendors, vendor, now } = useCustomer();
+  const { uid, vendors, vendor, now, offers, muted, setMuted, seenAt } = useCustomer();
   const desktop = useIsDesktop();
   const day = today(undefined, now);
   const month = day.slice(0, 7);
@@ -176,18 +177,34 @@ export default function HomePage() {
       <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
     </Link>
   );
+  const mine = offers.filter((o) => o.bid === vendor.bid);
+  const unread = mine.filter((o) => o.startsAt.getTime() > (seenAt[vendor.bid] ?? 0)).length;
+  const isMuted = muted.has(vendor.bid);
+  const offers_ = (
+    <>
+      <OfferCarousel offers={mine} vendor={vendor} uid={uid} />
+      <p className="flex items-center gap-2 text-label font-semibold text-primary">
+        <Bell className="size-4 shrink-0" aria-hidden />
+        <Link to={`/c/notifications?v=${vendor.bid}`} className="hover:underline">{unread > 0 ? `${unread} new in notifications` : "Notifications"}</Link>
+        <span aria-hidden>·</span>
+        <button type="button" className="font-semibold hover:underline" onClick={() => setMuted(vendor.bid, !isMuted)}>{isMuted ? "Unmute offers" : "Mute offers"}</button>
+      </p>
+    </>
+  );
   const today_ = <TodayStrip vendors={vendors} docs={byVendor} day={day} />;
   const tomorrow_ = <Tomorrow v={vendor} uid={uid} now={now} />;
   const month_ = <MonthSoFar v={vendor} docs={byVendor[vendor.bid] ?? []} now={now} />;
   return (
-    <CustomerPage title="Home">
+    <CustomerPage title="Home" bell>
       {desktop ? (
         <div className="grid grid-cols-2 items-start gap-6">
+          <div className="col-span-2">{offers_}</div>
           <div className="flex flex-col gap-4">{today_}{month_}</div>
           <div className="flex flex-col gap-4">{tomorrow_}{order}{pause}</div>
         </div>
       ) : (
         <>
+          {offers_}
           {today_}
           {tomorrow_}
           {order}

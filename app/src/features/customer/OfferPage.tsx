@@ -1,0 +1,118 @@
+import { DEFAULT_CUTOFF, MAX_PACKS, firstOpenDay, formatPaise, isOpenForChanges, rateOn } from "@doordelee/shared";
+import { addDays, format, parseISO } from "date-fns";
+import { ArrowLeft, Check, Tag } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
+import { toast } from "sonner";
+import { EmptyState } from "@/components/app/EmptyState";
+import { OfferBanner } from "@/components/app/OfferBanner";
+import { OFFER_TONE } from "@/components/app/offer-style";
+import { QuantityStepper } from "@/components/app/QuantityStepper";
+import { Select } from "@/components/app/SelectField";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { useCustomer } from "./context";
+import { placeOneTimeOrder } from "./data";
+import { recordOrdered, recordSeen } from "./offers";
+
+const short = (d: string) => format(parseISO(d), "EEE d MMM");
+
+/**
+ * OFD_m / OFD_d: one offer. "Order" places a one-time order through the same code and cutoff as C4 (placeOneTimeOrder:
+ * deterministic id, before the cutoff, billed only once delivered), then marks the offer "ordered" for the owner's results.
+ */
+export default function OfferPage() {
+  const { id = "" } = useParams();
+  const navigate = useNavigate();
+  const { uid, vendor: v, offers, muted, setMuted, now } = useCustomer();
+  const offer = offers.find((o) => o.id === id && o.bid === v.bid);
+  const [qty, setQty] = useState(1);
+  const [date, setDate] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    if (offer) recordSeen(v, uid, offer.id);
+  }, [offer, v, uid]);
+
+  const back = `/c/home?v=${v.bid}`;
+  if (!offer) {
+    return (
+      <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4">
+        <Link to={back} aria-label="Back" className="grid size-11 place-items-center rounded-full hover:bg-surface2"><ArrowLeft className="size-6" /></Link>
+        <EmptyState icon={Tag} title="This offer is not available" body="It may have ended, or it is not for your address." action={<Button nativeButton={false} render={<Link to={back} />}>Back to home</Button>} />
+      </div>
+    );
+  }
+  const cutoff = v.profile?.cutoff ?? DEFAULT_CUTOFF;
+  const item = v.items.find((i) => i.id === offer.itemId);
+  const pack = item?.packSizes.find((p) => p.id === offer.packSizeId) ?? item?.packSizes[0];
+  const first = firstOpenDay(cutoff, now);
+  const days = Array.from({ length: 14 }, (_, i) => format(addDays(parseISO(first), i), "yyyy-MM-dd")).filter((d) => d <= offer.validTill && isOpenForChanges(d, cutoff, now));
+  const on = days.includes(date) ? date : (days[0] ?? "");
+  const rate = item && pack && on ? rateOn(v.rates, item.id, pack.id, on) : null;
+  const place = async () => {
+    if (!item || !pack || !on) return;
+    setBusy(true);
+    try {
+      await placeOneTimeOrder(v, uid, { date: on, itemId: item.id, packSizeId: pack.id, packs: qty });
+      void recordOrdered(v, uid, offer.id);
+      setDone(true);
+      toast.success(`Ordered for ${short(on)}`);
+    } catch {
+      toast.error(`Orders for that day are closed.${v.profile?.phone ? " Please call the vendor." : ""}`);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4">
+      <header className="flex items-center gap-3">
+        <Link to={back} aria-label="Back" className="grid size-11 place-items-center rounded-full hover:bg-surface2"><ArrowLeft className="size-6" /></Link>
+        <div>
+          <h1 className="font-display text-heading leading-tight">Offer</h1>
+          <p className="text-caption text-muted-foreground">{v.name}</p>
+        </div>
+      </header>
+      <section className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4" aria-label="Offer">
+        <OfferBanner vendorName={v.name} title={offer.title} tail="" color={offer.color} icon={offer.icon} className="min-h-0 py-6 [&_h3]:text-heading" />
+        {offer.message && <p className="text-body text-muted-foreground">{offer.message}</p>}
+        <div className="flex items-center justify-between gap-3">
+          <p className="font-display text-section text-primary">{offer.offerText}</p>
+          <span className={cn("shrink-0 rounded-full px-3 py-1 text-meta font-bold whitespace-nowrap", OFFER_TONE[offer.color].bg, OFFER_TONE[offer.color].fg)}>Valid till {short(offer.validTill)}</span>
+        </div>
+      </section>
+      {item && pack && (
+        <section className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4" aria-label="Order">
+          <div>
+            <h2 className="font-display text-section">Order {item.name} {pack.label}</h2>
+            <p className="text-caption text-muted-foreground">A one-time order, added to your bill</p>
+          </div>
+          {days.length === 0 ? (
+            <p className="text-caption text-muted-foreground">Orders for this offer are closed.{v.profile?.phone ? ` Call ${v.name} to order.` : ""}</p>
+          ) : (
+            <>
+              <label className="flex flex-col gap-1.5 text-label font-semibold">
+                Deliver on
+                <Select value={on} onChange={(e) => setDate(e.target.value)}>{days.map((d) => <option key={d} value={d}>{short(d)}</option>)}</Select>
+              </label>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-row font-bold">Quantity</span>
+                <QuantityStepper label="Packs" solidPlus value={qty} step={1} min={1} max={MAX_PACKS} onChange={setQty} />
+              </div>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-row font-bold">Adds to {format(parseISO(on), "MMMM")} bill</span>
+                <span data-num className="text-row font-bold">{rate != null ? formatPaise(rate * qty) : "-"}</span>
+              </div>
+              <Button size="lg" block disabled={busy || done} onClick={() => void place()}><Check aria-hidden /> {done ? "Order placed" : "Place one-time order"}</Button>
+              <p className="text-caption text-muted-foreground">{v.name} sees it in the delivery list for {on ? format(parseISO(on), "EEEE") : "that day"}. You pay only once it is delivered.</p>
+            </>
+          )}
+        </section>
+      )}
+      <button type="button" onClick={() => { setMuted(v.bid, !muted.has(v.bid)); if (!muted.has(v.bid)) { toast.success(`Offers from ${v.name} muted`); navigate(back); } }} className="mx-auto text-label font-semibold text-muted-foreground underline underline-offset-4">
+        {muted.has(v.bid) ? "Unmute" : "Mute"} offers from {v.name}
+      </button>
+    </div>
+  );
+}

@@ -1,4 +1,4 @@
-import { CalendarDays, House, Receipt, User, type LucideIcon } from "lucide-react";
+import { CalendarDays, House, Megaphone, Receipt, User, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet, useSearchParams } from "react-router";
 import { OfflineBanner } from "@/components/app/OfflineBanner";
@@ -8,15 +8,17 @@ import { useAuth } from "@/lib/auth-context";
 import { cn } from "@/lib/utils";
 import { CustomerContext, type CustomerState } from "./context";
 import { useVendors } from "./data";
+import { useCustomerOffers, useMuted, useNotificationsSeen } from "./offers";
 
-const TABS: { to: string; label: string; icon: LucideIcon }[] = [
+const TABS: { to: string; label: string; icon: LucideIcon; desktopOnly?: boolean }[] = [
   { to: "home", label: "Home", icon: House },
   { to: "calendar", label: "Calendar", icon: CalendarDays },
   { to: "bills", label: "Bills", icon: Receipt },
+  { to: "offers", label: "Offers", icon: Megaphone, desktopOnly: true },
   { to: "profile", label: "Profile", icon: User },
 ];
 
-/** Customer shell: bottom tabs on phones, left sidebar on desktop (CHO_d). Offers join the nav in Phase 3. */
+/** Customer shell: bottom tabs on phones, left sidebar on desktop (CHO_d). Offers sit in the desktop nav; on phones they come from the Home carousel (CHO_m). */
 export default function CustomerLayout() {
   const { user, links, ready, profile } = useAuth();
   const [params, setParams] = useSearchParams();
@@ -32,6 +34,9 @@ export default function CustomerLayout() {
   }, []);
   const uid = user?.uid ?? "";
   const vendors = useVendors(links, uid);
+  const { muted, setMuted } = useMuted(uid);
+  const { seenAt, markSeen } = useNotificationsSeen(uid);
+  const offers = useCustomerOffers(vendors, uid, now, muted);
   const picked = params.get("v");
   const setVendor = useCallback(
     (bid: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("v", bid); return n; }, { replace: true }),
@@ -42,7 +47,7 @@ export default function CustomerLayout() {
   if (!vendors.length) return <Navigate to="/join" replace />;
   const vendor = vendors.find((v) => v.bid === picked) ?? vendors[0]!;
   const name = profile?.displayName ?? user?.displayName ?? "there";
-  return <CustomerFrame state={{ uid, name, vendors, vendor, setVendor, now }} />;
+  return <CustomerFrame state={{ uid, name, vendors, vendor, setVendor, now, offers, muted, setMuted, seenAt, markSeen }} />;
 }
 
 /** The shell around the customer pages. Separate from the data hooks so it can be rendered with sample data. */
@@ -76,7 +81,7 @@ export function CustomerFrame({ state }: { state: CustomerState }) {
         </div>
         {!desktop && (
           <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-background px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]">
-            {TABS.map((t) => (
+            {TABS.filter((t) => !t.desktopOnly).map((t) => (
               <NavLink key={t.to} to={`/c/${t.to}${qs}`} className={({ isActive }) => cn("flex flex-1 flex-col items-center gap-1 rounded-[14px] py-2 text-meta font-semibold", isActive ? "bg-success-bg text-primary" : "text-muted-foreground")}>
                 <t.icon className="size-5" aria-hidden />
                 {t.label}
