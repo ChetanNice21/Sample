@@ -115,3 +115,5 @@ Assumptions: 200 customers, about 5 areas and 5 items, 1 helper with half the ro
 | Today's detail panel (desktop) | That customer's whole ledger | The customer doc (1 read) |
 | Month close (new) | — | Once a month, ~1 read per delivery doc + ~3 writes per billed customer, in batches of 8 (rules lookups limit) |
 | Dues cache fill (new, once per business) | — | Reads the whole ledger once, writes each customer with entries, then sets `duesCacheV: 1` |
+| Send bills one by one (Step 4) | — | One page of 50 stored bills + their 50 customers (about 100 reads, 200 customers = 400 reads once a month), 1 write per "Mark sent"; opening a bill for the PDF adds no reads |
+| Customer Bills tab (Step 4) | — | Customer doc (live) + 1 bill doc read; no ledger or delivery reads |

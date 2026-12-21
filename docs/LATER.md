@@ -183,10 +183,8 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **How:** for now the owner adds an "Extra charge" or "Discount" on the customer (Due or correction). Later: on an edit of a delivery dated ≤ `closedThrough`, write `adj_` = new amount − old amount for that month, plus a changeLog row.
 
 ### 27. Customer Bills tab, month-by-month part (BC_m, BC_d)
-- **What:** Phase 2 Step 3 built the top card of the Bills tab (total payable from the dues cache, Pay now, I have paid, recent payments). The month-by-month part of BC_m is still missing: previous unpaid dues per month ("₹1,200 billed, ₹800 paid on 5 Dec"), this month's lines, skipped days, payments applied.
-- **Why skipped:** Step 3 was the payment flow; the bill breakdown is a separate screen of reading and layout work.
-- **When:** Phase 2 Step 4 (with the PDF and bulk send, which show the same breakdown) or the wrap-up step.
-- **How:** read `bills` and `ledger` by `customerUid` (collection group, already allowed), show the cumulative bill with `withDues`, the same as the owner's Bill page.
+- **Done (Phase 2 Step 4):** the Bills tab now shows previous unpaid dues month by month (from the customer's dues cache), the latest closed month's lines and skipped days (one stored bill read) and "Previous unpaid X + month Y".
+- **Left:** "Payments applied" as dated rows ("5 Dec · UPI, applied to October") needs ledger reads, so only the advance credit is mentioned; the card shows only the latest closed month (older months appear as dues); an open month's deliveries are not shown until the owner closes it. BC_d (desktop) uses the same single column in the customer shell.
 
 ### 28. Month close is manual
 - **What:** the owner taps "Close <month>" on the Billing tab. Until then, the current month's bill warns that last month is missing from previous dues, and the dashboard's Outstanding lacks last month's charges.
@@ -219,3 +217,23 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **Why skipped:** a server-signed link needs Cloud Functions; a Firestore lookup would need sign-in.
 - **When:** with Functions.
 - **How:** sign the link (HMAC in a function) or look up `public/profile` through a callable.
+
+## Bills and sending (Phase 2 Step 4)
+
+### 33. PDF is the browser's print dialog
+- **What:** "Download PDF" opens the print dialog with a print-only A4 page; the owner chooses "Save as PDF". No PDF file is produced by the app, and WhatsApp cannot take an attachment from a wa.me link.
+- **Why skipped:** a PDF library or server-made files are outside the free, no-library plan (PAID_FEATURES section B).
+- **When:** if owners find the print dialog confusing, or with Functions and Storage.
+- **How:** generate the PDF on a function and send a download link in the message.
+
+### 34. Bulk send covers closed months only, and "skip" is per session
+- **What:** the one-by-one list uses the last closed month's stored bills (needs a bill doc for `sentAt`). An open month is sent from each customer's bill page. Skipped customers come back on reload.
+- **Why skipped:** `sentAt` lives on the bill doc; storing skips or open-month sends would need another collection.
+- **When:** if owners want to send the current month early.
+- **How:** a `billRuns/{month}` doc with sent and skipped customer ids.
+
+### 35. Payment status filter covers loaded customers
+- **What:** the Billing status chips (Unpaid, Partial, Payment claimed, Paid) filter the customers already on screen (50 per page, plus the first 20 pending claims). "Dues pending" and "Due 2+ months" still query the server.
+- **Why skipped:** Partial and Paid are not stored fields, so a server query needs a new stored `payStatus` kept by every ledger write.
+- **When:** if owners have many pages of customers.
+- **How:** write `payStatus` with the dues cache in `addEntry`, then filter by query.

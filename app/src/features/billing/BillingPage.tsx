@@ -1,8 +1,8 @@
-import { monthKey, monthsToClose, periodLabel, today as todayKey } from "@doordelee/shared";
+import { monthKey, monthsToClose, paymentStatus, periodLabel, today as todayKey, type PaymentStatus } from "@doordelee/shared";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { format } from "date-fns";
 import { BarChart3, ChevronRight, Lock, Send } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { AmountText } from "@/components/app/AmountText";
@@ -30,6 +30,11 @@ export default function BillingPage() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [filter, setFilter] = useState<"all" | DuesFilter>("all");
   const [tries, setTries] = useState(0);
+  const [status, setStatus] = useState<"all" | PaymentStatus>("all");
+  const [claimSize, setClaimSize] = useState(20);
+  const claims = usePendingClaims(base.bid, claimSize);
+  // Customers with an "I have paid" waiting (from the one claims listener, first page).
+  const claimed = useMemo(() => new Set(claims.rows.map((c) => c.customerId)), [claims.rows]);
   const last = useRef<QueryDocumentSnapshot | undefined>(undefined);
   const month = monthKey(todayKey(base.tz));
 
@@ -63,6 +68,7 @@ export default function BillingPage() {
     setMore(page.more);
   };
 
+  const shown = rows.filter((c) => status === "all" || paymentStatus(c, claimed.has(c.id)) === status);
   const toClose = monthsToClose(base.closedThrough, base.firstMonth, month);
   const spot = (c: CustomerRow) => {
     const area = base.areas.find((a) => a.id === c.areaId);
@@ -79,18 +85,25 @@ export default function BillingPage() {
         </div>
         {!desktop && <Button size="icon" variant="outline" aria-label="Dashboard" onClick={() => navigate("../dashboard")}><BarChart3 /></Button>}
       </header>
-      <PendingClaims />
+      <PendingClaims claims={claims} onMore={() => setClaimSize((n) => n + 20)} />
+      {base.closedThrough && <SendCard month={base.closedThrough} />}
       {toClose.length > 0 && <CloseMonthCard month={toClose[0]!} later={toClose.length - 1} onClosed={() => { refresh(); setTries((n) => n + 1); }} />}
       <ChipGroup label="Filter">
         <Chip selected={filter === "all"} onClick={() => setFilter("all")}>All customers</Chip>
         <Chip selected={filter === "dues"} onClick={() => setFilter("dues")}>Dues pending</Chip>
         <Chip selected={filter === "overdue"} onClick={() => setFilter("overdue")}>Due 2+ months</Chip>
       </ChipGroup>
+      <ChipGroup label="Payment status">
+        {(["all", "unpaid", "partial", "claimed", "paid"] as const).map((k) => (
+          <Chip key={k} selected={status === k} onClick={() => setStatus(k)}>{k === "all" ? "Any status" : k === "claimed" ? "Claim pending" : k[0]!.toUpperCase() + k.slice(1)}</Chip>
+        ))}
+      </ChipGroup>
       {state === "loading" && <p className="text-muted-foreground" aria-busy>Loading customers…</p>}
       {state === "error" && <EmptyState title="Could not load customers" body="Check your connection and try again." action={<Button onClick={() => setTries((n) => n + 1)}>Try again</Button>} />}
+      {state === "ready" && shown.length === 0 && status !== "all" && <p className="py-6 text-center text-muted-foreground">No customers with this status{more ? " on the loaded pages. Load more to look further" : ""}.</p>}
       {state === "ready" && rows.length === 0 && (filter === "all" ? <EmptyState title="No customers yet" body="Bills appear here once you have customers." /> : <p className="py-6 text-center text-muted-foreground">{filter === "dues" ? "Nobody has dues pending." : "Nobody has owed for two months or more."}</p>)}
       <ul className="grid gap-3 min-[1200px]:grid-cols-2">
-        {state === "ready" && rows.map((c) => (
+        {state === "ready" && shown.map((c) => (
           <li key={c.id} className="flex items-center gap-3 rounded-[14px] border border-border bg-surface p-4">
             <Link to={`../customers/${c.id}`} className="min-w-0 flex-1">
               <p className="font-display text-row font-bold break-words">{c.name}</p>
@@ -99,6 +112,7 @@ export default function BillingPage() {
                 {c.dueSince && (c.duePaise ?? 0) > 0 ? ` · due since ${c.dueSince === "0000-00" ? "before the app" : periodLabel(c.dueSince, false)}` : ""}
               </p>
             </Link>
+            <PayStatus c={c} claimed={claimed.has(c.id)} />
             {(c.duePaise ?? 0) > 0 && <AmountText paise={c.duePaise!} tone="due" className="text-row" />}
             <Button size="sm" variant="outline" nativeButton={false} render={<Link to={`../customers/${c.id}/bill`} aria-label={`WhatsApp bill for ${c.name}`} />}><Send aria-hidden /> Bill</Button>
           </li>
@@ -166,10 +180,7 @@ function CloseMonthCard({ month, later, onClosed }: { month: string; later: numb
  * "I have paid" claims waiting for the owner. Live while Billing is open (the only claims listener), 20 at a time.
  * Hidden when there are none.
  */
-function PendingClaims() {
-  const { base } = useOwner();
-  const [size, setSize] = useState(20);
-  const { rows, more, ready, error } = usePendingClaims(base.bid, size);
+function PendingClaims({ claims: { rows, more, ready, error }, onMore }: { claims: ReturnType<typeof usePendingClaims>; onMore: () => void }) {
   if (error) return <p className="text-caption text-danger">Could not load payment claims. Check your connection.</p>;
   if (!rows.length) return null;
   return (
@@ -192,7 +203,28 @@ function PendingClaims() {
           </li>
         ))}
       </ul>
-      {more && <Button variant="outline" disabled={!ready} onClick={() => setSize((n) => n + 20)}>Show more</Button>}
+      {more && <Button variant="outline" disabled={!ready} onClick={onMore}>Show more</Button>}
+    </section>
+  );
+}
+
+/** Payment status of one customer from the stored dues (no reads): Paid, Unpaid, Partial or Payment claimed. */
+function PayStatus({ c, claimed }: { c: CustomerRow; claimed: boolean }) {
+  const s = paymentStatus(c, claimed);
+  if (s === "paid") return (c.dues || c.duePaise != null) ? <StatusChip status="paid" /> : null;
+  return <StatusChip status={s} />;
+}
+
+/** Entry to the one-by-one send of the last closed month's bills (D4). */
+function SendCard({ month }: { month: string }) {
+  return (
+    <section aria-label="Send bills" className="flex items-center gap-3 rounded-[16px] border border-border bg-surface p-4">
+      <Send className="size-5 shrink-0 text-primary" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <h2 className="font-display text-group">Send {periodLabel(month, false).split(" ")[0]} bills</h2>
+        <p className="text-caption text-muted-foreground">One customer at a time on WhatsApp, with a Bill sent mark.</p>
+      </div>
+      <Button size="sm" nativeButton={false} render={<Link to="send" />}>Open</Button>
     </section>
   );
 }

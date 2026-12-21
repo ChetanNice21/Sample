@@ -14,6 +14,7 @@ const StaffTodayPage = lazy(() => import("@/features/today/StaffTodayPage"));
 const SetupPage = lazy(() => import("@/features/setup/SetupPage"));
 const OwnerLayout = lazy(() => import("@/features/owner/OwnerLayout"));
 const BillingPage = lazy(() => import("@/features/billing/BillingPage"));
+const BulkSendPage = lazy(() => import("@/features/billing/BulkSendPage"));
 const BillPage = lazy(() => import("@/features/billing/BillPage"));
 const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage"));
 const CustomersPage = lazy(() => import("@/features/customers/CustomersPage"));
@@ -78,6 +79,7 @@ export const router = createBrowserRouter([
           { path: "customers/:id/pay", element: <PaymentPage /> },
           { path: "claims/:claimId", element: <ClaimPage /> },
           { path: "billing", element: <BillingPage /> },
+          { path: "billing/send", element: <BulkSendPage /> },
           { path: "dashboard", element: <DashboardPage /> },
           { path: "settings", element: <SettingsPage /> },
           { path: "settings/rates", element: <RatesPage /> },

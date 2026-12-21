@@ -1,6 +1,6 @@
 import { billDocId, monthCharges, type Customer, type Delivery, type MonthCharges, type Rate } from "@doordelee/shared";
 import { addDays, format, parseISO } from "date-fns";
-import { collection, doc, getDoc, getDocs, limit, query } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, query, serverTimestamp, updateDoc } from "firebase/firestore";
 import { MINUTE, readCache } from "@/lib/cache";
 import { db } from "@/lib/firebase";
 
@@ -33,6 +33,8 @@ export type BillInputs = {
   /** The month's charges: from the stored bill doc once the month is closed, otherwise priced from deliveries. */
   charges: MonthCharges;
   stored: boolean;
+  /** When the owner marked this stored bill as sent (bill doc `sentAt`), if ever. */
+  sentAt?: Date | null;
 };
 
 /**
@@ -48,7 +50,7 @@ export async function loadBillInputs(bid: string, customerId: string, month: str
     const bill = await getDoc(doc(db, "businesses", bid, "bills", billDocId(customerId, month)));
     if (bill.exists()) {
       const b = bill.data() as MonthCharges;
-      return { customer, stored: true, charges: { month, lines: b.lines ?? [], skippedDays: b.skippedDays ?? [], unpriced: b.unpriced ?? 0, charges: b.charges ?? 0 } };
+      return { customer, stored: true, sentAt: (b as { sentAt?: { toDate?: () => Date } }).sentAt?.toDate?.() ?? null, charges: { month, lines: b.lines ?? [], skippedDays: b.skippedDays ?? [], unpriced: b.unpriced ?? 0, charges: b.charges ?? 0 } };
     }
   }
   const [rates, days] = await Promise.all([
@@ -61,3 +63,8 @@ export async function loadBillInputs(bid: string, customerId: string, month: str
 
 /** The month before `month` (YYYY-MM). */
 export const prevMonth = (month: string) => format(addDays(parseISO(`${month}-01`), -1), "yyyy-MM");
+
+/** Records that a stored bill was sent (bill doc `sentAt`; the rules allow only this field to change). Works offline. */
+export function markBillSent(bid: string, customerId: string, month: string) {
+  return updateDoc(doc(db, "businesses", bid, "bills", billDocId(customerId, month)), { sentAt: serverTimestamp() });
+}

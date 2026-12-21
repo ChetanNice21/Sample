@@ -10,3 +10,11 @@
 @import "@fontsource/noto-sans-devanagari/devanagari-600.css";
 @import "@fontsource/noto-sans-devanagari/devanagari-700.css";
 @import "./styles/theme.css";
+
+/* Free PDF bill: only #print-root is shown when printing (Save as PDF), and never on screen. */
+@media print {
+  @page { size: A4; margin: 10mm; }
+  body > *:not(#print-root) { display: none !important; }
+  #print-root { display: block !important; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

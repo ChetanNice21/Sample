@@ -1,4 +1,5 @@
-import { billMessage, duesEntries, isUpiId, payLinkUrl, monthKey, periodLabel, today as todayKey, withDues } from "@doordelee/shared";
+import { duesEntries, monthKey, periodLabel, today as todayKey, withDues } from "@doordelee/shared";
+import { format } from "date-fns";
 import { ArrowLeft, Download, Receipt, Send } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
@@ -7,11 +8,15 @@ import { EmptyState } from "@/components/app/EmptyState";
 import { SegmentedControl } from "@/components/app/SegmentedControl";
 import { WhatsAppPreview } from "@/components/app/WhatsAppPreview";
 import { Button } from "@/components/ui/button";
-import { brand } from "@/config/brand";
 import { useOwner } from "@/features/owner/owner-context";
 import { whatsappUrl } from "@/features/setup/share";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
-import { loadBillInputs, prevMonth, type BillInputs } from "./data";
+import { toast } from "sonner";
+import { StatusChip } from "@/components/app/StatusChip";
+import { loadBillInputs, markBillSent, prevMonth, type BillInputs } from "./data";
+import { billText, customerAddress } from "./message";
+import { PrintBill } from "./PrintBill";
+import { printBill } from "./print";
 
 /**
  * One customer's bill for a month (Bill, BW_d): this month's charges priced day by day, earlier dues from the ledger
@@ -67,14 +72,17 @@ export default function BillPage() {
   if (!loaded || !bill) return <>{head}<p className="text-muted-foreground" aria-busy>Working out the bill…</p></>;
 
   const c = loaded.customer;
-  const area = base.areas.find((a) => a.id === c.areaId);
-  const wing = area?.wings.find((w) => w.id === c.wingId)?.name;
-  const address = [area?.name, wing && `Wing ${wing}`, c.flat ? c.flat : c.houseNo ? `House ${c.houseNo}` : ""].filter(Boolean).join(", ");
-  // "Pay now" opens a no-sign-in page with the UPI deep link, QR and Copy UPI ID (no Firestore read).
-  const payUrl = isUpiId(base.upiId) && bill.total > 0 ? payLinkUrl(location.origin, { upiId: base.upiId, name: base.name, amountPaise: bill.total, businessId: base.bid }) : undefined;
-  const text = billMessage({ businessName: base.name, appName: brand.name, customerName: c.name, address, bill, upiId: base.upiId || undefined, payUrl });
+  const address = customerAddress(base, c);
+  const text = billText(base, c, bill);
   const prevLabel = bill.previous.length ? `Previous dues (${bill.previous.map((r) => periodLabel(r.period, false).split(" ")[0]).join(", ")})` : "Previous dues";
-  const send = () => window.open(whatsappUrl(text, c.phone ?? undefined), "_blank", "noopener");
+  const send = () => {
+    window.open(whatsappUrl(text, c.phone ?? undefined), "_blank", "noopener");
+    // A stored (closed) bill records when it was sent; an open month has no bill doc yet.
+    if (loaded.stored) {
+      markBillSent(base.bid, id, month).catch(() => toast.error("Could not mark the bill as sent."));
+      setData({ key, v: { ...loaded, sentAt: new Date() } });
+    }
+  };
 
   const summary = (
     <section aria-label="This bill" className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4">
@@ -91,14 +99,16 @@ export default function BillPage() {
       {bill.unpriced > 0 && <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-caption text-warn">{bill.unpriced} delivered item{bill.unpriced === 1 ? " has" : "s have"} no rate on {bill.unpriced === 1 ? "its" : "their"} day, so {bill.unpriced === 1 ? "it is" : "they are"} left out of this bill. {loaded.stored ? "Add the missing amount as an extra charge on the customer." : "Set the rate and open the bill again."}</p>}
       {!c.phone && <p className="text-caption text-muted-foreground">No phone number saved: WhatsApp will ask who to send it to.</p>}
       <Button size="lg" onClick={send}><Send aria-hidden /> Send on WhatsApp</Button>
-      <Button size="lg" variant="outline" disabled><Download aria-hidden /> Download PDF with UPI QR</Button>
+      <Button size="lg" variant="outline" onClick={() => printBill(`${base.name} bill ${loaded.customer.name} ${month}`)}><Download aria-hidden /> Download PDF with UPI QR</Button>
       <Button size="lg" variant="outline" onClick={() => navigate(`/o/${base.bid}/customers/${id}/pay`)}><Receipt aria-hidden /> Record a payment</Button>
-      <p className="text-caption text-muted-foreground">The PDF arrives with the next billing step.</p>
+      <p className="text-caption text-muted-foreground">PDF: choose "Save as PDF" in the print window.</p>
+      {loaded.sentAt && <StatusChip status="sent" className="self-start">Bill sent {format(loaded.sentAt, "d MMM")}</StatusChip>}
     </section>
   );
 
   return (
     <>
+      <PrintBill businessName={base.name} upiId={base.upiId} customerName={c.name} address={address} bill={bill} issued={format(new Date(), "d MMM yyyy")} />
       {head}
       <SegmentedControl label="Bill month" options={options} value={month} onChange={(m) => setParams({ m }, { replace: true })} />
       {desktop ? (
