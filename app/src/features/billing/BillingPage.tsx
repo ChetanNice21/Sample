@@ -1,6 +1,7 @@
 import { monthKey, monthsToClose, periodLabel, today as todayKey } from "@doordelee/shared";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
-import { BarChart3, Lock, Send } from "lucide-react";
+import { format } from "date-fns";
+import { BarChart3, ChevronRight, Lock, Send } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
@@ -8,10 +9,12 @@ import { AmountText } from "@/components/app/AmountText";
 import { Chip, ChipGroup } from "@/components/app/ChipGroup";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { EmptyState } from "@/components/app/EmptyState";
+import { StatusChip } from "@/components/app/StatusChip";
 import { Button } from "@/components/ui/button";
 import { loadCustomers, loadDuesList, loadFirstPage, type CustomerRow, type DuesFilter } from "@/features/customers/data";
 import { useOwner } from "@/features/owner/owner-context";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
+import { claimTime, usePendingClaims } from "./claims";
 import { closeMonth, UnpricedError } from "./ledger";
 
 /**
@@ -76,6 +79,7 @@ export default function BillingPage() {
         </div>
         {!desktop && <Button size="icon" variant="outline" aria-label="Dashboard" onClick={() => navigate("../dashboard")}><BarChart3 /></Button>}
       </header>
+      <PendingClaims />
       {toClose.length > 0 && <CloseMonthCard month={toClose[0]!} later={toClose.length - 1} onClosed={() => { refresh(); setTries((n) => n + 1); }} />}
       <ChipGroup label="Filter">
         <Chip selected={filter === "all"} onClick={() => setFilter("all")}>All customers</Chip>
@@ -154,6 +158,41 @@ function CloseMonthCard({ month, later, onClosed }: { month: string; later: numb
           void run(true);
         }}
       />
+    </section>
+  );
+}
+
+/**
+ * "I have paid" claims waiting for the owner. Live while Billing is open (the only claims listener), 20 at a time.
+ * Hidden when there are none.
+ */
+function PendingClaims() {
+  const { base } = useOwner();
+  const [size, setSize] = useState(20);
+  const { rows, more, ready, error } = usePendingClaims(base.bid, size);
+  if (error) return <p className="text-caption text-danger">Could not load payment claims. Check your connection.</p>;
+  if (!rows.length) return null;
+  return (
+    <section aria-label="Payments to confirm" className="flex flex-col gap-2 rounded-[16px] border border-border bg-surface p-4">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-display text-group">Payments to confirm</h2>
+        <StatusChip status="claimed">{more ? `${rows.length}+` : rows.length} waiting</StatusChip>
+      </div>
+      <ul className="flex flex-col divide-y divide-border">
+        {rows.map((c) => (
+          <li key={c.id}>
+            <Link to={`../claims/${c.id}`} className="flex items-center gap-3 py-3">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-row font-bold">{c.customerName}</span>
+                <span className="block truncate text-caption text-muted-foreground">{c.utr ? `UTR ${c.utr}` : "No UTR"} · {format(claimTime(c), "d MMM, h:mm a")}</span>
+              </span>
+              <AmountText paise={c.amountPaise} className="text-row" />
+              <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {more && <Button variant="outline" disabled={!ready} onClick={() => setSize((n) => n + 20)}>Show more</Button>}
     </section>
   );
 }

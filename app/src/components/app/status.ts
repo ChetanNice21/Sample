@@ -10,6 +10,9 @@ export const STATUS = {
   partial: { tone: "warn", label: "Partial" },
   notDelivered: { tone: "danger", label: "Not delivered" },
   dues: { tone: "danger", label: "Dues" },
+  claimed: { tone: "warn", label: "Payment claimed" },
+  confirmed: { tone: "success", label: "Confirmed" },
+  rejected: { tone: "danger", label: "Not received" },
 } as const satisfies Record<string, { tone: StatusTone; label: string }>;
 
 export type StatusName = keyof typeof STATUS;

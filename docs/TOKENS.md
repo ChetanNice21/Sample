@@ -164,3 +164,5 @@ The DS "accent" (amber) is exposed as `amber`, because shadcn reserves `accent` 
 
 ## Vendor identity colours (added in Step 6)
 The customer app tells a customer's vendors apart with a colour dot, chip outline and calendar accent (CustomerHome, C1, CHO_d show a green first vendor and a blue second one). The DS board has no token for it, so these were added: `vendor-1` #0F5E3E / #4FCB8E (= primary), `vendor-2` #2F4AA0 / #8FA6F2 (blue, read from the boards), `vendor-3` #8A3A7E / #E3A0D8 (invented, for a third vendor). Defined as `--dd-vendor-1..3` in theme.css.
+
+`qr-ink` #17251D and `qr-paper` #FFFFFF (Phase 2 Step 3, C7/PQ_d): the UPI QR stays dark on light in both themes, because inverted codes do not scan in many UPI apps. Defined as `--dd-qr-ink` / `--dd-qr-paper` in theme.css (same values in dark).

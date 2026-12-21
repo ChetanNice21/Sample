@@ -291,13 +291,23 @@ service cloud.firestore {
           && (!(d.type in ['bill', 'openingDue']) || d.amountPaise > 0)
           && (d.get('note', null) == null || (d.note is string && d.note.size() <= 300));
       }
+      function claimPath(cid) { return /databases/$(database)/documents/businesses/$(bid)/paymentClaims/$(cid); }
       match /ledger/{id} {
+        // A payment from a customer's claim: id pay_{claimId}, written in the batch that confirms that claim, for the
+        // amount the owner confirmed. Create-only, so a claim reaches the ledger once even from two devices.
+        function claimEntryOk(d) {
+          return d.claimId is string && id == 'pay_' + d.claimId && d.type == 'payment'
+            && getAfter(claimPath(d.claimId)).data.status == 'confirmed'
+            && getAfter(claimPath(d.claimId)).data.customerId == d.customerId
+            && getAfter(claimPath(d.claimId)).data.confirmedPaise == -d.amountPaise;
+        }
         allow create: if isOwner(bid) && inBusiness(bid)
           && entryOk(request.resource.data)
           && request.resource.data.createdBy == me()
           && (request.resource.data.type != 'bill'
               || (id == 'bill_' + request.resource.data.customerId + '_' + request.resource.data.period
-                  && existsAfter(billPath(request.resource.data.customerId + '_' + request.resource.data.period))));
+                  && existsAfter(billPath(request.resource.data.customerId + '_' + request.resource.data.period))))
+          && (request.resource.data.get('claimId', null) == null || claimEntryOk(request.resource.data));
         // The only change ever allowed: stamping customerUid once, when the customer links.
         allow update: if isOwner(bid) && stampsCustomerUid();
         allow delete: if false;
@@ -320,18 +330,46 @@ service cloud.firestore {
         allow update: if isOwner(bid) && (changed().hasOnly(['sentAt']) || stampsCustomerUid());
         allow delete: if false;
       }
+      // ---------- Payment claims ("I have paid"): customers claim, only the owner moves money ----------
+      // The id is deterministic, so a double tap or an offline replay is the same doc: {customerId}_u{UTR}, or
+      // {customerId}_{paidOn}_{amountPaise} without a UTR. Customers create (or re-send a rejected claim) and never
+      // write the ledger. The owner confirms (with the ledger entry pay_{id} in the same batch) or rejects, once.
       match /paymentClaims/{id} {
-        allow create: if isLinked(bid) && inBusiness(bid)
-          && request.resource.data.customerUid == me()
-          && request.resource.data.customerId == get(linkPath(bid)).data.customerId
-          && request.resource.data.status == 'claimed'
-          && request.resource.data.amountPaise is int
-          && request.resource.data.amountPaise > 0;
+        function claimOk(d) {
+          return ownChange(d)
+            && d.keys().hasOnly(['businessId', 'customerId', 'customerUid', 'customerName', 'amountPaise', 'utr', 'paidOn', 'note', 'status', 'createdAt'])
+            && d.status == 'claimed'
+            && d.amountPaise is int && d.amountPaise > 0 && d.amountPaise <= 100000000
+            && isDay(d.paidOn)
+            && d.customerName is string && d.customerName.size() <= 80
+            && (d.get('note', null) == null || (d.note is string && d.note.size() <= 200))
+            && d.createdAt == request.time
+            && (d.get('utr', null) == null
+                ? id == d.customerId + '_' + d.paidOn + '_' + string(d.amountPaise)
+                : (d.utr is string && d.utr.matches('^[A-Z0-9]{6,35}$') && id == d.customerId + '_u' + d.utr));
+        }
+        allow create: if claimOk(request.resource.data);
+        // Re-send after the owner said "not received" (same id). A claimed or confirmed claim can never be re-sent.
+        allow update: if claimOk(request.resource.data)
+          && resource.data.customerUid == me() && resource.data.status == 'rejected';
+        // Confirm: together with its ledger entry (same batch), for the amount actually received.
+        allow update: if isOwner(bid)
+          && resource.data.status == 'claimed'
+          && changed().hasOnly(['status', 'decidedAt', 'decidedBy', 'confirmedPaise', 'ledgerEntryId'])
+          && request.resource.data.status == 'confirmed'
+          && request.resource.data.decidedBy == me()
+          && request.resource.data.confirmedPaise is int
+          && request.resource.data.confirmedPaise > 0 && request.resource.data.confirmedPaise <= 100000000
+          && request.resource.data.ledgerEntryId == 'pay_' + id
+          && getAfter(/databases/$(database)/documents/businesses/$(bid)/ledger/$('pay_' + id)).data.get('claimId', null) == id;
+        // Reject ("Not received"): no money moves.
         allow update: if isOwner(bid)
           && resource.data.status == 'claimed'
           && changed().hasOnly(['status', 'decidedAt', 'decidedBy', 'rejectReason'])
-          && request.resource.data.status in ['confirmed', 'rejected']
-          && request.resource.data.decidedBy == me();
+          && request.resource.data.status == 'rejected'
+          && request.resource.data.decidedBy == me()
+          && (request.resource.data.get('rejectReason', null) == null
+              || (request.resource.data.rejectReason is string && request.resource.data.rejectReason.size() <= 200));
         allow delete: if false;
       }
       match /notifications/{id} {

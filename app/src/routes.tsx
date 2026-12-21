@@ -24,6 +24,9 @@ const CustomerCalendarPage = lazy(() => import("@/features/customer/CalendarPage
 const CustomerPausePage = lazy(() => import("@/features/customer/PausePage"));
 const CustomerProfilePage = lazy(() => import("@/features/customer/ProfilePage"));
 const CustomerBillsPage = lazy(() => import("@/features/customer/BillsPage"));
+const CustomerPayPage = lazy(() => import("@/features/customer/PayPage"));
+const ClaimPage = lazy(() => import("@/features/billing/ClaimPage"));
+const PublicPayPage = lazy(() => import("@/features/pay/PublicPayPage"));
 const CustomerDetailPage = lazy(() => import("@/features/customers/CustomerDetailPage"));
 const PaymentPage = lazy(() => import("@/features/billing/PaymentPage"));
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
@@ -54,6 +57,8 @@ export const router = createBrowserRouter([
       { index: true, element: <Home /> },
       { path: "/welcome", element: <WelcomePage /> },
       { path: "/join", element: <JoinPage /> },
+      // "Pay now" link from a WhatsApp bill: no sign-in, no Firestore read.
+      { path: "/pay", element: <PublicPayPage /> },
       { path: "/join/:code", element: <JoinPage /> },
       { path: "/switch", element: authed(<SwitchPage />) },
       { path: "/o/setup", element: authed(<SetupPage />) },
@@ -71,6 +76,7 @@ export const router = createBrowserRouter([
           { path: "customers/:id/edit", element: <CustomerFormPage /> },
           { path: "customers/:id/bill", element: <BillPage /> },
           { path: "customers/:id/pay", element: <PaymentPage /> },
+          { path: "claims/:claimId", element: <ClaimPage /> },
           { path: "billing", element: <BillingPage /> },
           { path: "dashboard", element: <DashboardPage /> },
           { path: "settings", element: <SettingsPage /> },
@@ -88,6 +94,7 @@ export const router = createBrowserRouter([
           { path: "calendar", element: <CustomerCalendarPage /> },
           { path: "pause", element: <CustomerPausePage /> },
           { path: "bills", element: <CustomerBillsPage /> },
+          { path: "pay", element: <CustomerPayPage /> },
           { path: "profile", element: <CustomerProfilePage /> },
           { path: "*", element: <Navigate to="home" replace /> },
         ],

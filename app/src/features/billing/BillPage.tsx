@@ -1,4 +1,4 @@
-import { billMessage, duesEntries, monthKey, periodLabel, today as todayKey, withDues } from "@doordelee/shared";
+import { billMessage, duesEntries, isUpiId, payLinkUrl, monthKey, periodLabel, today as todayKey, withDues } from "@doordelee/shared";
 import { ArrowLeft, Download, Receipt, Send } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
@@ -70,7 +70,9 @@ export default function BillPage() {
   const area = base.areas.find((a) => a.id === c.areaId);
   const wing = area?.wings.find((w) => w.id === c.wingId)?.name;
   const address = [area?.name, wing && `Wing ${wing}`, c.flat ? c.flat : c.houseNo ? `House ${c.houseNo}` : ""].filter(Boolean).join(", ");
-  const text = billMessage({ businessName: base.name, appName: brand.name, customerName: c.name, address, bill, upiId: base.upiId || undefined });
+  // "Pay now" opens a no-sign-in page with the UPI deep link, QR and Copy UPI ID (no Firestore read).
+  const payUrl = isUpiId(base.upiId) && bill.total > 0 ? payLinkUrl(location.origin, { upiId: base.upiId, name: base.name, amountPaise: bill.total, businessId: base.bid }) : undefined;
+  const text = billMessage({ businessName: base.name, appName: brand.name, customerName: c.name, address, bill, upiId: base.upiId || undefined, payUrl });
   const prevLabel = bill.previous.length ? `Previous dues (${bill.previous.map((r) => periodLabel(r.period, false).split(" ")[0]).join(", ")})` : "Previous dues";
   const send = () => window.open(whatsappUrl(text, c.phone ?? undefined), "_blank", "noopener");
 

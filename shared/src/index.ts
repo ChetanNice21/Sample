@@ -10,3 +10,4 @@ export * from "./rates";
 export * from "./ledger";
 export * from "./bill";
 export * from "./budget";
+export * from "./payments";

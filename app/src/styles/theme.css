@@ -10,6 +10,8 @@
   --dd-success: #0B6B3A; --dd-success-bg: #DDF1E4; --dd-warn: #7A4600; --dd-warn-bg: #FBE8BD;
   --dd-danger: #A3261B; --dd-danger-bg: #FBE1DC; --dd-danger-solid: #A3261B; --dd-on-danger: #FFFFFF; --dd-pending: #4F5A52; --dd-pending-bg: #E9E4D8;
   --dd-vendor-1: #0F5E3E; --dd-vendor-2: #2F4AA0; --dd-vendor-3: #8A3A7E;
+  /* UPI QR codes stay dark on light in both themes: inverted codes do not scan in many UPI apps. */
+  --dd-qr-ink: #17251D; --dd-qr-paper: #FFFFFF;
   --dd-shadow-toast: 0 6px 18px rgba(8, 20, 14, .18);
   --radius: 12px;
   color-scheme: light;
@@ -34,6 +36,7 @@
   --dd-success: #74E0A6; --dd-success-bg: #12392A; --dd-warn: #F2B84B; --dd-warn-bg: #3A2D0F;
   --dd-danger: #FF9C90; --dd-danger-bg: #40211D; --dd-danger-solid: #B3261E; --dd-on-danger: #FFFFFF; --dd-pending: #B9C6BD; --dd-pending-bg: #223329;
   --dd-vendor-1: #4FCB8E; --dd-vendor-2: #8FA6F2; --dd-vendor-3: #E3A0D8;
+  --dd-qr-ink: #17251D; --dd-qr-paper: #FFFFFF;
   --dd-shadow-toast: 0 6px 18px rgba(8, 20, 14, .22);
   color-scheme: dark;
 }
@@ -56,6 +59,7 @@
   --color-danger: var(--dd-danger); --color-danger-bg: var(--dd-danger-bg); --color-danger-solid: var(--dd-danger-solid); --color-on-danger: var(--dd-on-danger);
   --color-pending: var(--dd-pending); --color-pending-bg: var(--dd-pending-bg);
   --color-vendor-1: var(--dd-vendor-1); --color-vendor-2: var(--dd-vendor-2); --color-vendor-3: var(--dd-vendor-3);
+  --color-qr-ink: var(--dd-qr-ink); --color-qr-paper: var(--dd-qr-paper);
 
   --font-display: "Baloo 2", "Noto Sans Devanagari", sans-serif;
   --font-sans: "Noto Sans", "Noto Sans Devanagari", system-ui, sans-serif;

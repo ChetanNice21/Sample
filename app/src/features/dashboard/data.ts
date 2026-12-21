@@ -73,10 +73,12 @@ async function readLedgerTotals(bid: string, month: string, spotOf: (c: Customer
 }
 
 /** Counts for "Needs your attention": customers who changed tomorrow's order, and pending join requests. */
-export async function loadAttention(bid: string, tomorrow: string): Promise<{ changes: number; joins: number }> {
-  const [changes, joins] = await Promise.all([
+export async function loadAttention(bid: string, tomorrow: string): Promise<{ changes: number; joins: number; claims: number }> {
+  const [changes, joins, claims] = await Promise.all([
     getDocs(query(col(bid, "orderChanges"), where("date", "==", tomorrow), limit(100))),
     getDocs(query(col(bid, "joinRequests"), where("status", "==", "pending"), limit(50))),
+    // Payment claims waiting for the owner: a count aggregation (1 read per 1000 docs), not the docs.
+    getCountFromServer(query(col(bid, "paymentClaims"), where("status", "==", "claimed"))).then((s) => s.data().count).catch(() => 0),
   ]);
-  return { changes: changes.size, joins: joins.size };
+  return { changes: changes.size, joins: joins.size, claims };
 }

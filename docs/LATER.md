@@ -182,14 +182,40 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **When:** with Functions, or a client hook in Today's edit path (Phase 2 Step 4 "not received" work is the natural place).
 - **How:** for now the owner adds an "Extra charge" or "Discount" on the customer (Due or correction). Later: on an edit of a delivery dated ≤ `closedThrough`, write `adj_` = new amount − old amount for that month, plus a changeLog row.
 
-### 27. Customer Bills tab (BC_m, BC_d)
-- **What:** the customer app's Bills tab is still a placeholder. The data is ready: stored bill docs (`bills/{cid_month}`, readable by the linked customer), the ledger, and the dues cache on their customer doc.
-- **Why skipped:** Step 2 was the owner-side ledger; the customer screens belong to the payments step (UPI, "I have paid").
-- **When:** Phase 2 Step 3 (UPI and claims), with C7/PQ_d.
-- **How:** read `bills` and `ledger` by `customerUid` (collection group, already allowed), show the cumulative bill with `withDues`.
+### 27. Customer Bills tab, month-by-month part (BC_m, BC_d)
+- **What:** Phase 2 Step 3 built the top card of the Bills tab (total payable from the dues cache, Pay now, I have paid, recent payments). The month-by-month part of BC_m is still missing: previous unpaid dues per month ("₹1,200 billed, ₹800 paid on 5 Dec"), this month's lines, skipped days, payments applied.
+- **Why skipped:** Step 3 was the payment flow; the bill breakdown is a separate screen of reading and layout work.
+- **When:** Phase 2 Step 4 (with the PDF and bulk send, which show the same breakdown) or the wrap-up step.
+- **How:** read `bills` and `ledger` by `customerUid` (collection group, already allowed), show the cumulative bill with `withDues`, the same as the owner's Bill page.
 
 ### 28. Month close is manual
 - **What:** the owner taps "Close <month>" on the Billing tab. Until then, the current month's bill warns that last month is missing from previous dues, and the dashboard's Outstanding lacks last month's charges.
 - **Why skipped:** a scheduled close needs Cloud Functions (PAID_FEATURES section A).
 - **When:** with Functions.
 - **How:** the same `closeMonth` logic in a scheduled function on the 1st (business timezone); keep the deterministic ids so a manual close and the job never double-bill.
+
+## Payments (Phase 2 Step 3)
+
+### 29. UPI app icons on Android (PA_m)
+- **What:** PA_m shows a "Pay with" sheet with GPay, PhonePe, Paytm and BHIM icons. The app has one "Pay with a UPI app" button that opens the standard `upi://pay` link; Android then shows its own list of installed UPI apps.
+- **Why skipped:** app-specific links (`tez://`, `phonepe://`, `paytmmp://`) change without notice and fail when the app is not installed; the system chooser always lists exactly the installed apps.
+- **When:** only if testers find the system chooser confusing.
+- **How:** a BottomSheet with Android intent links per app (`intent://pay?...#Intent;scheme=upi;package=...;end`), falling back to the plain `upi://` link.
+
+### 30. Same payment claimed twice with and without a UTR
+- **What:** claim ids are deterministic (`{customerId}_u{UTR}`, or `{customerId}_{day}_{amount}` without a UTR), so a double tap, a retry or an offline replay can never make a second claim. But if a customer first sends a claim without the UTR and later the same payment with the UTR, those are two claims; the owner sees both and must reject one.
+- **Why skipped:** telling them apart needs a read of the customer's other claims on the confirm screen (more reads) or a server check.
+- **When:** if owners report double confirmations.
+- **How:** on the confirm screen, read the customer's claims with the same `paidOn` (one small query) and warn "a claim of ₹X on this day was already confirmed".
+
+### 31. Claims from customers without the app
+- **What:** the WhatsApp "Pay now" link (`/pay?pa=&pn=&am=&v=`) works without sign-in (QR, deep link, Copy UPI ID). "I have paid" needs the app, because a claim must come from the linked customer. Customers without the app send the UTR on WhatsApp and the owner records the payment (D3).
+- **Why skipped:** an unauthenticated claim would let anyone with the link write into a vendor's data.
+- **When:** with phone OTP sign-in (PAID_FEATURES, section A) or Cloud Functions.
+- **How:** a callable function that checks a signed, per-bill token in the link and writes the claim.
+
+### 32. Pay link carries the UPI ID in the URL
+- **What:** the "Pay now" link holds the vendor's UPI ID, name and amount, so the /pay page needs no read. Someone could forward a hand-edited link with another UPI ID (the page shows the UPI ID clearly, and readPayLink rejects malformed values).
+- **Why skipped:** a server-signed link needs Cloud Functions; a Firestore lookup would need sign-in.
+- **When:** with Functions.
+- **How:** sign the link (HMAC in a function) or look up `public/profile` through a callable.

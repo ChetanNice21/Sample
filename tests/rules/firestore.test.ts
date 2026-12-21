@@ -87,7 +87,7 @@ beforeEach(async () => {
     await put("businesses/b1/ledger/open_c1_1", { businessId: "b1", customerId: "c1", customerUid: CUST, type: "openingDue", amountPaise: 50000, createdBy: OWNER });
     await put("businesses/b1/ledger/open_c2_1", { businessId: "b1", customerId: "c2", customerUid: CUST2, type: "openingDue", amountPaise: 9000, createdBy: OWNER });
     await put("businesses/b1/bills/c1_2026-11", { businessId: "b1", customerId: "c1", customerUid: CUST, totalPaise: 180000 });
-    await put("businesses/b1/paymentClaims/p1", { businessId: "b1", customerId: "c1", customerUid: CUST, amountPaise: 180000, status: "claimed" });
+    await put("businesses/b1/paymentClaims/p1", { businessId: "b1", customerId: "c1", customerUid: CUST, customerName: "Mr. Patil", amountPaise: 180000, utr: null, paidOn: "2026-12-21", note: null, status: "claimed" });
     await put("businesses/b1/dailySummaries/2026-12-22", { businessId: "b1", date: "2026-12-22", counts: {} });
     const code = { businessId: "b1", businessName: "Vendor b1", customerId: null, active: true, expiresAt: null, createdBy: OWNER, areas: [] };
     await put("joinCodes/482913", { ...code, kind: "customer" });
@@ -333,22 +333,86 @@ describe("customers see only their own records", () => {
     await assertFails(setDoc(doc(c, "businesses/b1/ledger/x"), { businessId: "b1", customerId: "c1", customerUid: CUST, type: "payment", amountPaise: -1, createdBy: CUST }));
   });
 
-  it("claims a payment only for their own customer record", async () => {
+  it("claims a payment only for their own customer record, with a deterministic id", async () => {
     const c = db(CUST);
-    const claim = { businessId: "b1", customerId: "c1", customerUid: CUST, amountPaise: 180000, status: "claimed", paidOn: "2026-12-21" };
-    await assertSucceeds(setDoc(doc(c, "businesses/b1/paymentClaims/p2"), claim));
-    await assertFails(setDoc(doc(c, "businesses/b1/paymentClaims/p3"), { ...claim, customerId: "c2" }));
-    await assertFails(setDoc(doc(c, "businesses/b1/paymentClaims/p4"), { ...claim, status: "confirmed" }));
-    await assertFails(setDoc(doc(c, "businesses/b1/paymentClaims/p5"), { ...claim, amountPaise: 0 }));
-    await assertFails(setDoc(doc(c, "businesses/b2/paymentClaims/p6"), { ...claim, businessId: "b2" }));
+    const claim = { businessId: "b1", customerId: "c1", customerUid: CUST, customerName: "Mr. Patil", amountPaise: 180000, utr: null, paidOn: "2026-12-21", note: null, status: "claimed", createdAt: serverTimestamp() };
+    const noUtr = "businesses/b1/paymentClaims/c1_2026-12-21_180000";
+    await assertSucceeds(setDoc(doc(c, noUtr), claim));
+    await assertSucceeds(setDoc(doc(c, "businesses/b1/paymentClaims/c1_u412798015623"), { ...claim, utr: "412798015623" }));
+    // The id must match the data, so the same payment can never become two claims.
+    await assertFails(setDoc(doc(c, "businesses/b1/paymentClaims/p2"), claim));
+    await assertFails(setDoc(doc(c, "businesses/b1/paymentClaims/c1_2026-12-21_1"), claim));
+    await assertFails(setDoc(doc(c, "businesses/b1/paymentClaims/c1_uabc"), { ...claim, utr: "abc" }));
+    // A replay of the same claim is an update of a claimed doc: refused, nothing changes.
+    await assertFails(setDoc(doc(c, noUtr), claim));
+    await assertFails(setDoc(doc(c, "businesses/b1/paymentClaims/c2_2026-12-21_180000"), { ...claim, customerId: "c2" }));
+    await assertFails(setDoc(doc(c, "businesses/b1/paymentClaims/c1_2026-12-21_180000x"), { ...claim, status: "confirmed" }));
+    await assertFails(setDoc(doc(c, "businesses/b1/paymentClaims/c1_2026-12-21_0"), { ...claim, amountPaise: 0 }));
+    await assertFails(setDoc(doc(c, "businesses/b1/paymentClaims/c1_2026-12-21_100000001"), { ...claim, amountPaise: 100000001 }));
+    await assertFails(setDoc(doc(c, "businesses/b1/paymentClaims/c1_2026-12-21_180000"), { ...claim, confirmedPaise: 180000 }));
+    await assertFails(setDoc(doc(c, "businesses/b2/paymentClaims/c1_2026-12-21_180000"), { ...claim, businessId: "b2" }));
     await assertFails(updateDoc(doc(c, "businesses/b1/paymentClaims/p1"), { status: "confirmed", decidedBy: CUST }));
+    await assertFails(deleteDoc(doc(c, noUtr)));
+    // Another linked customer of the same vendor cannot claim for c1.
+    await assertFails(setDoc(doc(db(CUST2), "businesses/b1/paymentClaims/c1_2026-12-20_180000"), { ...claim, customerUid: CUST2, paidOn: "2026-12-20" }));
   });
 
-  it("owner confirms a claim, once", async () => {
-    const p1 = doc(db(OWNER), "businesses/b1/paymentClaims/p1");
-    await assertFails(updateDoc(p1, { status: "confirmed", decidedBy: OWNER, amountPaise: 1 }));
-    await assertSucceeds(updateDoc(p1, { status: "confirmed", decidedBy: OWNER, decidedAt: serverTimestamp() }));
+  it("customers never write the ledger, not even for their own claim", async () => {
+    const c = db(CUST);
+    await assertFails(setDoc(doc(c, "businesses/b1/ledger/pay_p1"), { businessId: "b1", customerId: "c1", customerUid: CUST, type: "payment", amountPaise: -180000, period: "2026-12", claimId: "p1", createdBy: CUST }));
+    const b = writeBatch(c);
+    b.update(doc(c, "businesses/b1/paymentClaims/p1"), { status: "confirmed", confirmedPaise: 180000, ledgerEntryId: "pay_p1", decidedBy: CUST, decidedAt: serverTimestamp() });
+    b.set(doc(c, "businesses/b1/ledger/pay_p1"), { businessId: "b1", customerId: "c1", type: "payment", amountPaise: -180000, period: "2026-12", claimId: "p1", createdBy: CUST });
+    await assertFails(b.commit());
+  });
+
+  it("owner confirms a claim with its ledger entry in one batch, once", async () => {
+    const o = db(OWNER);
+    const p1 = doc(o, "businesses/b1/paymentClaims/p1");
+    const pay = { businessId: "b1", customerId: "c1", customerUid: CUST, type: "payment", amountPaise: -150000, period: "2026-12", method: "upi", paidOn: "2026-12-21", refId: "p1", claimId: "p1", createdBy: OWNER, createdAt: serverTimestamp() };
+    const confirm = { status: "confirmed", confirmedPaise: 150000, ledgerEntryId: "pay_p1", decidedBy: OWNER, decidedAt: serverTimestamp() };
+    // Neither half alone.
+    await assertFails(updateDoc(p1, confirm));
+    await assertFails(setDoc(doc(o, "businesses/b1/ledger/pay_p1"), pay));
+    // The ledger amount must equal the confirmed amount, the id must be pay_{claimId}, and the claim cannot change its own amount.
+    const wrongAmount = writeBatch(o);
+    wrongAmount.update(p1, confirm);
+    wrongAmount.set(doc(o, "businesses/b1/ledger/pay_p1"), { ...pay, amountPaise: -180000 });
+    await assertFails(wrongAmount.commit());
+    const wrongId = writeBatch(o);
+    wrongId.update(p1, confirm);
+    wrongId.set(doc(o, "businesses/b1/ledger/pay_x"), pay);
+    await assertFails(wrongId.commit());
+    const editsClaim = writeBatch(o);
+    editsClaim.update(p1, { ...confirm, amountPaise: 150000 });
+    editsClaim.set(doc(o, "businesses/b1/ledger/pay_p1"), pay);
+    await assertFails(editsClaim.commit());
+    // A partial amount ("Change amount") is fine.
+    const ok = writeBatch(o);
+    ok.update(p1, confirm);
+    ok.set(doc(o, "businesses/b1/ledger/pay_p1"), pay);
+    ok.update(doc(o, "businesses/b1/customers/c1"), { duePaise: 30000 });
+    await assertSucceeds(ok.commit());
+    // A replay from a second device fails whole: the ledger entry exists and the claim is no longer claimed.
+    const again = writeBatch(o);
+    again.update(p1, confirm);
+    again.set(doc(o, "businesses/b1/ledger/pay_p1"), pay);
+    await assertFails(again.commit());
     await assertFails(updateDoc(p1, { status: "rejected", decidedBy: OWNER }));
+    // The customer cannot re-open a confirmed claim.
+    await assertFails(updateDoc(doc(db(CUST), "businesses/b1/paymentClaims/p1"), { status: "claimed" }));
+  });
+
+  it("owner rejects without touching money; the customer may re-send a rejected claim", async () => {
+    const id = "c1_2026-12-21_180000";
+    const claim = { businessId: "b1", customerId: "c1", customerUid: CUST, customerName: "Mr. Patil", amountPaise: 180000, utr: null, paidOn: "2026-12-21", note: null, status: "claimed", createdAt: serverTimestamp() };
+    await assertSucceeds(setDoc(doc(db(CUST), `businesses/b1/paymentClaims/${id}`), claim));
+    const ref = doc(db(OWNER), `businesses/b1/paymentClaims/${id}`);
+    await assertFails(updateDoc(ref, { status: "rejected", decidedBy: OWNER, confirmedPaise: 1 }));
+    await assertFails(updateDoc(ref, { status: "rejected", decidedBy: CUST }));
+    await assertSucceeds(updateDoc(ref, { status: "rejected", decidedBy: OWNER, decidedAt: serverTimestamp(), rejectReason: "Not in my bank" }));
+    await assertFails(setDoc(doc(db(CUST2), `businesses/b1/paymentClaims/${id}`), { ...claim, customerUid: CUST2 }));
+    await assertSucceeds(setDoc(doc(db(CUST), `businesses/b1/paymentClaims/${id}`), { ...claim, note: "Paid again, please check" }));
   });
 });
 

@@ -144,6 +144,8 @@ export function billMessage(o: {
   address: string;
   bill: Bill;
   upiId?: string;
+  /** "Pay now" link (payLinkUrl): UPI deep link, QR and Copy UPI ID, no sign-in needed. */
+  payUrl?: string;
 }): string {
   const { bill } = o;
   const label = periodLabel(bill.month);
@@ -160,7 +162,9 @@ export function billMessage(o: {
   }
   if (bill.creditApplied > 0) out.push("", `Payments applied: −${formatPaise(bill.creditApplied)}`);
   out.push("", `Total payable: ${formatPaise(bill.total)}`);
-  if (o.upiId) out.push("", `UPI ID: ${o.upiId}`);
+  if (o.payUrl || o.upiId) out.push("");
+  if (o.payUrl) out.push(`Pay now: ${o.payUrl}`);
+  if (o.upiId) out.push(`UPI ID: ${o.upiId}`);
   out.push(`Sent with ${o.appName}`);
   return out.join("\n");
 }

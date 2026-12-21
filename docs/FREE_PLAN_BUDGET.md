@@ -37,6 +37,9 @@ Assumptions: 200 customers, about 5 areas and 5 items, 1 helper with half the ro
 | "Dues pending" / "Due 2+ months" filters: owing customers (≤ 200) + their plans, cached 2 min | ~50–300 when used | 0 |
 | Customer detail: customer + plan versions + that customer's ledger (~2 entries a month) | ~30 each, ~5 a day = ~150 | 0–1 (cache repair only on mismatch) |
 | Payments recorded (ledger entry + customer dues cache, one batch) | 0 | ~2 each, ~10 a day = ~20 |
+| Payment claims (Phase 2 Step 3): customer "I have paid" (1 create); owner Billing tab listener on pending claims only (≤ 20 docs, live only while Billing is open); confirm screen (claim + customer, 2 reads) and one batch (ledger entry + claim + customer cache = 3 writes); dashboard `count` of pending claims (1 read) | ~30–60 | ~3 per confirmed claim, ~10 a day = ~30 |
+| Customer pay and Bills screens: own customer doc (1) + latest 5 claims (≤ 5), live only while open | ~6 each, ~30 a day = ~180 | 0 |
+| WhatsApp "Pay now" page (/pay): everything is in the link | 0 | 0 |
 | Dashboard: ≤ 31 summaries + `sum` and `count` aggregations over customers' cached dues + top 5 + `sum` of this month's payments, cached 10 min, ~2 loads | ~80 | 0 |
 | One bill opened, open month: customer + ≤ 31 deliveries by id + rates (cached); dues from the customer doc | ~33 each, ~10 a day = ~330 | 0 |
 | One bill opened, closed month: customer + the stored bill doc | 2 each | 0 |

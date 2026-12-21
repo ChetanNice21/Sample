@@ -142,10 +142,9 @@ function MonthSoFar({ v, docs, now }: { v: VendorData; docs: DeliveryDoc[]; now:
       <p className="mt-1 text-meta text-muted-foreground">
         An estimate from delivered days{unpriced ? " (some items have no rate yet)" : ""}. Your bill is sent by the vendor.
       </p>
-      <Button size="lg" block className="mt-3" disabled>
+      <Button size="lg" block className="mt-3" nativeButton={false} render={<Link to={`/c/pay?v=${v.bid}`} />}>
         Pay {v.name} now
       </Button>
-      <p className="mt-2 text-meta text-muted-foreground">Paying in the app arrives in a later update. Pay your vendor as usual for now.</p>
     </section>
   );
 }

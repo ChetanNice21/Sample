@@ -3,6 +3,7 @@ import {
   billDocId,
   billEntryId,
   chunks,
+  claimPaymentEntry,
   dueFields,
   duesDelta,
   duesFromLedger,
@@ -16,6 +17,7 @@ import {
   type LedgerEntryLike,
   type LedgerType,
   type MonthCharges,
+  type PaymentClaim,
 } from "@doordelee/shared";
 import {
   collection,
@@ -68,6 +70,8 @@ export type EntryDraft = {
   /** YYYY-MM-DD the money was received (payments). */
   paidOn?: string | null;
   refId?: string | null;
+  /** Set only on a payment confirmed from a customer's claim (id pay_{claimId}; the rules pair the two). */
+  claimId?: string | null;
 };
 
 export type LedgerEntry = EntryDraft & { customerId: string; customerUid?: string; createdAt?: unknown; createdBy?: string };
@@ -87,6 +91,7 @@ export function addEntry(batch: WriteBatch, bid: string, c: LedgerCustomer, e: E
     ...(e.method ? { method: e.method } : {}),
     ...(e.paidOn ? { paidOn: e.paidOn } : {}),
     ...(e.refId ? { refId: e.refId } : {}),
+    ...(e.claimId ? { claimId: e.claimId } : {}),
     createdBy: me(),
     createdAt: serverTimestamp(),
   });
@@ -116,6 +121,38 @@ export function recordPayment(bid: string, c: LedgerCustomer, p: { amountPaise: 
   track(batch.commit());
   dropDuesCaches(bid);
   return next;
+}
+
+/**
+ * Confirms a customer's payment claim (OC_m): the claim update, the ledger entry `pay_{claimId}` for the amount
+ * actually received and the dues-cache change go in one batch, so they all land or none do. The ids are
+ * deterministic and create-only, so a second device or an offline replay fails whole instead of counting twice.
+ * Not awaited (works offline); a refused batch shows the save error toast and the server copy wins.
+ */
+export function confirmClaim(bid: string, c: LedgerCustomer, claim: Pick<PaymentClaim, "paidOn" | "utr"> & { id: string }, confirmedPaise: number): DuesCache {
+  const batch = writeBatch(db);
+  const e = claimPaymentEntry(claim.id, claim, confirmedPaise);
+  const next = addEntry(batch, bid, c, e);
+  batch.update(doc(db, "businesses", bid, "paymentClaims", claim.id), {
+    status: "confirmed",
+    confirmedPaise,
+    ledgerEntryId: e.id,
+    decidedBy: me(),
+    decidedAt: serverTimestamp(),
+  });
+  track(batch.commit());
+  dropDuesCaches(bid);
+  return next;
+}
+
+/** "Not received": the claim is closed and no money moves. The customer can send it again. */
+export function rejectClaim(bid: string, claimIdValue: string, reason: string) {
+  track(updateDoc(doc(db, "businesses", bid, "paymentClaims", claimIdValue), {
+    status: "rejected",
+    rejectReason: reason.trim() || null,
+    decidedBy: me(),
+    decidedAt: serverTimestamp(),
+  }));
 }
 
 /** A correction: positive = extra charge for a month, negative = discount or write-off. */
