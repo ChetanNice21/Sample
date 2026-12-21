@@ -5,6 +5,8 @@
 > 1. **Staff route query:** `where("areaId", "in", areaIds)` against the rule `resource.data.areaId in staffAreas(bid)` (tests/rules/firestore.test.ts, "reads deliveries in assigned areas only"). If the rules engine rejects the `in` query, Today must query one area at a time with `==`.
 > 2. The rest of tests/rules/firestore.test.ts and storage.test.ts.
 
+> **Rules publishing:** the user publishes `firestore.rules` by pasting it into the Firebase console (Firestore > Rules). No Firebase CLI login, ever: never ask for `firebase login` or `npm run deploy:rules`. `firestore.rules` in git stays the source of truth. **Whenever firestore.rules changes, say so clearly in the reply** so the user can paste and publish it again. The same goes for indexes (created by hand under Firestore > Indexes, from `firestore.indexes.json`).
+
 Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Last updated 2026-12-21 (after Prompt 2 Steps 1–2).
 
 ## 1. Decisions so far
@@ -44,10 +46,10 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 | P2 Step 1: workspaces, tokens, shadcn (Base UI) restyled, components/app wrappers, /design-system, brand config, PWA (injectManifest), Firebase client with persistent cache + emulators | 3c9e408 |
 | P2 Step 2: Welcome, Google + phone OTP, join by code/link (X1), switch role/business, functions (join codes, syncProfile auto-link by verified phone), Firestore + Storage rules, rules tests | f8d0f92 |
 
-Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared unit tests), `npm run test:rules` (CI only), `npm run emulators`, `npm run deploy:rules`, `npm run icons -w app` (regenerate PWA icons from assets/brand).
+Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared unit tests), `npm run test:rules` (CI only), `npm run emulators`, `npm run icons -w app` (regenerate PWA icons from assets/brand).
 
 ## 3. Next
-1. **You:** finish the dev project `doordelee` (§5 steps 2–3: Firestore in asia-south1, production mode; Google sign-in), then run `! npx firebase login` and `npm run deploy:rules`. `.env` and `.firebaserc` are already filled in (2026-12-21).
+1. **You:** finish the dev project `doordelee` (§5 steps 2–3), paste `firestore.rules` into the console and publish it, and add the two single-field exemptions from `firestore.indexes.json` under Firestore > Indexes > Single field: collection group `members`, field `uid`, ascending, collection group scope; collection group `customers`, field `phone`, same. Sign-in needs the `members` one. The composite indexes can wait until the first query asks for them (the error message links to the console).
 2. **You:** push the repo to GitHub so the rules-tests workflow runs (see BLOCKER). Fix any failures before Step 5 (Today) at the latest.
 3. `/clear`, `/model sonnet`, then: **Execute Prompt 2, Step 3** (including "Try with sample data"). The wizard must write `businesses/{bid}` + `members/{uid}` (role owner) in one batch, and `public/profile` with name, upiId, tz, cutoff. Continue one step per session (PLAN.md §8).
 
@@ -76,8 +78,8 @@ Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared
   3. Build > Authentication > Get started. Enable **Google** only (phone sign-in is off for now). `localhost` is an authorised domain by default.
   4. Project settings > Your apps > add a **Web app** (no Hosting) and copy its config into `.env`.
   5. Storage: skip for now. New Storage buckets need the Blaze plan; needed only from Phase 2 (backups, offer images).
-  6. Put the project ID in `.firebaserc` (`dev`), run `npx firebase login`, then `npm run deploy:rules`. Redeploy whenever firestore.rules or indexes change.
-  7. Functions emulator → real Firestore uses your login. If callable functions get permission errors, run `gcloud auth application-default login`, or set GOOGLE_APPLICATION_CREDENTIALS to a service-account key stored **outside** the repo.
+  6. Rules and indexes: pasted by hand in the console (see the note at the top). No CLI deploys.
+  7. **Open issue:** without a CLI login the local Functions emulator has no credentials for the real Firestore, so join codes and `syncProfile` will fail locally. Options to decide at Step 3: a service-account key stored **outside** the repo (GOOGLE_APPLICATION_CREDENTIALS), or `gcloud auth application-default login`.
 - **.env (repo root; template in .env.example):** VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID, VITE_EMULATE_FUNCTIONS=true, VITE_ENABLE_PHONE_AUTH=false; VITE_FIREBASE_VAPID_KEY later (Phase 2).
 - **Local run:** `npm run emulators` (Functions + Hosting) in one terminal, `npm run dev` in another. With no `.env`, the app points everything at emulators (only useful for UI work such as /design-system).
 - **GitHub:** no remote yet. The rules-tests workflow needs one (Java is on the runner; uses project `demo-doordelee`, no secrets).
