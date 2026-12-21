@@ -30,6 +30,7 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 | Join: `checkJoinCode` works before sign-in (rate-limited per IP) so X1 can show the vendor name; `redeemJoinCode` needs sign-in (per uid). Business-wide codes replace the previous one; staff codes expire in 7 days. | X1 shows the vendor before the sign-in buttons. |
 | Staff marks store client `markedAt` (rules allow past, not > 10 min future), so offline marks keep the real time. | "Who and when" must survive late sync. |
 | No Java on the dev Mac, ever (do not ask). Dev uses a real Firebase **dev project** for Auth, Firestore (and Storage later); emulators only for Functions and Hosting. Rules tests run only in GitHub Actions. | User decision 2026-12-21. Auth is real too because a real Firestore rejects Auth-emulator tokens (user chose this). |
+| Phone OTP sign-in is off behind `VITE_ENABLE_PHONE_AUTH` (default false): the phone buttons and sheets are hidden on Welcome and Join. The OTP code, `syncProfile` and the verified-phone auto-link rules stay in place, unused. Google is the only sign-in for now. | User decision 2026-12-21. |
 | "Try with sample data" is kept (brief §4). Step 3 builds it: a clearly labelled demo vendor, one-tap delete, excluded from real totals and backups. | User decision 2026-12-21. I had wrongly listed it as not in the brief. |
 | `tz` (and cutoff) must also be copied to `public/profile` in Step 3: staff and customers cannot read the business doc. | Rules keep the business doc owner-only. |
 
@@ -51,7 +52,7 @@ Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared
 3. `/clear`, `/model sonnet`, then: **Execute Prompt 2, Step 3** (including "Try with sample data"). The wizard must write `businesses/{bid}` + `members/{uid}` (role owner) in one batch, and `public/profile` with name, upiId, tz, cutoff. Continue one step per session (PLAN.md §8).
 
 ## 4. Unfinished, known issues, check later
-- **Rules tests not run** (see BLOCKER). X1 with a real code and the phone OTP flow have not been tried end to end; do it once the dev project exists.
+- **Rules tests not run** (see BLOCKER). X1 with a real code has not been tried end to end; do it once the dev project exists.
 - **shadcn CLI:** `init` hangs on an interactive prompt; components.json was written by hand. `shadcn add` (run with stdin closed) resolved `cn` to an npm package called `cn`: after any `add`, check imports use `@/lib/utils` and remove stray deps.
 - **Not installed yet** (pin when first needed): recharts, @tanstack/react-table (v9 is a new major), qrcode, xlsx, i18next.
 - **Design vs brief (Step 2):** Welcome's language chips are hidden until Phase 3. "Try with sample data" is hidden until Step 3 builds it. "I deliver" = owner; staff arrive only by staff invite.
@@ -65,6 +66,7 @@ Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared
 - **Missing design:** wing dropdown on X1. No board exists for desktop staff reason, dashboard desktop or wizard desktop steps other than IT_d, AR_d and AC_d; use the desktop shell.
 - **Git:** this is a new local repo with no remote yet, and commits so far are on the default branch.
 - **Later hardening:** add App Check and rate limits on join codes (Phase 3).
+- **Phone OTP:** re-enable before wider launch (needs SMS costs and the Blaze plan check). Set `VITE_ENABLE_PHONE_AUTH=true`, enable the Phone provider, add test numbers, then test sign-in and verified-phone auto-link end to end.
 
 ## 5. Setup outside the code
 - **Firebase dev project (to create, console.firebase.google.com):**
@@ -75,7 +77,7 @@ Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared
   5. Storage: skip for now. New Storage buckets need the Blaze plan; needed only from Phase 2 (backups, offer images).
   6. Put the project ID in `.firebaserc` (`dev`), run `npx firebase login`, then `npm run deploy:rules`. Redeploy whenever firestore.rules or indexes change.
   7. Functions emulator → real Firestore uses your login. If callable functions get permission errors, run `gcloud auth application-default login`, or set GOOGLE_APPLICATION_CREDENTIALS to a service-account key stored **outside** the repo.
-- **.env (repo root; template in .env.example):** VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID, VITE_EMULATE_FUNCTIONS=true; VITE_FIREBASE_VAPID_KEY later (Phase 2).
+- **.env (repo root; template in .env.example):** VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID, VITE_EMULATE_FUNCTIONS=true, VITE_ENABLE_PHONE_AUTH=false; VITE_FIREBASE_VAPID_KEY later (Phase 2).
 - **Local run:** `npm run emulators` (Functions + Hosting) in one terminal, `npm run dev` in another. With no `.env`, the app points everything at emulators (only useful for UI work such as /design-system).
 - **GitHub:** no remote yet. The rules-tests workflow needs one (Java is on the runner; uses project `demo-doordelee`, no secrets).
 - **Tools on this machine:** Node 26.11.1 via nvm. No Java by choice (rules tests run in CI only). Screenshots: `npx playwright@1.66.1 screenshot --channel chrome --viewport-size=390,844 <url> <file>` (headless Chrome alone cannot go below ~500 px wide).

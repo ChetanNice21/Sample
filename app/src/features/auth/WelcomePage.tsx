@@ -8,6 +8,7 @@ import { AuthButtons } from "@/components/app/AuthButtons";
 import { BrandLockup } from "@/components/app/BrandLockup";
 import { ChoiceCard } from "@/components/app/ChoiceCard";
 import { PhoneSignInSheet } from "@/components/app/PhoneSignInSheet";
+import { features } from "@/config/features";
 import { PublicPage } from "@/components/app/PublicPage";
 import { Button } from "@/components/ui/button";
 import { homePath, rememberRole, signInWithGoogle } from "@/lib/auth-actions";
@@ -81,6 +82,7 @@ export default function WelcomePage() {
           <ChoiceCard name="role" icon={House} title="I receive" body="Household customer" selected={role === "customer"} onSelect={() => setRole("customer")} />
         </div>
       </fieldset>
+      {features.phoneAuth && (
       <PhoneSignInSheet
         open={phoneOpen}
         onOpenChange={(o) => {
@@ -88,6 +90,7 @@ export default function WelcomePage() {
           if (!o && !user) setChosen(false);
         }}
       />
+      )}
     </PublicPage>
   );
 }

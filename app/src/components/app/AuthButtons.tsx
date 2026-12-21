@@ -1,7 +1,11 @@
 import { Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { features } from "@/config/features";
 
-/** "Continue with Google" (primary) and "Use phone number and OTP" (outline), as on Welcome and X1. */
+/**
+ * "Continue with Google" (primary) and "Use phone number and OTP" (outline), as on Welcome and X1.
+ * The phone button shows only when VITE_ENABLE_PHONE_AUTH=true.
+ */
 export function AuthButtons({
   onGoogle,
   onPhone,
@@ -19,10 +23,12 @@ export function AuthButtons({
         </span>
         Continue with Google
       </Button>
+      {features.phoneAuth && (
       <Button size="lg" variant="outline" block onClick={onPhone} disabled={busy} className="bg-surface">
         <Phone />
         Use phone number and OTP
       </Button>
+      )}
     </div>
   );
 }

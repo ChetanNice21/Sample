@@ -12,6 +12,7 @@ import { CodeCard } from "@/components/app/CodeCard";
 import { EmptyState } from "@/components/app/EmptyState";
 import { FormField } from "@/components/app/FormField";
 import { PhoneSignInSheet } from "@/components/app/PhoneSignInSheet";
+import { features } from "@/config/features";
 import { PublicPage } from "@/components/app/PublicPage";
 import { Select } from "@/components/app/SelectField";
 import logoMark from "@/assets/brand/logo-mark.svg";
@@ -200,7 +201,9 @@ function JoinWithCode({ code }: { code: string }) {
           )}
         </form>
       )}
+      {features.phoneAuth && (
       <PhoneSignInSheet open={phoneOpen} onOpenChange={(o) => { setPhoneOpen(o); if (!o && !user) wantJoin.current = false; }} />
+      )}
     </PublicPage>
   );
 }
