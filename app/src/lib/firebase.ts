@@ -16,8 +16,13 @@ import { connectStorageEmulator, getStorage } from "firebase/storage";
 
 const env = import.meta.env;
 const projectId = env.VITE_FIREBASE_PROJECT_ID || "demo-doordelee";
-/** No real project configured, or explicitly asked: talk to the local Emulator Suite. */
-export const usingEmulators = !env.VITE_FIREBASE_PROJECT_ID || env.VITE_USE_EMULATORS === "true";
+/**
+ * Dev: Auth, Firestore and Storage use the real dev project (a real Firestore rejects
+ * Auth-emulator tokens); only Functions run in the local emulator.
+ * With no project configured, everything points at emulators (UI-only work such as /design-system).
+ */
+const noProject = !env.VITE_FIREBASE_PROJECT_ID;
+const emulateFunctions = noProject || env.VITE_EMULATE_FUNCTIONS === "true";
 export const FUNCTIONS_REGION = "asia-south1";
 
 export const app = initializeApp({
@@ -43,10 +48,10 @@ export const db = initializeFirestore(app, {
 export const functions = getFunctions(app, FUNCTIONS_REGION);
 export const storage = getStorage(app);
 
-if (usingEmulators) {
-  const host = location.hostname;
+const host = location.hostname;
+if (noProject) {
   connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true });
   connectFirestoreEmulator(db, host, 8080);
-  connectFunctionsEmulator(functions, host, 5001);
   connectStorageEmulator(storage, host, 9199);
 }
+if (emulateFunctions) connectFunctionsEmulator(functions, host, 5001);
