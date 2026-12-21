@@ -1,4 +1,5 @@
 import {
+  applyOrderChange,
   isScheduledOn,
   isoWeekday,
   type Customer,
@@ -6,6 +7,8 @@ import {
   type DeliveryExtra,
   type DeliveryLine,
   type DeliveryStatus,
+  type OrderChange,
+  type Pause,
   type Plan,
 } from "@doordelee/shared";
 import {
@@ -45,32 +48,40 @@ async function getAll<T>(q: ReturnType<typeof query>, cap = 5000): Promise<{ id:
   return out;
 }
 
-/**
- * Builds the day sheet on the owner's device: one delivery doc per customer scheduled that day,
- * with deterministic ids. Only missing docs are created, so marks already made are never overwritten.
- */
-export async function buildSheet(base: OwnerBase, date: string): Promise<number> {
+/** What one delivery doc should hold for a day, with the customer's change or pause applied. */
+type Expected = { id: string; data: Delivery };
+
+/** Customers' changes and pauses for a day (owner reads all of them). */
+async function loadChanges(bid: string, date: string) {
+  const [changes, pauses] = await Promise.all([
+    getAll<OrderChange>(query(col(bid, "orderChanges"), where("date", "==", date))),
+    getAll<Pause>(query(col(bid, "pauses"), where("from", "<=", date))),
+  ]);
+  return {
+    change: new Map(changes.map((c) => [c.data.customerId, c.data])),
+    paused: new Set(pauses.filter((p) => p.data.to >= date).map((p) => p.data.customerId)),
+  };
+}
+
+async function expectedSheet(base: OwnerBase, date: string): Promise<Expected[]> {
   const bid = base.bid;
-  const [existing, customers, plans] = await Promise.all([
-    getAll<unknown>(query(col(bid, "deliveries"), where("date", "==", date))),
+  const days = base.delivery?.days ?? [1, 2, 3, 4, 5, 6, 7];
+  if (!days.includes(isoWeekday(date))) return [];
+  const [customers, plans, { change, paused }] = await Promise.all([
     getAll<Customer>(query(col(bid, "customers"))),
     getAll<Plan>(query(col(bid, "plans"))),
+    loadChanges(bid, date),
   ]);
-  const have = new Set(existing.map((e) => e.id));
   const latest = new Map<string, Plan>();
   for (const { data: p } of plans) {
     if (p.effectiveFrom > date) continue;
     const cur = latest.get(p.customerId);
     if (!cur || p.effectiveFrom >= cur.effectiveFrom) latest.set(p.customerId, p);
   }
-  const days = base.delivery?.days ?? [1, 2, 3, 4, 5, 6, 7];
-  if (!days.includes(isoWeekday(date))) return 0;
-
-  const writes: { id: string; data: Delivery }[] = [];
+  const out: Expected[] = [];
   for (const { id: cid, data: c } of customers) {
-    const id = deliveryId(date, cid);
     const plan = latest.get(cid);
-    if (have.has(id) || c.status === "removed" || !plan || !c.areaId || !isScheduledOn(plan.schedule, date)) continue;
+    if (c.status === "removed" || !plan || !c.areaId || !isScheduledOn(plan.schedule, date)) continue;
     const area = base.areas.find((a) => a.id === c.areaId);
     if (!area) continue;
     const lines: DeliveryLine[] = [];
@@ -81,9 +92,11 @@ export async function buildSheet(base: OwnerBase, date: string): Promise<number>
       lines.push({ itemId: item.id, itemName: item.name, unit: item.unit, packSizeId: pack.id, packLabel: pack.label, packs: l.qty, qty: Math.round(l.qty * pack.qty * 1000) / 1000, delivered: null });
     }
     if (!lines.length) continue;
+    const ch = change.get(cid);
+    const applied = paused.has(cid) ? { status: "skipped" as const, lines } : applyOrderChange(lines, ch);
     const wing = area.wings.find((w) => w.id === c.wingId)?.name;
-    writes.push({
-      id,
+    out.push({
+      id: deliveryId(date, cid),
       data: {
         businessId: bid,
         date,
@@ -94,15 +107,46 @@ export async function buildSheet(base: OwnerBase, date: string): Promise<number>
         routeOrder: area.routeOrder,
         customerName: c.name,
         spot: c.flat ? `${wing ? `${wing}-` : ""}${c.flat}` : c.houseNo ? `House ${c.houseNo}` : "",
-        lines,
+        lines: applied.lines,
         extras: [],
-        status: "pending",
+        status: applied.status,
         reason: null,
-        note: null,
+        note: applied.status === "skipped" ? (paused.has(cid) ? CUSTOMER_PAUSED : CUSTOMER_SKIPPED) : null,
         markedBy: null,
         markedAt: null,
       },
     });
+  }
+  return out;
+}
+
+export const CUSTOMER_SKIPPED = "Skipped by customer";
+export const CUSTOMER_PAUSED = "Paused by customer";
+
+/**
+ * Builds the day sheet on the owner's device: one delivery doc per customer scheduled that day,
+ * with deterministic ids and the customers' changes and pauses applied. Only missing docs are created, so
+ * marks already made are never overwritten. With `reconcile` (once the customer cutoff has passed) unmarked
+ * docs built earlier are also brought in line with the final changes.
+ */
+export async function buildSheet(base: OwnerBase, date: string, opts: { reconcile?: boolean } = {}): Promise<number> {
+  const bid = base.bid;
+  const [existing, expected] = await Promise.all([
+    getAll<Delivery>(query(col(bid, "deliveries"), where("date", "==", date))),
+    expectedSheet(base, date),
+  ]);
+  const have = new Map(existing.map((e) => [e.id, e.data]));
+  const writes = expected.filter((e) => !have.has(e.id));
+
+  if (opts.reconcile) {
+    for (const e of expected) {
+      const cur = have.get(e.id);
+      // Untouched by anyone: not marked, no partial quantity, no extra item, and still the sheet's own skip or plan.
+      if (!cur || cur.markedBy || cur.extras?.length || cur.lines.some((l) => l.delivered != null)) continue;
+      if (cur.status !== "pending" && !(cur.status === "skipped" && (cur.note === CUSTOMER_SKIPPED || cur.note === CUSTOMER_PAUSED))) continue;
+      const same = cur.status === e.data.status && cur.note === e.data.note && JSON.stringify(cur.lines) === JSON.stringify(e.data.lines);
+      if (!same) track(updateDoc(doc(db, "businesses", bid, "deliveries", e.id), { status: e.data.status, lines: e.data.lines, note: e.data.note }));
+    }
   }
   // One write per doc, not awaited (works offline). If another device (or an offline build syncing late)
   // already created the doc, rules reject the overwrite because builtAt differs; that is expected, so it is

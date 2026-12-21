@@ -1,6 +1,5 @@
 import { lazy, Suspense } from "react";
 import { createBrowserRouter, Navigate, Outlet } from "react-router";
-import { Placeholder } from "@/components/app/Placeholder";
 import { RequireAuth } from "@/components/app/RequireAuth";
 import { AuthProvider } from "@/lib/auth";
 import { homePath } from "@/lib/auth-actions";
@@ -17,6 +16,12 @@ const OwnerLayout = lazy(() => import("@/features/owner/OwnerLayout"));
 const SectionPlaceholder = lazy(() => import("@/features/owner/SectionPlaceholder"));
 const CustomersPage = lazy(() => import("@/features/customers/CustomersPage"));
 const CustomerFormPage = lazy(() => import("@/features/customers/CustomerFormPage"));
+const CustomerLayout = lazy(() => import("@/features/customer/CustomerLayout"));
+const CustomerHomePage = lazy(() => import("@/features/customer/HomePage"));
+const CustomerCalendarPage = lazy(() => import("@/features/customer/CalendarPage"));
+const CustomerPausePage = lazy(() => import("@/features/customer/PausePage"));
+const CustomerProfilePage = lazy(() => import("@/features/customer/ProfilePage"));
+const CustomerBillsPage = lazy(() => import("@/features/customer/BillsPage"));
 const CustomerDetailPage = lazy(() => import("@/features/customers/CustomerDetailPage"));
 
 function Root() {
@@ -66,7 +71,19 @@ export const router = createBrowserRouter([
         ],
       },
       { path: "/s/:bid/*", element: authed(<StaffTodayPage />) },
-      { path: "/c/*", element: authed(<Placeholder title="My deliveries" body="The customer app arrives in Step 6." />) },
+      {
+        path: "/c",
+        element: authed(<CustomerLayout />),
+        children: [
+          { index: true, element: <Navigate to="home" replace /> },
+          { path: "home", element: <CustomerHomePage /> },
+          { path: "calendar", element: <CustomerCalendarPage /> },
+          { path: "pause", element: <CustomerPausePage /> },
+          { path: "bills", element: <CustomerBillsPage /> },
+          { path: "profile", element: <CustomerProfilePage /> },
+          { path: "*", element: <Navigate to="home" replace /> },
+        ],
+      },
       { path: "/design-system", element: <DesignSystemPage /> },
       { path: "*", element: <Navigate to="/" replace /> },
     ],

@@ -1,0 +1,187 @@
+import {
+  deliveryAmount,
+  formatMinutes,
+  isOpenForChanges,
+  roundToRupee,
+  tomorrow,
+  today,
+} from "@doordelee/shared";
+import { format, parseISO } from "date-fns";
+import { ChevronRight, Pause, Phone } from "lucide-react";
+import { Link } from "react-router";
+import { toast } from "sonner";
+import { AmountText } from "@/components/app/AmountText";
+import { StatusChip } from "@/components/app/StatusChip";
+import { TomorrowCard } from "@/components/app/TomorrowCard";
+import { vendorStyle } from "@/components/app/vendor";
+import { Button } from "@/components/ui/button";
+import { useIsDesktop } from "@/hooks/useMediaQuery";
+import { cn } from "@/lib/utils";
+import { useCustomer, type VendorData } from "./context";
+import { CustomerPage } from "./CustomerPage";
+import { saveDayChange, useMonthDeliveries, type DeliveryDoc } from "./data";
+import { dayView, toPlanLines } from "./plan";
+
+const card = "rounded-[14px] border border-border bg-surface p-4";
+
+function TodayStrip({ vendors, docs, day }: { vendors: VendorData[]; docs: Record<string, DeliveryDoc[]>; day: string }) {
+  return (
+    <section className={card} aria-label="Today">
+      <h2 className="mb-2 text-meta font-bold tracking-wide text-muted-foreground uppercase">{vendors.length > 1 ? "All vendors · today" : "Today"}</h2>
+      <ul className="flex flex-col gap-3">
+        {vendors.map((v) => {
+          const d = docs[v.bid]?.find((x) => x.date === day);
+          const view = dayView(v, day);
+          const items = (d?.lines ?? view.lines).map((l) => ("itemName" in l ? l.itemName : l.name).split(" –")[0]).join(", ");
+          const at = (d?.markedAt as { toDate?: () => Date } | null)?.toDate?.();
+          let chip;
+          if (d?.status === "delivered") chip = <StatusChip status="delivered">Delivered{at ? ` ${format(at, "h:mm a")}` : ""}</StatusChip>;
+          else if (d?.status === "notDelivered") chip = <StatusChip status="notDelivered" />;
+          else if (d?.status === "skipped" || (!d && (view.paused || view.skip) && view.scheduled)) chip = <StatusChip status="skipped" />;
+          else if (d || view.scheduled) chip = <StatusChip status="pending" />;
+          else chip = <span className="text-meta font-semibold text-muted-foreground">No delivery</span>;
+          return (
+            <li key={v.bid} className="flex items-center justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-2 text-row font-semibold">
+                <span className={cn("size-2.5 shrink-0 rounded-full", vendorStyle(v.index).dot)} aria-hidden />
+                <span className="truncate">{v.name}{items ? ` · ${items}` : ""}</span>
+              </span>
+              {chip}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function Tomorrow({ v, uid, now }: { v: VendorData; uid: string; now: Date }) {
+  const day = tomorrow(undefined, now);
+  const view = dayView(v, day);
+  const cutoff = v.profile?.cutoff;
+  const title = `Tomorrow, ${format(parseISO(day), "EEE d")}`;
+  if (!v.loaded) return <div className={cn(card, "h-40 animate-pulse bg-surface2")} aria-busy aria-label="Loading tomorrow" />;
+  if (!view.plan || !view.lines.length) {
+    return (
+      <section className={card}>
+        <h2 className="font-display text-section">{title}</h2>
+        <p className="mt-1 text-caption text-muted-foreground">{v.name} has not set up a regular order for you yet. Ask them to add one.</p>
+      </section>
+    );
+  }
+  const open = cutoff ? isOpenForChanges(day, cutoff, now) : true;
+  const until = cutoff ? `${open ? "Until" : "Closed at"} ${formatMinutes(cutoff.cutoffMin)}` : "";
+  const phone = v.profile?.phone;
+  if (view.paused || !view.scheduled) {
+    return (
+      <section className={card}>
+        <h2 className="font-display text-section">{title}</h2>
+        <p className="mt-1 text-caption text-muted-foreground">{view.paused ? "Your delivery is paused for this day. It is not billed." : `No delivery from ${v.name} tomorrow, as per your regular schedule.`}</p>
+      </section>
+    );
+  }
+  const offline = typeof navigator !== "undefined" && !navigator.onLine;
+  const apply = (packs: Record<string, number>, skip: boolean) => {
+    const regular = !skip && view.lines.every((l) => (packs[l.id] ?? l.packs) === l.regularPacks);
+    saveDayChange(v, uid, day, { skip, lines: toPlanLines(view.lines, packs), regular }).catch(() =>
+      toast.error(`Changes for tomorrow are closed${cutoff ? ` (${formatMinutes(cutoff.cutoffMin)})` : ""}.${phone ? " Please call the vendor." : ""}`),
+    );
+  };
+  const packsNow = Object.fromEntries(view.lines.map((l) => [l.id, l.packs]));
+  const note = offline
+    ? "You are offline. This change is saved on your phone and will reach the vendor when you are back online."
+    : view.skip
+      ? "Saved. Skipped: you will not be billed for tomorrow."
+      : view.changed
+        ? "Saved. Different from your regular order."
+        : "Saved. Same as your regular order.";
+  return (
+    <TomorrowCard
+      title={title}
+      until={until}
+      lines={view.lines.map((l) => ({ id: l.id, name: l.name, usual: view.usualText(l), qty: l.packs * l.step, step: l.step, unit: l.unit }))}
+      onQty={(id, q) => {
+        const l = view.lines.find((x) => x.id === id)!;
+        apply({ ...packsNow, [id]: Math.round(q / l.step) }, false);
+      }}
+      skip={view.skip}
+      onSkip={(s) => apply(packsNow, s)}
+      skipLabel={view.lines.length === 1 ? `No ${view.lines[0]!.name.split(" –")[0]!.toLowerCase()} tomorrow` : "Skip tomorrow's delivery"}
+      locked={!open}
+      lockedNote={
+        <>
+          Changes closed at {cutoff && formatMinutes(cutoff.cutoffMin)}. To change tomorrow, contact {v.name}.
+          {phone && (
+            <a href={`tel:${phone}`} className="mt-2 flex h-11 w-fit items-center gap-2 rounded-[12px] border-[1.5px] border-border px-3.5 font-bold text-foreground">
+              <Phone className="size-4" aria-hidden /> Call {v.name}
+            </a>
+          )}
+        </>
+      }
+      note={note}
+    />
+  );
+}
+
+function MonthSoFar({ v, docs, now }: { v: VendorData; docs: DeliveryDoc[]; now: Date }) {
+  const mine = docs.filter((d) => d.date <= today(undefined, now));
+  const delivered = mine.filter((d) => d.status === "delivered");
+  const skipped = mine.filter((d) => d.status === "skipped").length;
+  const sums = delivered.map((d) => deliveryAmount(d, v.rates));
+  const paise = roundToRupee(Math.round(sums.reduce((a, s) => a + s.paise, 0)));
+  const unpriced = sums.some((s) => s.unpriced > 0);
+  return (
+    <section className={card} aria-label="This month so far">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-row font-bold">{format(now, "MMMM")} so far</h2>
+        <AmountText paise={paise} size="amount" />
+      </div>
+      <p className="mt-1 text-caption text-muted-foreground">
+        {delivered.length} day{delivered.length === 1 ? "" : "s"} delivered{skipped ? ` · ${skipped} skipped` : ""} · {v.name} only
+      </p>
+      <p className="mt-1 text-meta text-muted-foreground">
+        An estimate from delivered days{unpriced ? " (some items have no rate yet)" : ""}. Your bill is sent by the vendor.
+      </p>
+      <Button size="lg" block className="mt-3" disabled>
+        Pay {v.name} now
+      </Button>
+      <p className="mt-2 text-meta text-muted-foreground">Paying in the app arrives in a later update. Pay your vendor as usual for now.</p>
+    </section>
+  );
+}
+
+/** CustomerHome (mobile) and CHO_d (desktop): today per vendor, tomorrow's change, pause, month so far. */
+export default function HomePage() {
+  const { uid, vendors, vendor, now } = useCustomer();
+  const desktop = useIsDesktop();
+  const day = today(undefined, now);
+  const month = day.slice(0, 7);
+  const { byVendor } = useMonthDeliveries(uid, `${month}-01`, `${month}-31`);
+  const pause = (
+    <Link to={`/c/pause?v=${vendor.bid}`} className="flex h-14 items-center gap-3 rounded-[14px] border border-border bg-surface px-4 text-row font-bold">
+      <Pause className="size-5" aria-hidden />
+      <span className="flex-1">Pause delivery for a date range</span>
+      <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+    </Link>
+  );
+  const today_ = <TodayStrip vendors={vendors} docs={byVendor} day={day} />;
+  const tomorrow_ = <Tomorrow v={vendor} uid={uid} now={now} />;
+  const month_ = <MonthSoFar v={vendor} docs={byVendor[vendor.bid] ?? []} now={now} />;
+  return (
+    <CustomerPage title="Home">
+      {desktop ? (
+        <div className="grid grid-cols-2 items-start gap-6">
+          <div className="flex flex-col gap-4">{today_}{month_}</div>
+          <div className="flex flex-col gap-4">{tomorrow_}{pause}</div>
+        </div>
+      ) : (
+        <>
+          {today_}
+          {tomorrow_}
+          {pause}
+          {month_}
+        </>
+      )}
+    </CustomerPage>
+  );
+}

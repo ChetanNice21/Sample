@@ -1,0 +1,38 @@
+import type { CustomerLink, CutoffSettings, Item, OrderChange, Pause, Plan, Rate } from "@doordelee/shared";
+import { createContext, use } from "react";
+
+export type VendorProfile = { name: string; phone: string | null; upiId: string | null; cutoff: CutoffSettings; days: number[] };
+
+/** Everything one customer can see about one vendor. Vendors are never merged. */
+export type VendorData = {
+  bid: string;
+  index: number;
+  name: string;
+  customerId: string;
+  link: CustomerLink;
+  loaded: boolean;
+  profile: VendorProfile | null;
+  items: (Item & { id: string })[];
+  rates: Rate[];
+  plans: Plan[];
+  changes: (OrderChange & { id: string })[];
+  pauses: (Pause & { id: string })[];
+};
+
+export type CustomerState = {
+  uid: string;
+  name: string;
+  vendors: VendorData[];
+  /** The vendor picked in the switcher (?v=bid), the first one by default. */
+  vendor: VendorData;
+  setVendor: (bid: string) => void;
+  /** Ticks every 30 s so cutoffs lock on screen without a reload. */
+  now: Date;
+};
+
+export const CustomerContext = createContext<CustomerState | null>(null);
+export function useCustomer() {
+  const c = use(CustomerContext);
+  if (!c) throw new Error("useCustomer outside CustomerLayout");
+  return c;
+}

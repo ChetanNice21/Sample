@@ -161,3 +161,6 @@ The shadcn variable names map onto the DS variables. Keep the DS names (`--dd-*`
 ```
 
 The DS "accent" (amber) is exposed as `amber`, because shadcn reserves `accent` for hover tone.
+
+## Vendor identity colours (added in Step 6)
+The customer app tells a customer's vendors apart with a colour dot, chip outline and calendar accent (CustomerHome, C1, CHO_d show a green first vendor and a blue second one). The DS board has no token for it, so these were added: `vendor-1` #0F5E3E / #4FCB8E (= primary), `vendor-2` #2F4AA0 / #8FA6F2 (blue, read from the boards), `vendor-3` #8A3A7E / #E3A0D8 (invented, for a third vendor). Defined as `--dd-vendor-1..3` in theme.css.

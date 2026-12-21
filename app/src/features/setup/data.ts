@@ -151,6 +151,7 @@ function publicProfile(bid: string, p: ProfileInput, tz: string, delivery: Deliv
     tz,
     cutoffMin: delivery.cutoffMin,
     cutoffApplies: delivery.cutoffApplies,
+    days: delivery.days,
   };
 }
 
@@ -210,7 +211,7 @@ export function saveDelivery(bid: string, current: BusinessDoc, delivery: Delive
   // Staff and customers read tz and the cutoff from the public profile.
   batch.set(
     doc(db, "businesses", bid, "public", "profile"),
-    { cutoffMin: delivery.cutoffMin, cutoffApplies: delivery.cutoffApplies, tz: current.tz },
+    { cutoffMin: delivery.cutoffMin, cutoffApplies: delivery.cutoffApplies, days: delivery.days, tz: current.tz },
     { merge: true },
   );
   track(batch.commit());

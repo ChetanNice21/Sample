@@ -92,8 +92,17 @@ export default function TodayPage() {
     const next = tomorrowKey(base.tz);
     if (builtTomorrow.current === next) return;
     builtTomorrow.current = next;
-    void buildSheet(base, next).catch(() => (builtTomorrow.current = null));
+    void buildSheet(base, next, { reconcile: true }).catch(() => (builtTomorrow.current = null));
   }, [ready, minutes, cutoff, base]);
+
+  // Same-day cutoffs: today's sheet may have been built before customers finished changing their order.
+  // Once the cutoff passes, bring unmarked docs in line with the final changes, once per day.
+  const reconciled = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ready || base.delivery?.cutoffApplies !== "sameDay" || minutes < cutoff || reconciled.current === date) return;
+    reconciled.current = date;
+    void buildSheet(base, date, { reconcile: true }).catch(() => (reconciled.current = null));
+  }, [ready, minutes, cutoff, base, date]);
 
   // Daily summary snapshot, rewritten from the rows (never incremented) a few seconds after changes settle.
   const sig = rows.map((r) => r.status).join("");

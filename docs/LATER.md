@@ -51,11 +51,10 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **When:** Phase 2 with Functions.
 - **How:** Phase 1 Today totals come from listening to today's deliveries only (one record per delivery, never a shared running total). In Phase 2 a trigger writes one summary doc per vendor per day for the dashboard and history.
 
-### 8. Server-enforced cutoff for customer changes
-- **What:** the plan said customer tomorrow changes and skips go through a callable that checks the cutoff with server time.
-- **Why skipped:** no Functions in Phase 1.
-- **When:** design it at Step 6 (customer app).
-- **How:** enforce it in rules instead. For example, a customer may write `orderChanges/{date_cid}` only if `request.time < cutoffAt`, where `cutoffAt` is a timestamp stored on the day's doc and written by the owner. Add rule tests. Move it to a callable again in Phase 2 if needed.
+### 8. Cutoff for customer changes: move to a callable in Phase 2 (optional)
+- **What:** Step 6 enforces the cutoff in `firestore.rules` (`cutoffOpen`, using `public/profile` and fixed IST). It works without Functions.
+- **When:** Phase 2, only if rules limits bite (pause length and quantity are not checked in rules; `profile.tz` is ignored).
+- **How:** a callable that validates with server time and the business timezone, then writes; remove the customer write rules.
 
 ### 9. Tomorrow's day sheet at cutoff
 - **What:** a scheduled function was to build tomorrow's deliveries at cutoff.

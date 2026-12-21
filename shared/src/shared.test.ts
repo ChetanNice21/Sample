@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayKey, formatMinutes, formatPaise, parseJoinInput, parsePackQty, parseRupees, roundToRupee, tomorrow } from "./index";
+import { applyOrderChange, cutoffAt, dayKey, firstOpenDay, formatMinutes, formatPaise, isOpenForChanges, isPausedOn, parseJoinInput, parsePackQty, parseRupees, pauseLength, roundToRupee, tomorrow } from "./index";
 
 describe("money", () => {
   it("uses Indian grouping", () => {
@@ -67,5 +67,33 @@ describe("schedules", () => {
     expect(isScheduledOn({ kind: "sundays" }, "2026-12-20")).toBe(true);
     expect(isScheduledOn({ kind: "alternate", anchor: "2026-12-20" }, "2026-12-22")).toBe(true);
     expect(isScheduledOn({ kind: "alternate", anchor: "2026-12-20" }, "2026-12-21")).toBe(false);
+  });
+});
+
+describe("customer changes and cutoff", () => {
+  const night = { cutoffMin: 21 * 60, cutoffApplies: "nightBefore" } as const;
+  const same = { cutoffMin: 6 * 60, cutoffApplies: "sameDay" } as const;
+  it("closes the evening before in IST", () => {
+    expect(cutoffAt("2026-12-22", night).toISOString()).toBe("2026-12-21T15:30:00.000Z"); // 21:00 IST on the 21st
+    expect(isOpenForChanges("2026-12-22", night, new Date("2026-12-21T15:29:00Z"))).toBe(true);
+    expect(isOpenForChanges("2026-12-22", night, new Date("2026-12-21T15:30:00Z"))).toBe(false);
+  });
+  it("closes on the day itself for same-day cutoffs", () => {
+    expect(cutoffAt("2026-12-22", same).toISOString()).toBe("2026-12-22T00:30:00.000Z");
+  });
+  it("finds the first open day", () => {
+    expect(firstOpenDay(night, new Date("2026-12-21T10:00:00Z"))).toBe("2026-12-22"); // 15:30 IST
+    expect(firstOpenDay(night, new Date("2026-12-21T16:00:00Z"))).toBe("2026-12-23"); // 21:30 IST
+  });
+  it("applies skips, quantities and pauses", () => {
+    const line = { itemId: "m", itemName: "Milk", unit: "L", packSizeId: "p", packLabel: "500 ml", packs: 2, qty: 1, delivered: null };
+    expect(applyOrderChange([line], undefined).status).toBe("pending");
+    expect(applyOrderChange([line], { skip: true, lines: [] }).status).toBe("skipped");
+    const r = applyOrderChange([line], { skip: false, lines: [{ itemId: "m", packSizeId: "p", qty: 3 }] });
+    expect(r.lines[0]).toMatchObject({ packs: 3, qty: 1.5 });
+    expect(applyOrderChange([line], { skip: false, lines: [{ itemId: "m", packSizeId: "p", qty: 0 }] }).status).toBe("skipped");
+    expect(applyOrderChange([line], { skip: false, lines: [{ itemId: "m", packSizeId: "p", qty: 999 }] }).lines[0]?.packs).toBe(20);
+    expect(isPausedOn([{ from: "2026-12-24", to: "2026-12-29" }], "2026-12-29")).toBe(true);
+    expect(pauseLength("2026-12-24", "2026-12-29")).toBe(6);
   });
 });

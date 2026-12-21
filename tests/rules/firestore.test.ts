@@ -514,3 +514,64 @@ describe("today: day sheet, marks and summaries", () => {
     await assertSucceeds(getDocs(query(collection(db(STAFF), "businesses/b1/deliveries"), where("date", "==", "2026-12-22"), where("areaId", "==", "a1"))));
   });
 });
+
+describe("customer changes: cutoff in the rules (IST)", () => {
+  const plusDays = (n: number) => istDay(Date.now() + n * 24 * HOUR);
+  const profile = (data: Record<string, unknown>) =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore() as unknown as Firestore, "businesses/b1/public/profile"), { businessId: "b1", name: "Vendor b1", ...data });
+    });
+  const change = (date: string, extra: Record<string, unknown> = {}) => ({
+    businessId: "b1", date, customerId: "c1", customerUid: CUST, skip: true, lines: [], updatedAt: serverTimestamp(), ...extra,
+  });
+  const put = (uid: string, date: string, data = change(date)) => setDoc(doc(db(uid), `businesses/b1/orderChanges/${date}_c1`), data);
+
+  it("accepts a change for a day whose cutoff is still ahead, rejects one whose cutoff has passed", async () => {
+    // nightBefore with cutoff 00:00 would already have passed for tomorrow; 23:59 has not (unless run in the last minute).
+    await profile({ cutoffMin: 23 * 60 + 59, cutoffApplies: "nightBefore" });
+    await assertSucceeds(put(CUST, plusDays(2)));
+    await assertFails(put(CUST, TODAY));
+    await profile({ cutoffMin: 0, cutoffApplies: "nightBefore" });
+    await assertFails(put(CUST, plusDays(1)));
+    await assertSucceeds(put(CUST, plusDays(2)));
+  });
+  it("same-day cutoffs close on the day itself", async () => {
+    await profile({ cutoffMin: 23 * 60 + 59, cutoffApplies: "sameDay" });
+    await assertSucceeds(put(CUST, TODAY));
+    await assertFails(put(CUST, istDay(Date.now() - 24 * HOUR)));
+  });
+  it("only the linked customer, for their own record, with the right id and keys", async () => {
+    await profile({ cutoffMin: 23 * 60 + 59, cutoffApplies: "nightBefore" });
+    const d = plusDays(3);
+    await assertFails(put(CUST2, d)); // customerUid says CUST
+    await assertFails(put(CUST2, d, change(d, { customerUid: CUST2 }))); // c1 is not CUST2's customer
+    await assertFails(put("stranger", d));
+    await assertFails(setDoc(doc(db(CUST), "businesses/b1/orderChanges/wrong-id"), change(d)));
+    await assertFails(put(CUST, d, change(d, { price: 1 })));
+    await assertFails(put(CUST, d, change(d, { businessId: "b2" })));
+    await assertSucceeds(put(CUST, d));
+    await assertSucceeds(deleteDoc(doc(db(CUST), `businesses/b1/orderChanges/${d}_c1`)));
+  });
+  it("no deleting after the cutoff, and other customers and vendors cannot read it", async () => {
+    await profile({ cutoffMin: 23 * 60 + 59, cutoffApplies: "nightBefore" });
+    const d = plusDays(1);
+    await put(CUST, d);
+    await assertFails(getDoc(doc(db(CUST2), `businesses/b1/orderChanges/${d}_c1`)));
+    await assertFails(getDoc(doc(db(OWNER2), `businesses/b1/orderChanges/${d}_c1`)));
+    await assertSucceeds(getDoc(doc(db(OWNER), `businesses/b1/orderChanges/${d}_c1`)));
+    await profile({ cutoffMin: 0, cutoffApplies: "nightBefore" });
+    await assertFails(deleteDoc(doc(db(CUST), `businesses/b1/orderChanges/${d}_c1`)));
+  });
+  it("pauses: own, valid range, before the cutoff of the first day", async () => {
+    await profile({ cutoffMin: 23 * 60 + 59, cutoffApplies: "nightBefore" });
+    const p = (from: string, to: string, extra: Record<string, unknown> = {}) => ({
+      businessId: "b1", customerId: "c1", customerUid: CUST, from, to, by: "customer", createdAt: serverTimestamp(), ...extra,
+    });
+    await assertSucceeds(setDoc(doc(db(CUST), "businesses/b1/pauses/p1"), p(plusDays(2), plusDays(5))));
+    await assertFails(setDoc(doc(db(CUST), "businesses/b1/pauses/p2"), p(plusDays(5), plusDays(2)))); // backwards
+    await assertFails(setDoc(doc(db(CUST), "businesses/b1/pauses/p3"), p(TODAY, plusDays(2)))); // starts after cutoff
+    await assertFails(setDoc(doc(db(CUST), "businesses/b1/pauses/p4"), p(plusDays(2), plusDays(5), { by: "owner" })));
+    await assertFails(setDoc(doc(db(CUST2), "businesses/b1/pauses/p5"), p(plusDays(2), plusDays(5)))); // not CUST2's record
+    await assertSucceeds(deleteDoc(doc(db(CUST), "businesses/b1/pauses/p1")));
+  });
+});

@@ -1,0 +1,78 @@
+import { formatQty, today } from "@doordelee/shared";
+import { format, parseISO } from "date-fns";
+import { useState } from "react";
+import { CalendarMonth, type DayState } from "@/components/app/CalendarMonth";
+import { StatusChip } from "@/components/app/StatusChip";
+import { useCustomer } from "./context";
+import { CustomerPage } from "./CustomerPage";
+import { useMonthDeliveries } from "./data";
+import { dayView } from "./plan";
+
+/** C1: the month in colours for one vendor, and what happened on the chosen day. */
+export default function CalendarPage() {
+  const { uid, vendor, now } = useCustomer();
+  const day = today(undefined, now);
+  const [month, setMonth] = useState(day.slice(0, 7));
+  const [picked, setPicked] = useState<string | null>(null);
+  const selected = picked ?? day;
+  const { byVendor, ready } = useMonthDeliveries(uid, `${month}-01`, `${month}-31`);
+  const docs = byVendor[vendor.bid] ?? [];
+
+  const states: Record<string, DayState> = {};
+  for (let d = 1; d <= 31; d++) {
+    const key = `${month}-${String(d).padStart(2, "0")}`;
+    const doc = docs.find((x) => x.date === key);
+    if (doc) {
+      states[key] = doc.status === "delivered" ? "delivered" : doc.status === "skipped" ? "skipped" : doc.status === "notDelivered" ? "notDelivered" : "none";
+    } else if (key >= day) {
+      // No sheet yet: show what the customer already set up (a skip or a pause).
+      const v = dayView(vendor, key);
+      if (v.scheduled && (v.skip || v.paused)) states[key] = "skipped";
+    }
+  }
+
+  const doc = docs.find((x) => x.date === selected);
+  const view = dayView(vendor, selected);
+  const heading = format(parseISO(selected), "EEE d MMM");
+  let chip: React.ReactNode = null;
+  let body: React.ReactNode = <p className="text-caption text-muted-foreground">No delivery from {vendor.name} on this day.</p>;
+  if (doc) {
+    const lines = doc.lines.map((l) => `${l.itemName} ${formatQty(l.delivered ?? l.qty)} ${l.unit}`).join(", ");
+    chip = doc.status === "pending" ? <StatusChip status="pending" /> : <StatusChip status={doc.status} />;
+    body = (
+      <>
+        <p className="text-caption text-muted-foreground">
+          {lines}
+          {doc.status === "notDelivered" ? " · not delivered" : doc.status === "skipped" ? " · skipped" : ""}
+        </p>
+        {doc.status === "notDelivered" && (
+          <p className="text-label">Reason from vendor: {(doc.reason ?? "not given").toLowerCase()}. You were not charged.</p>
+        )}
+        {doc.status === "skipped" && <p className="text-label">{doc.note?.includes("Paused") ? "Your delivery was paused." : "You skipped this day."} You were not charged.</p>}
+        {doc.extras.length > 0 && <p className="text-label">Extra: {doc.extras.map((e) => `${e.itemName} ${formatQty(e.qty)} ${e.unit}`).join(", ")}</p>}
+      </>
+    );
+  } else if (view.scheduled && selected >= day) {
+    chip = view.skip || view.paused ? <StatusChip status="skipped" /> : <StatusChip status="pending" />;
+    body = (
+      <p className="text-caption text-muted-foreground">
+        {view.paused ? "Paused. You will not be charged." : view.skip ? "You skipped this day. You will not be charged." : view.lines.map((l) => `${l.name} ${formatQty(l.packs * l.step)} ${l.unit}`).join(", ")}
+      </p>
+    );
+  }
+
+  return (
+    <CustomerPage title="Calendar">
+      <div className="grid items-start gap-4 min-[1200px]:grid-cols-2">
+        <CalendarMonth month={month} states={states} selected={selected} onSelect={setPicked} onMonth={(m) => { setMonth(m); setPicked(null); }} canNext={month < day.slice(0, 7)} />
+        <section className="flex flex-col gap-2 rounded-[14px] border border-border bg-surface p-4" aria-live="polite" aria-busy={!ready}>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display text-section">{heading}</h2>
+            {chip}
+          </div>
+          {body}
+        </section>
+      </div>
+    </CustomerPage>
+  );
+}
