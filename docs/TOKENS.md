@@ -29,7 +29,7 @@ These are the source of truth for the theme. Everything is defined once as CSS v
 | pending | #4F5A52 / #E9E4D8 | #B9C6BD / #223329 | clock |
 
 - The delivered row icon is a filled primary circle with a white check.
-- The swipe action is a solid danger strip, 84 px wide, with white text.
+- The swipe action is a solid danger strip, 84 px wide, with white text: tokens `danger-solid` (#A3261B light / #B3261E dark) and `on-danger` (#FFFFFF).
 
 ## Typography
 - **Fonts:** headings use `'Baloo 2'` 700 (letter-spacing -0.005em). Body uses `'Noto Sans'` 400/500/600/700. `'Noto Sans Devanagari'` is the fallback in both stacks. Self-host the fonts with @fontsource so they work offline.

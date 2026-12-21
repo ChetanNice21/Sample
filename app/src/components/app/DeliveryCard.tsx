@@ -86,7 +86,7 @@ export function DeliveryCard({
             settle(0);
             onNotDelivered();
           }}
-          className="absolute inset-y-0 right-0 flex w-[84px] flex-col items-center justify-center gap-1 bg-danger text-meta font-bold text-white dark:bg-[#B3261E]"
+          className="absolute inset-y-0 right-0 flex w-[84px] flex-col items-center justify-center gap-1 bg-danger-solid text-meta font-bold text-on-danger"
         >
           <CircleX className="size-6" strokeWidth={2.5} aria-hidden />
           Not delivered

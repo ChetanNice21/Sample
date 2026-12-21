@@ -1,4 +1,4 @@
-import { today as todayKey, type Area, type NotDeliveredReason } from "@doordelee/shared";
+import { type Area, type NotDeliveredReason } from "@doordelee/shared";
 import { format, parseISO } from "date-fns";
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import { Lock, Repeat } from "lucide-react";
@@ -13,6 +13,7 @@ import { StaffDeliveryCard } from "@/components/app/StaffDeliveryCard";
 import { StatusChip } from "@/components/app/StatusChip";
 import { SyncIndicator } from "@/components/app/SyncIndicator";
 import { undoToast } from "@/components/app/undoToast";
+import { useToday } from "@/hooks/useToday";
 import { useAuth } from "@/lib/auth-context";
 import { auth, db } from "@/lib/firebase";
 import { markDelivery } from "./data";
@@ -43,7 +44,7 @@ export default function StaffTodayPage() {
     );
   }, [bid]);
 
-  const date = todayKey(tz);
+  const { date } = useToday(tz);
   const { rows, ready: loaded, error } = useDeliveries(bid, date, areaIds.length ? areaIds : []);
   const sync = useSyncState(rows);
 

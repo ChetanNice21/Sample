@@ -19,8 +19,10 @@ import {
   where,
   writeBatch,
   setDoc,
+  updateDoc,
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
+import { toast } from "sonner";
 import { track } from "@/features/setup/data";
 import type { OwnerBase } from "@/features/owner/owner-context";
 import { db } from "@/lib/firebase";
@@ -102,10 +104,14 @@ export async function buildSheet(base: OwnerBase, date: string): Promise<number>
       },
     });
   }
-  for (let i = 0; i < writes.length; i += 400) {
-    const batch = writeBatch(db);
-    writes.slice(i, i + 400).forEach((w) => batch.set(doc(db, "businesses", bid, "deliveries", w.id), w.data));
-    await batch.commit();
+  // One write per doc, not awaited (works offline). If another device (or an offline build syncing late)
+  // already created the doc, rules reject the overwrite because builtAt differs; that is expected, so it is
+  // ignored, and the server copy (with its marks) wins. Batches would reject 400 new docs for one clash.
+  const builtAt = Timestamp.now();
+  for (const w of writes) {
+    setDoc(doc(db, "businesses", bid, "deliveries", w.id), { ...w.data, builtAt }).catch((e: { code?: string }) => {
+      if (e?.code !== "permission-denied") track(Promise.reject(e));
+    });
   }
   return writes.length;
 }
@@ -117,17 +123,23 @@ function markFields(uid: string, m: Mark) {
   return { status: m.status, reason: m.reason ?? null, note: m.note ?? null, markedBy: uid, markedAt: Timestamp.now() };
 }
 
+/** A mark rejected by the rules (someone else already marked it, or the day is over) is not a connection problem. */
+function trackMark(p: Promise<unknown>) {
+  p.catch((e: { code?: string }) => {
+    if (e?.code === "permission-denied") toast.error("A mark was not saved: it was already marked by someone else, or that day is over.");
+    else track(Promise.reject(e));
+  });
+}
+
 export function markDelivery(bid: string, id: string, uid: string, m: Mark) {
-  const batch = writeBatch(db);
-  batch.update(doc(db, "businesses", bid, "deliveries", id), markFields(uid, m));
-  track(batch.commit());
+  trackMark(updateDoc(doc(db, "businesses", bid, "deliveries", id), markFields(uid, m)));
 }
 
 export function markMany(bid: string, ids: string[], uid: string, m: Mark) {
   for (let i = 0; i < ids.length; i += 400) {
     const batch = writeBatch(db);
     ids.slice(i, i + 400).forEach((id) => batch.update(doc(db, "businesses", bid, "deliveries", id), markFields(uid, m)));
-    track(batch.commit());
+    trackMark(batch.commit());
   }
 }
 
@@ -135,7 +147,7 @@ export function markMany(bid: string, ids: string[], uid: string, m: Mark) {
 export function saveException(bid: string, id: string, uid: string, p: { lines: DeliveryLine[]; extras: DeliveryExtra[]; mark?: Mark }) {
   const batch = writeBatch(db);
   batch.update(doc(db, "businesses", bid, "deliveries", id), { lines: p.lines, extras: p.extras, ...(p.mark ? markFields(uid, p.mark) : {}) });
-  track(batch.commit());
+  trackMark(batch.commit());
 }
 
 /** Derived snapshot for dashboards: overwritten from the day's rows, never incremented. Owner only. */

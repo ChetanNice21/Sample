@@ -1,4 +1,4 @@
-import { today as todayKey, tomorrow as tomorrowKey, type DeliveryExtra, type DeliveryLine, type NotDeliveredReason } from "@doordelee/shared";
+import { tomorrow as tomorrowKey, type DeliveryExtra, type DeliveryLine, type NotDeliveredReason } from "@doordelee/shared";
 import type { RowSelectionState } from "@tanstack/react-table";
 import { format, parseISO } from "date-fns";
 import { collection, getDocs } from "firebase/firestore";
@@ -22,6 +22,7 @@ import { undoToast } from "@/components/app/undoToast";
 import { Button } from "@/components/ui/button";
 import { useOwner } from "@/features/owner/owner-context";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
+import { useToday } from "@/hooks/useToday";
 import { auth, db } from "@/lib/firebase";
 import { buildSheet, markDelivery, markMany, saveException, writeSummary, type DeliveryRow } from "./data";
 import { DeliveryDetailPanel } from "./DeliveryDetailPanel";
@@ -36,7 +37,7 @@ export default function TodayPage() {
   const { base } = useOwner();
   const desktop = useIsDesktop();
   const uid = auth.currentUser?.uid ?? "";
-  const date = useMemo(() => todayKey(base.tz), [base.tz]);
+  const { date, minutes } = useToday(base.tz);
   const { rows, ready, error, capped } = useDeliveries(base.bid, date, null);
   const sync = useSyncState(rows);
 
@@ -52,7 +53,8 @@ export default function TodayPage() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   const [shown, setShown] = useState<Record<string, number>>({});
-  const built = useRef(false);
+  const built = useRef<string | null>(null);
+  const builtTomorrow = useRef<string | null>(null);
 
   const places = useMemo(() => Object.fromEntries(base.areas.map((a) => [a.id, a.name])), [base.areas]);
 
@@ -63,37 +65,45 @@ export default function TodayPage() {
     );
   }, [base.bid, uid]);
 
-  const build = useCallback(async () => {
+  // Create-missing-only. Writes are not awaited, so this finishes offline too; rules reject any overwrite.
+  const build = useCallback(async (day: string) => {
     setBuilding(true);
     try {
-      await buildSheet(base, date);
-      // After the customer cutoff, tomorrow's sheet is built too, so it is on the phone overnight.
-      const cutoff = base.delivery?.cutoffMin ?? 21 * 60;
-      const now = new Date();
-      const minutes = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: base.tz }).format(now).split(":").reduce((h, m) => String(Number(h) * 60 + Number(m))));
-      if (minutes >= cutoff) await buildSheet(base, tomorrowKey(base.tz, now));
+      await buildSheet(base, day);
     } catch {
-      /* offline: the sheet is built when the connection is back */
+      /* reads failed offline with nothing cached: the sheet is built when the connection is back */
     } finally {
       setBuilding(false);
     }
-  }, [base, date]);
+  }, [base]);
 
+  // Build today's sheet once per day when it has no docs (also after midnight while the app stays open).
   useEffect(() => {
-    if (ready && !built.current && rows.length === 0) {
-      built.current = true;
-      void build();
+    if (ready && built.current !== date && rows.length === 0) {
+      built.current = date;
+      void build(date);
     }
-  }, [ready, rows.length, build]);
+  }, [ready, rows.length, build, date]);
+
+  // After the customer cutoff (IST), build tomorrow's sheet once, so it is on the phone overnight.
+  const cutoff = base.delivery?.cutoffMin ?? 21 * 60;
+  useEffect(() => {
+    if (!ready || minutes < cutoff) return;
+    const next = tomorrowKey(base.tz);
+    if (builtTomorrow.current === next) return;
+    builtTomorrow.current = next;
+    void buildSheet(base, next).catch(() => (builtTomorrow.current = null));
+  }, [ready, minutes, cutoff, base]);
 
   // Daily summary snapshot, rewritten from the rows (never incremented) a few seconds after changes settle.
   const sig = rows.map((r) => r.status).join("");
   useEffect(() => {
-    if (!ready || !rows.length || sync.kind === "offline") return;
+    // Never from a partial view: not offline, and not when the listener hit its cap.
+    if (!ready || !rows.length || capped || sync.kind === "offline") return;
     const t = setTimeout(() => writeSummary(base.bid, date, rows), 4000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, ready, sync.kind]);
+  }, [sig, ready, capped, sync.kind]);
 
   const active = rows.filter((r) => r.status !== "skipped");
   const done = rows.filter((r) => r.status === "delivered").length;
@@ -141,7 +151,7 @@ export default function TodayPage() {
       <EmptyState
         title={building ? "Building today's sheet…" : "No deliveries today"}
         body={building ? "Reading your customers and their plans." : "Nobody is scheduled today. Add customers with a default order, or build the sheet again."}
-        action={!building && <Button onClick={() => void build()}><RefreshCw aria-hidden /> Build today's sheet</Button>}
+        action={!building && <Button onClick={() => void build(date)}><RefreshCw aria-hidden /> Build today's sheet</Button>}
       />
     ) : null;
 
@@ -169,7 +179,7 @@ export default function TodayPage() {
           </div>
           <div className="flex items-center gap-3">
             <SyncIndicator state={sync} />
-            <Button size="sm" variant="outline" onClick={() => void build()} disabled={building}><RefreshCw aria-hidden /> Refresh sheet</Button>
+            <Button size="sm" variant="outline" onClick={() => void build(date)} disabled={building}><RefreshCw aria-hidden /> Refresh sheet</Button>
           </div>
         </header>
         {hero}

@@ -205,4 +205,6 @@ export interface Delivery {
   note: string | null;
   markedBy: string | null;
   markedAt: unknown;
+  /** Set once when the day sheet creates the doc; rules forbid changing it, so a second build cannot overwrite marks. */
+  builtAt?: unknown;
 }

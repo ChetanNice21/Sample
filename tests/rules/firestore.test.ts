@@ -33,6 +33,12 @@ const STAFF_OFF = "staff2";
 const CUST = "cust1";
 const CUST2 = "cust2";
 const now = () => Timestamp.now();
+/** The IST day (YYYY-MM-DD) of a time in ms, as the rules compute it. */
+const istDay = (ms: number) => new Date(ms + 330 * 60_000).toISOString().slice(0, 10);
+const HOUR = 3_600_000;
+const TODAY = istDay(Date.now());
+const LATE = Date.now() - 26 * HOUR; // an offline mark from yesterday, synced today
+const OLD = Date.now() - 5 * 24 * HOUR;
 
 const db = (uid: string | null): Firestore =>
   (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore() as unknown as Firestore;
@@ -69,12 +75,14 @@ beforeEach(async () => {
     await put(`users/${CUST2}/links/b1`, { businessId: "b1", customerId: "c2" });
     const delivery = (id: string, extra: Record<string, unknown>) =>
       put(`businesses/b1/deliveries/${id}`, {
-        businessId: "b1", date: "2026-12-22", routeOrder: 1, lines: [{ itemId: "milk", planned: 1, delivered: 0 }],
+        businessId: "b1", date: TODAY, routeOrder: 1, builtAt: now(), lines: [{ itemId: "milk", planned: 1, delivered: 0 }],
         status: "pending", reason: null, note: null, markedBy: null, markedAt: null, ...extra,
       });
     await delivery("d1", { customerId: "c1", customerUid: CUST, areaId: "a1" });
     await delivery("d2", { customerId: "c2", customerUid: CUST2, areaId: "a2" });
     await delivery("d3", { customerId: "c3", areaId: "a1", status: "delivered", markedBy: OWNER, markedAt: now() });
+    await delivery("d4", { customerId: "c4", areaId: "a1", date: istDay(LATE) });
+    await delivery("d5", { customerId: "c5", areaId: "a1", date: istDay(OLD) });
     await put("businesses/b2/deliveries/x1", { businessId: "b2", customerId: "z1", areaId: "a1", date: "2026-12-22", status: "pending" });
     await put("businesses/b1/ledger/open_c1_1", { businessId: "b1", customerId: "c1", customerUid: CUST, type: "openingDue", amountPaise: 50000, createdBy: OWNER });
     await put("businesses/b1/ledger/open_c2_1", { businessId: "b1", customerId: "c2", customerUid: CUST2, type: "openingDue", amountPaise: 9000, createdBy: OWNER });
@@ -138,6 +146,19 @@ describe("vendor isolation", () => {
   });
 });
 
+describe("day sheet", () => {
+  it("a second sheet build never overwrites a doc; normal marks still work", async () => {
+    const o = db(OWNER);
+    const d3 = doc(o, "businesses/b1/deliveries/d3");
+    await assertFails(setDoc(d3, { businessId: "b1", date: TODAY, customerId: "c3", areaId: "a1", status: "pending", markedBy: null, markedAt: null, builtAt: now() }));
+    await assertFails(updateDoc(d3, { date: "2020-01-01" }));
+    await assertSucceeds(updateDoc(d3, { status: "notDelivered", reason: "Out of stock", markedBy: OWNER, markedAt: now() }));
+    const id = `${TODAY}_c7`;
+    await assertSucceeds(setDoc(doc(o, `businesses/b1/deliveries/${id}`), { businessId: "b1", date: TODAY, customerId: "c7", areaId: "a1", status: "pending", markedAt: null, builtAt: now() }));
+    await assertFails(setDoc(doc(o, "businesses/b1/deliveries/wrong_id"), { businessId: "b1", date: TODAY, customerId: "c8", areaId: "a1", status: "pending", builtAt: now() }));
+  });
+});
+
 describe("money is append-only", () => {
   const entry = { businessId: "b1", customerId: "c1", type: "payment", amountPaise: -50000, createdBy: OWNER };
   it("owner creates ledger entries but never edits or deletes them", async () => {
@@ -159,7 +180,8 @@ describe("money is append-only", () => {
   });
   it("function-only collections are read-only for the owner", async () => {
     await assertSucceeds(getDoc(doc(db(OWNER), "businesses/b1/dailySummaries/2026-12-22")));
-    await assertFails(setDoc(doc(db(OWNER), "businesses/b1/dailySummaries/2026-12-22"), { businessId: "b1", counts: {} }));
+    // Phase 1: the owner's device rewrites the daily summary snapshot (a function in Phase 2).
+    await assertSucceeds(setDoc(doc(db(OWNER), "businesses/b1/dailySummaries/2026-12-22"), { businessId: "b1", counts: {} }));
     await assertFails(setDoc(doc(db(OWNER), "businesses/b1/changeLog/x"), { businessId: "b1" }));
   });
 });
@@ -169,8 +191,9 @@ describe("staff see only their route", () => {
     const s = db(STAFF);
     await assertSucceeds(getDoc(doc(s, "businesses/b1/deliveries/d1")));
     await assertFails(getDoc(doc(s, "businesses/b1/deliveries/d2")));
-    await assertSucceeds(getDocs(query(collection(s, "businesses/b1/deliveries"), where("areaId", "in", ["a1"]), where("date", "==", "2026-12-22"))));
-    await assertFails(getDocs(query(collection(s, "businesses/b1/deliveries"), where("date", "==", "2026-12-22"))));
+    await assertSucceeds(getDocs(query(collection(s, "businesses/b1/deliveries"), where("areaId", "in", ["a1"]), where("date", "==", TODAY))));
+    await assertSucceeds(getDocs(query(collection(s, "businesses/b1/deliveries"), where("date", "==", TODAY), where("areaId", "==", "a1"))));
+    await assertFails(getDocs(query(collection(s, "businesses/b1/deliveries"), where("date", "==", TODAY))));
     await assertFails(getDoc(doc(s, "businesses/b2/deliveries/x1")));
   });
 
@@ -198,7 +221,18 @@ describe("staff see only their route", () => {
     await assertFails(updateDoc(d1, { status: "delivered", markedBy: OWNER, markedAt: now() }));
     await assertFails(updateDoc(d1, { status: "delivered", markedBy: STAFF }));
     await assertFails(updateDoc(d1, { status: "delivered", markedBy: STAFF, markedAt: Timestamp.fromMillis(Date.now() + 3_600_000) }));
-    await assertSucceeds(updateDoc(d1, { status: "notDelivered", reason: "locked", markedBy: STAFF, markedAt: Timestamp.fromMillis(Date.now() - 3 * 3_600_000) }));
+    await assertFails(updateDoc(d1, { status: "notDelivered", reason: "anything", markedBy: STAFF, markedAt: now() }));
+    await assertFails(updateDoc(d1, { status: "notDelivered", reason: "Other", note: "x".repeat(301), markedBy: STAFF, markedAt: now() }));
+    await assertSucceeds(updateDoc(d1, { status: "notDelivered", reason: "Door locked", markedBy: STAFF, markedAt: now() }));
+    // Late sync: yesterday's mark on yesterday's delivery still lands.
+    await assertSucceeds(updateDoc(doc(db(STAFF), "businesses/b1/deliveries/d4"), { status: "delivered", markedBy: STAFF, markedAt: Timestamp.fromMillis(LATE) }));
+  });
+
+  it("marks only the delivery's own day", async () => {
+    const s = db(STAFF);
+    await assertFails(updateDoc(doc(s, "businesses/b1/deliveries/d1"), { status: "delivered", markedBy: STAFF, markedAt: Timestamp.fromMillis(LATE) }));
+    await assertFails(updateDoc(doc(s, "businesses/b1/deliveries/d4"), { status: "delivered", markedBy: STAFF, markedAt: now() }));
+    await assertFails(updateDoc(doc(s, "businesses/b1/deliveries/d5"), { status: "delivered", markedBy: STAFF, markedAt: Timestamp.fromMillis(OLD) }));
   });
 
   it("undoes only their own marks", async () => {
@@ -471,10 +505,10 @@ describe("today: day sheet, marks and summaries", () => {
     await assertFails(setDoc(doc(db(OWNER2), "businesses/b1/dailySummaries/2026-12-23"), { ...data }));
   });
   it("owner creates the day sheet; staff may only mark their own area", async () => {
-    const d = { businessId: "b1", date: "2026-12-23", customerId: "c1", areaId: "a1", routeOrder: 0, status: "pending", reason: null, note: null, markedBy: null, markedAt: null, lines: [], extras: [] };
-    await assertSucceeds(setDoc(doc(db(OWNER), "businesses/b1/deliveries/2026-12-23_c1"), d));
-    await assertSucceeds(updateDoc(doc(db(STAFF), "businesses/b1/deliveries/2026-12-23_c1"), { status: "delivered", reason: null, note: null, markedBy: STAFF, markedAt: now() }));
-    await assertFails(updateDoc(doc(db(STAFF), "businesses/b1/deliveries/2026-12-23_c1"), { lines: [], markedBy: STAFF, markedAt: now() }));
+    const d = { businessId: "b1", date: TODAY, customerId: "c1", areaId: "a1", routeOrder: 0, status: "pending", reason: null, note: null, markedBy: null, markedAt: null, lines: [], extras: [] };
+    await assertSucceeds(setDoc(doc(db(OWNER), `businesses/b1/deliveries/${TODAY}_c1`), d));
+    await assertSucceeds(updateDoc(doc(db(STAFF), `businesses/b1/deliveries/${TODAY}_c1`), { status: "delivered", reason: null, note: null, markedBy: STAFF, markedAt: now() }));
+    await assertFails(updateDoc(doc(db(STAFF), `businesses/b1/deliveries/${TODAY}_c1`), { lines: [], markedBy: STAFF, markedAt: now() }));
   });
   it("staff query one area at a time with ==", async () => {
     await assertSucceeds(getDocs(query(collection(db(STAFF), "businesses/b1/deliveries"), where("date", "==", "2026-12-22"), where("areaId", "==", "a1"))));

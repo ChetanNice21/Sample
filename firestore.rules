@@ -197,18 +197,37 @@ service cloud.firestore {
 
       // ---------- Deliveries: one record per customer per day ----------
       match /deliveries/{id} {
+        // The IST calendar day (YYYY-MM-DD) a timestamp falls on. India-only app: fixed +05:30, no DST.
+        function sameIstDay(day, t) {
+          let ist = t + duration.value(330, 'm');
+          return int(day[0:4]) == ist.year() && int(day[5:7]) == ist.month() && int(day[8:10]) == ist.day();
+        }
+        function markOk(d) {
+          return (d.get('reason', null) == null || d.reason in ['Door locked', 'Customer said no', 'Out of stock', 'Other'])
+            && (d.get('note', null) == null || (d.note is string && d.note.size() <= 300));
+        }
         allow read: if isStaff(bid) && resource.data.areaId in staffAreas(bid);
-        allow create, update: if isOwner(bid) && inBusiness(bid)
-          && (!('markedAt' in request.resource.data) || request.resource.data.markedAt == null
-              || notFuture(request.resource.data.markedAt));
+        allow create: if isOwner(bid) && inBusiness(bid)
+          && request.resource.data.date is string && id == request.resource.data.date + '_' + request.resource.data.customerId
+          && (request.resource.data.get('markedAt', null) == null || notFuture(request.resource.data.markedAt));
+        // builtAt is stamped when the sheet creates the doc and never changes, so a second sheet build
+        // (another device, or one made offline) that would overwrite the doc is rejected instead of wiping marks.
+        allow update: if isOwner(bid) && inBusiness(bid)
+          && !changed().hasAny(['builtAt', 'date', 'customerId'])
+          && markOk(request.resource.data)
+          && (request.resource.data.get('markedAt', null) == null || notFuture(request.resource.data.markedAt));
         allow delete: if false;
-        // Staff mark delivered / not delivered / back to pending (undo), only their own marks.
+        // Staff mark delivered / not delivered / back to pending (undo), only their own marks, and only on
+        // the delivery's own day: markedAt must fall on that IST day and be under 3 days old (late offline sync).
         allow update: if isStaff(bid)
           && resource.data.areaId in staffAreas(bid)
           && changed().hasOnly(['status', 'reason', 'note', 'markedBy', 'markedAt'])
           && request.resource.data.status in ['delivered', 'notDelivered', 'pending']
           && request.resource.data.markedBy == me()
           && notFuture(request.resource.data.markedAt)
+          && request.resource.data.markedAt > request.time - duration.value(3, 'd')
+          && sameIstDay(resource.data.date, request.resource.data.markedAt)
+          && markOk(request.resource.data)
           && (resource.data.status == 'pending' || resource.data.markedBy == me());
       }
 
