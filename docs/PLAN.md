@@ -6,7 +6,7 @@
   - Extra non-UI deps allowed: react-router, qrcode, SheetJS xlsx, i18next.
   - Bill PDFs are print CSS only, with no PDF library.
   - Phase 1 runs on the Firebase emulators only.
-- Still open (ask before building those parts): §7 item 9 ("Add custom field" in items) and §7 item 11 (phone auto-link rule).
+- §7 items 9 and 11 were decided 2026-12-21: "Add custom field" is hidden until Phase 3, and phone auto-link happens only for OTP-verified phones.
 
 Current versions (npm, 2026-12-21; re-check with `npm view` at Step 1 and pin exactly):
 - react 19.3.1, vite 8.4.5, tailwindcss and @tailwindcss/vite 4.3.5, shadcn CLI 4.24.1
@@ -111,7 +111,7 @@ Rules for money and records:
   - Create paymentClaims with status claimed and their own uid.
   - Every other customer write goes through callable functions, which enforce the cutoff using server time in the business timezone.
 - Every create checks `request.resource.data.businessId == bid`. A collection-group query must filter by customerUid and match the rules.
-- Joining: the redeemJoinCode callable function rate-limits attempts per uid. Auto-linking by phone happens only when `phoneVerified` is true (signed in with phone OTP). Otherwise it creates a join request (D5) for the owner to approve.
+- Joining: the redeemJoinCode callable function rate-limits attempts per uid. Auto-linking by phone happens only when `phoneVerified` is true (signed in with phone OTP). Otherwise (for example Google sign-in) it creates a join request (D5) for the owner to approve, or the customer joins with the invite link or 6-digit code. Never link by an unverified phone number.
 - Storage: `backups/{bid}/**` for the owner only; offer images are owner-write and member-read.
 
 ## 5. Structure, routing, offline
@@ -164,7 +164,7 @@ Rules for money and records:
   5. Backup and restore functions to Storage (JSON plus xlsx).
   6. Offers plus FCM plus the Add to Home Screen prompt.
   7. Wrap-up.
-- **Phase 3 (Prompt 4):** staff routes and takeover, All vendors summary, one-time orders, profit, CSV import and export with mapping, Hindi and Marathi (i18next), final accessibility and performance pass, deploy guide.
+- **Phase 3 (Prompt 4):** staff routes and takeover, All vendors summary, one-time orders, profit, CSV import and export with mapping, Hindi and Marathi (i18next), optional extra fields per item (for example brand or fat %), final accessibility and performance pass, deploy guide.
 
 ## 7. Conflicts and gaps (design wins for looks, the brief wins for behaviour)
 1. Nav: the design's 5 tabs, as decided. The brief's 4 tabs are dropped.
@@ -181,9 +181,9 @@ Rules for money and records:
 6. The "Other" not-delivered reason requires a note (SR_m). This is a small behaviour addition. Proposed: accept it.
 7. C2 (bills) shows no previous dues, while BC_m does. Use BC_m for the Bills tab; the board's mock numbers are inconsistent and not logic.
 8. X1 has no wing field, but societies can have wings. Add the wing dropdown (brief behaviour).
-9. Additions with no conflict: "WhatsApp same as phone", "Applies to: the night before" (cutoff), Skip for now on every wizard step, Import and Invite tabs in W5, "Add custom field" in items (**ask**: what is it for? Deferred), the custom-unit bill label, and "Switch to my business" in C6.
+9. Additions with no conflict: "WhatsApp same as phone", "Applies to: the night before" (cutoff), Skip for now on every wizard step, Import and Invite tabs in W5, "Add custom field" in items (**decided**: not in the brief; hide the button in Phases 1 and 2; Phase 3 adds optional extra fields per item, for example brand or fat %), the custom-unit bill label, and "Switch to my business" in C6.
 10. Desktop OFC_d text "own customers only" next to the "All" audience: All means all of the owner's own customers.
-11. Auto-linking by phone is a security risk with Google sign-in. Allow it only with a verified phone, otherwise use the join request flow (D5). Needs your OK.
+11. Auto-linking by phone is a security risk with Google sign-in. **Decided**: auto-link only when the phone is verified by OTP. Otherwise the owner approves a join request (D5), or the customer uses the invite link or 6-digit code. Never link by an unverified phone number.
 12. The brief's Phase 1 has no ledger, but add-customer takes opening dues. Create openingDue ledger entries in Phase 1 and build the full ledger UI in Phase 2.
 13. Stack versions to confirm at Step 1: TypeScript 7 and @tanstack/react-table 9 are new majors. Prefer the newest versions that typescript-eslint and shadcn support. @fontsource fonts, Vitest and the Firebase packages are dev or infra additions.
 14. Brand: the LogoD sheet gives the mark and the tagline "Daily delivery, at your door". The placeholder lockup in config/brand plus generated PWA icons stay replaceable.
