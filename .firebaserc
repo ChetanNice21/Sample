@@ -2,6 +2,6 @@
   "projects": {
     "default": "demo-doordelee",
     "demo": "demo-doordelee",
-    "dev": "REPLACE-with-your-dev-project-id"
+    "dev": "doordelee"
   }
 }

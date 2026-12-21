@@ -47,7 +47,7 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared unit tests), `npm run test:rules` (CI only), `npm run emulators`, `npm run deploy:rules`, `npm run icons -w app` (regenerate PWA icons from assets/brand).
 
 ## 3. Next
-1. **You:** create the dev Firebase project (see §5), fill in `.env`, put the project ID in `.firebaserc` under `dev`, run `npx firebase login` and `npm run deploy:rules`.
+1. **You:** finish the dev project `doordelee` (§5 steps 2–3: Firestore in asia-south1, production mode; Google sign-in), then run `! npx firebase login` and `npm run deploy:rules`. `.env` and `.firebaserc` are already filled in (2026-12-21).
 2. **You:** push the repo to GitHub so the rules-tests workflow runs (see BLOCKER). Fix any failures before Step 5 (Today) at the latest.
 3. `/clear`, `/model sonnet`, then: **Execute Prompt 2, Step 3** (including "Try with sample data"). The wizard must write `businesses/{bid}` + `members/{uid}` (role owner) in one batch, and `public/profile` with name, upiId, tz, cutoff. Continue one step per session (PLAN.md §8).
 
@@ -69,7 +69,8 @@ Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared
 - **Phone OTP:** re-enable before wider launch (needs SMS costs and the Blaze plan check). Set `VITE_ENABLE_PHONE_AUTH=true`, enable the Phone provider, add test numbers, then test sign-in and verified-phone auto-link end to end.
 
 ## 5. Setup outside the code
-- **Firebase dev project (to create, console.firebase.google.com):**
+- **Firebase dev project: `doordelee`** (created 2026-12-21; web config in `.env`, alias `dev` in `.firebaserc`). Analytics config was left out on purpose. Before launch, create a separate production project so dev data never mixes with real users.
+- **Dev project setup steps (console.firebase.google.com):**
   1. Add project, e.g. `doordelee-dev` (Analytics off). Spark (free) plan is enough for now.
   2. Build > Firestore Database > Create, **production mode**, location `asia-south1` (Mumbai). The location cannot be changed later.
   3. Build > Authentication > Get started. Enable **Google** only (phone sign-in is off for now). `localhost` is an authorised domain by default.
