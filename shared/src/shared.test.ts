@@ -57,3 +57,15 @@ describe("pack sizes and rupees", () => {
     expect(formatMinutes(0)).toBe("12:00 AM");
   });
 });
+
+describe("schedules", () => {
+  it("matches days", async () => {
+    const { isScheduledOn } = await import("./index");
+    expect(isScheduledOn({ kind: "daily" }, "2026-12-20")).toBe(true);
+    expect(isScheduledOn({ kind: "weekdays" }, "2026-12-20")).toBe(false); // Sunday
+    expect(isScheduledOn({ kind: "weekdays" }, "2026-12-21")).toBe(true);
+    expect(isScheduledOn({ kind: "sundays" }, "2026-12-20")).toBe(true);
+    expect(isScheduledOn({ kind: "alternate", anchor: "2026-12-20" }, "2026-12-22")).toBe(true);
+    expect(isScheduledOn({ kind: "alternate", anchor: "2026-12-20" }, "2026-12-21")).toBe(false);
+  });
+});

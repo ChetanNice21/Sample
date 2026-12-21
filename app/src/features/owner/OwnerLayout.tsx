@@ -37,6 +37,7 @@ async function loadBase(bid: string): Promise<OwnerBase | null> {
     setupStep: biz.get("setupStep") ?? 1,
     staffInvites: biz.get("staffInvites") ?? [],
     tz: biz.get("tz") ?? "Asia/Kolkata",
+    delivery: biz.get("delivery") ?? null,
     areas: areas.docs.map((a) => ({ id: a.id, ...(a.data() as Area) })).sort((a, b) => a.routeOrder - b.routeOrder),
     items: items.docs.map((i) => ({ id: i.id, ...(i.data() as Item) })),
   };
@@ -109,7 +110,7 @@ export default function OwnerLayout() {
           </aside>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
-          <main className={cn("mx-auto flex w-full flex-1 flex-col gap-4 px-4 pt-4", desktop ? "max-w-[1040px] px-10 pt-8 pb-10" : "max-w-[640px] pb-24")}>
+          <main className={cn("mx-auto flex w-full flex-1 flex-col gap-4 px-4 pt-4", desktop ? "max-w-[1240px] px-10 pt-8 pb-10" : "max-w-[640px] pb-24")}>
             {banners}
             <Outlet />
           </main>

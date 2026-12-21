@@ -157,3 +157,52 @@ export const SCHEDULE_LABEL: Record<ScheduleKind, string> = {
   weekdays: "Weekdays",
   sundays: "Sundays only",
 };
+
+// ---------- Deliveries (Today) ----------
+export interface DeliveryLine {
+  itemId: string;
+  itemName: string;
+  unit: string;
+  packSizeId: string;
+  packLabel: string;
+  /** Packs per delivery. */
+  packs: number;
+  /** Planned quantity in the item's unit (packs × pack size). */
+  qty: number;
+  /** Quantity actually delivered when the owner changed it (partial); null = as planned. */
+  delivered: number | null;
+}
+
+export interface DeliveryExtra {
+  itemId: string;
+  itemName: string;
+  unit: string;
+  packSizeId: string;
+  packLabel: string;
+  packs: number;
+  qty: number;
+}
+
+export const NOT_DELIVERED_REASONS = ["Door locked", "Customer said no", "Out of stock", "Other"] as const;
+export type NotDeliveredReason = (typeof NOT_DELIVERED_REASONS)[number];
+
+/** businesses/{bid}/deliveries/{date_customerId}: one record per customer per day. */
+export interface Delivery {
+  businessId: string;
+  date: string;
+  customerId: string;
+  customerUid?: string | null;
+  areaId: string;
+  wingId: string | null;
+  routeOrder: number;
+  customerName: string;
+  /** "A-302" or "House 14": copied here because staff cannot read customers. */
+  spot: string;
+  lines: DeliveryLine[];
+  extras: DeliveryExtra[];
+  status: DeliveryStatus;
+  reason: string | null;
+  note: string | null;
+  markedBy: string | null;
+  markedAt: unknown;
+}

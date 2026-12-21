@@ -1,0 +1,329 @@
+import { today as todayKey, tomorrow as tomorrowKey, type DeliveryExtra, type DeliveryLine, type NotDeliveredReason } from "@doordelee/shared";
+import type { RowSelectionState } from "@tanstack/react-table";
+import { format, parseISO } from "date-fns";
+import { collection, getDocs } from "firebase/firestore";
+import { CheckCheck, Filter, RefreshCw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BottomSheet } from "@/components/app/BottomSheet";
+import { BrandLockup } from "@/components/app/BrandLockup";
+import { Chip, ChipGroup } from "@/components/app/ChipGroup";
+import { ConfirmDialog } from "@/components/app/ConfirmDialog";
+import { DeliveryCard } from "@/components/app/DeliveryCard";
+import { EmptyState } from "@/components/app/EmptyState";
+import { ExceptionSheet } from "@/components/app/ExceptionSheet";
+import { LoadSummaryHero } from "@/components/app/LoadSummaryHero";
+import { ReasonSheet } from "@/components/app/ReasonSheet";
+import { Select } from "@/components/app/SelectField";
+import { SelectionBar } from "@/components/app/SelectionBar";
+import { SocietySection } from "@/components/app/SocietySection";
+import { StatusChip } from "@/components/app/StatusChip";
+import { SyncIndicator } from "@/components/app/SyncIndicator";
+import { undoToast } from "@/components/app/undoToast";
+import { Button } from "@/components/ui/button";
+import { useOwner } from "@/features/owner/owner-context";
+import { useIsDesktop } from "@/hooks/useMediaQuery";
+import { auth, db } from "@/lib/firebase";
+import { buildSheet, markDelivery, markMany, saveException, writeSummary, type DeliveryRow } from "./data";
+import { DeliveryDetailPanel } from "./DeliveryDetailPanel";
+import { DeliveryTable } from "./DeliveryTable";
+import { cardStatus, changeChip, itemsText, loadTotals, sortRows, timeOf, totalQty } from "./helpers";
+import { useDeliveries, useSyncState } from "./useDeliveries";
+
+const PAGE_ROWS = 40;
+
+/** Owner Today: loading summary, societies in route order, tap to deliver, exceptions, and the desktop table. */
+export default function TodayPage() {
+  const { base } = useOwner();
+  const desktop = useIsDesktop();
+  const uid = auth.currentUser?.uid ?? "";
+  const date = useMemo(() => todayKey(base.tz), [base.tz]);
+  const { rows, ready, error, capped } = useDeliveries(base.bid, date, null);
+  const sync = useSyncState(rows);
+
+  const [building, setBuilding] = useState(false);
+  const [filter, setFilter] = useState<"pending" | "all">("pending");
+  const [itemId, setItemId] = useState("");
+  const [areaId, setAreaId] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [reasonFor, setReasonFor] = useState<string[] | null>(null);
+  const [exceptionFor, setExceptionFor] = useState<string | null>(null);
+  const [markAllFor, setMarkAllFor] = useState<string | null>(null);
+  const [selection, setSelection] = useState<RowSelectionState>({});
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [shown, setShown] = useState<Record<string, number>>({});
+  const built = useRef(false);
+
+  const places = useMemo(() => Object.fromEntries(base.areas.map((a) => [a.id, a.name])), [base.areas]);
+
+  // Who marked what: member names (owner only).
+  useEffect(() => {
+    void getDocs(collection(db, "businesses", base.bid, "members")).then((s) =>
+      setNames(Object.fromEntries(s.docs.map((d) => [d.id, d.id === uid ? "You" : (d.get("name") as string) || "Helper"]))),
+    );
+  }, [base.bid, uid]);
+
+  const build = useCallback(async () => {
+    setBuilding(true);
+    try {
+      await buildSheet(base, date);
+      // After the customer cutoff, tomorrow's sheet is built too, so it is on the phone overnight.
+      const cutoff = base.delivery?.cutoffMin ?? 21 * 60;
+      const now = new Date();
+      const minutes = Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: base.tz }).format(now).split(":").reduce((h, m) => String(Number(h) * 60 + Number(m))));
+      if (minutes >= cutoff) await buildSheet(base, tomorrowKey(base.tz, now));
+    } catch {
+      /* offline: the sheet is built when the connection is back */
+    } finally {
+      setBuilding(false);
+    }
+  }, [base, date]);
+
+  useEffect(() => {
+    if (ready && !built.current && rows.length === 0) {
+      built.current = true;
+      void build();
+    }
+  }, [ready, rows.length, build]);
+
+  // Daily summary snapshot, rewritten from the rows (never incremented) a few seconds after changes settle.
+  const sig = rows.map((r) => r.status).join("");
+  useEffect(() => {
+    if (!ready || !rows.length || sync.kind === "offline") return;
+    const t = setTimeout(() => writeSummary(base.bid, date, rows), 4000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig, ready, sync.kind]);
+
+  const active = rows.filter((r) => r.status !== "skipped");
+  const done = rows.filter((r) => r.status === "delivered").length;
+  const pending = rows.filter((r) => r.status === "pending").length;
+  const filtered = useMemo(() => rows.filter((r) => (!areaId || r.areaId === areaId) && (!itemId || r.lines.some((l) => l.itemId === itemId))), [rows, areaId, itemId]);
+  const visible = filter === "pending" ? filtered.filter((r) => r.status === "pending" || r.status === "skipped") : filtered;
+
+  const byId = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
+  const place = (r: DeliveryRow) => `${places[r.areaId] ?? ""} ${r.spot}`.trim();
+
+  // ---- actions ----
+  const deliver = (r: DeliveryRow) => {
+    markDelivery(base.bid, r.id, uid, { status: "delivered" });
+    undoToast(`${r.customerName} marked delivered`, () => markDelivery(base.bid, r.id, uid, { status: "pending" }));
+  };
+  const toPending = (r: DeliveryRow) => {
+    markDelivery(base.bid, r.id, uid, { status: "pending" });
+    undoToast(`${r.customerName} marked pending`);
+  };
+  const tap = (r: DeliveryRow) => (r.status === "pending" ? deliver(r) : toPending(r));
+  const notDelivered = (ids: string[], reason: NotDeliveredReason, note: string | null) => {
+    markMany(base.bid, ids, uid, { status: "notDelivered", reason, note });
+    undoToast(ids.length === 1 ? `${byId.get(ids[0]!)?.customerName} marked not delivered` : `${ids.length} marked not delivered`, () => markMany(base.bid, ids, uid, { status: "pending" }));
+    setSelection({});
+  };
+  const markAll = (aid: string) => {
+    const ids = rows.filter((r) => r.areaId === aid && r.status === "pending").map((r) => r.id);
+    markMany(base.bid, ids, uid, { status: "delivered" });
+    undoToast(`${ids.length} marked delivered in ${places[aid]}`, () => markMany(base.bid, ids, uid, { status: "pending" }));
+  };
+  const partial = (r: DeliveryRow, lines: DeliveryLine[], mark = true) => saveException(base.bid, r.id, uid, { lines, extras: r.extras, mark: mark ? { status: "delivered" } : undefined });
+  const extra = (r: DeliveryRow, extras: DeliveryExtra[]) => saveException(base.bid, r.id, uid, { lines: r.lines, extras });
+
+  const groups = base.areas
+    .map((a) => ({ area: a, rows: sortRows(visible.filter((r) => r.areaId === a.id && r.status !== "skipped")) }))
+    .filter((g) => g.rows.length || (filter === "all" && rows.some((r) => r.areaId === g.area.id)));
+  const skipped = visible.filter((r) => r.status === "skipped");
+  const date2 = format(parseISO(date), "EEEE, d MMM yyyy");
+  const exceptionRow = exceptionFor ? byId.get(exceptionFor) : undefined;
+  const activeRow = activeId ? byId.get(activeId) : undefined;
+  const selected = Object.keys(selection).filter((k) => selection[k]);
+
+  const empty =
+    ready && rows.length === 0 ? (
+      <EmptyState
+        title={building ? "Building today's sheet…" : "No deliveries today"}
+        body={building ? "Reading your customers and their plans." : "Nobody is scheduled today. Add customers with a default order, or build the sheet again."}
+        action={!building && <Button onClick={() => void build()}><RefreshCw aria-hidden /> Build today's sheet</Button>}
+      />
+    ) : null;
+
+  const hero = (
+    <LoadSummaryHero items={loadTotals(active)} done={done} total={active.length} pending={pending} route={desktop ? undefined : undefined} />
+  );
+
+  const filterControls = (
+    <>
+      <ChipGroup label="Show">
+        <Chip selected={filter === "pending"} onClick={() => setFilter("pending")}>Pending {pending}</Chip>
+        <Chip selected={filter === "all"} onClick={() => setFilter("all")}>All {rows.length}</Chip>
+      </ChipGroup>
+    </>
+  );
+
+  if (desktop) {
+    const tableRows = sortRows(visible);
+    return (
+      <>
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="font-display text-display">Today's deliveries</h1>
+            <p className="text-caption text-muted-foreground">{date2}</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <SyncIndicator state={sync} />
+            <Button size="sm" variant="outline" onClick={() => void build()} disabled={building}><RefreshCw aria-hidden /> Refresh sheet</Button>
+          </div>
+        </header>
+        {hero}
+        <div className="flex flex-wrap items-center gap-2">
+          {filterControls}
+          <Select aria-label="Society" className="!h-11 !w-auto rounded-full" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+            <option value="">Society: All</option>
+            {base.areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </Select>
+          <Select aria-label="Item" className="!h-11 !w-auto rounded-full" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+            <option value="">Item: All</option>
+            {base.items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+          </Select>
+        </div>
+        {error && <EmptyState title="Could not load today" body="Check your connection. Marks you make are saved on this device." />}
+        {empty}
+        {selected.length > 0 && (
+          <SelectionBar
+            count={selected.length}
+            onClear={() => setSelection({})}
+            onDelivered={() => {
+              markMany(base.bid, selected, uid, { status: "delivered" });
+              undoToast(`${selected.length} marked delivered`, () => markMany(base.bid, selected, uid, { status: "pending" }));
+              setSelection({});
+            }}
+            onNotDelivered={() => setReasonFor(selected)}
+          />
+        )}
+        {rows.length > 0 && (
+          <div className="grid items-start gap-4 min-[1400px]:grid-cols-[1fr_320px]">
+            <DeliveryTable rows={tableRows} places={places} names={names} selection={selection} onSelection={setSelection} activeId={activeId} onActive={setActiveId} />
+            {activeRow ? (
+              <DeliveryDetailPanel
+                key={activeRow.id}
+                bid={base.bid}
+                row={activeRow}
+                place={place(activeRow)}
+                onPartial={(lines) => partial(activeRow, lines, false)}
+                onDelivered={() => deliver(activeRow)}
+                onNotDelivered={() => setReasonFor([activeRow.id])}
+              />
+            ) : (
+              <p className="rounded-[14px] border border-dashed border-border p-6 text-center text-caption text-muted-foreground">Select a row to see items, dues and recent deliveries.</p>
+            )}
+          </div>
+        )}
+        {capped && <p className="text-caption text-warn">Showing the first 1000 deliveries.</p>}
+        <ReasonSheet open={!!reasonFor} onOpenChange={(o) => !o && setReasonFor(null)} onConfirm={(r, n) => notDelivered(reasonFor!, r, n)} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <header className="flex flex-col gap-1">
+        <div className="flex items-center justify-between">
+          <BrandLockup size="sm" />
+          <SyncIndicator state={sync} />
+        </div>
+        <h1 className="font-display text-display">Today</h1>
+        <p className="text-caption text-muted-foreground">{date2}</p>
+      </header>
+      {hero}
+      <div className="flex flex-wrap gap-2">
+        {filterControls}
+        <Chip onClick={() => setFiltersOpen(true)}><Filter className="size-4" aria-hidden /> Filters{(itemId || areaId) && " · on"}</Chip>
+      </div>
+      {error && <EmptyState title="Could not load today" body="Check your connection. Marks you make are saved on this device." />}
+      {empty}
+      {rows.length > 0 && visible.length === 0 && filter === "pending" && <EmptyState title="All done" body="Every delivery today is marked." />}
+      {groups.map(({ area, rows: list }) => {
+        const all = rows.filter((r) => r.areaId === area.id && r.status !== "skipped");
+        const limitN = shown[area.id] ?? PAGE_ROWS;
+        return (
+          <SocietySection
+            key={area.id}
+            name={area.name}
+            done={all.filter((r) => r.status === "delivered").length}
+            total={all.length}
+            menu={
+              <Button size="icon-sm" variant="ghost" aria-label={`Mark all delivered in ${area.name}`} onClick={() => setMarkAllFor(area.id)}><CheckCheck /></Button>
+            }
+          >
+            {list.slice(0, limitN).map((r) => <OwnerRow key={r.id} r={r} names={names} place={place(r)} onTap={() => tap(r)} onNot={() => setReasonFor([r.id])} onLong={() => setExceptionFor(r.id)} onMore={() => setExceptionFor(r.id)} />)}
+            {list.length > limitN && <Button variant="ghost" block onClick={() => setShown((s) => ({ ...s, [area.id]: limitN + PAGE_ROWS }))}>Show more ({list.length - limitN})</Button>}
+          </SocietySection>
+        );
+      })}
+      {skipped.length > 0 && (
+        <SocietySection name="Skipped today" done={0} total={skipped.length} defaultOpen={false}>
+          {skipped.map((r) => <OwnerRow key={r.id} r={r} names={names} place={place(r)} onTap={() => tap(r)} onLong={() => setExceptionFor(r.id)} />)}
+        </SocietySection>
+      )}
+      {capped && <p className="text-caption text-warn">Showing the first 1000 deliveries.</p>}
+
+      <BottomSheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filters">
+        <div className="flex flex-col gap-3 px-4 pb-4">
+          <Select aria-label="Item" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+            <option value="">All items</option>
+            {base.items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
+          </Select>
+          <Select aria-label="Route" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+            <option value="">All routes</option>
+            {base.areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </Select>
+          <Button size="lg" onClick={() => setFiltersOpen(false)}>Done</Button>
+        </div>
+      </BottomSheet>
+      <ReasonSheet open={!!reasonFor} onOpenChange={(o) => !o && setReasonFor(null)} onConfirm={(r, n) => notDelivered(reasonFor!, r, n)} />
+      {exceptionRow && (
+        <ExceptionSheet
+          open
+          onOpenChange={(o) => !o && setExceptionFor(null)}
+          title={`${exceptionRow.spot} · ${exceptionRow.customerName}`}
+          lines={exceptionRow.lines}
+          extras={exceptionRow.extras}
+          items={base.items}
+          onPartial={(l) => partial(exceptionRow, l)}
+          onNotDelivered={(r, n) => notDelivered([exceptionRow.id], r, n)}
+          onExtra={(e) => extra(exceptionRow, e)}
+          onAsPlanned={() => saveException(base.bid, exceptionRow.id, uid, { lines: exceptionRow.lines.map((l) => ({ ...l, delivered: null })), extras: exceptionRow.extras, mark: { status: "delivered" } })}
+        />
+      )}
+      <ConfirmDialog
+        open={!!markAllFor}
+        onOpenChange={(o) => !o && setMarkAllFor(null)}
+        title={`Mark all delivered in ${markAllFor ? places[markAllFor] : ""}?`}
+        body={`${rows.filter((r) => r.areaId === markAllFor && r.status === "pending").length} pending deliveries will be marked delivered. You can undo right after.`}
+        confirmLabel="Mark all delivered"
+        onConfirm={() => markAllFor && markAll(markAllFor)}
+      />
+    </>
+  );
+}
+
+function OwnerRow({ r, names, place, onTap, onNot, onLong, onMore }: { r: DeliveryRow; names: Record<string, string>; place: string; onTap: () => void; onNot?: () => void; onLong: () => void; onMore?: () => void }) {
+  const t = totalQty(r);
+  const who = r.status !== "pending" && r.markedBy ? `${timeOf(r.markedAt)} · ${names[r.markedBy] ?? "Owner"}` : "";
+  const meta = r.status === "notDelivered" ? `${r.reason ?? "Not delivered"} · ${timeOf(r.markedAt)}` : r.status === "delivered" ? who : r.status === "skipped" ? "Skipped by customer" : `${place} · ${itemsText(r)}`;
+  const chip = changeChip(r);
+  void onMore;
+  return (
+    <DeliveryCard
+      name={r.customerName}
+      meta={meta}
+      qty={t.qty}
+      unit={t.unit}
+      status={cardStatus(r)}
+      chip={chip ? <StatusChip tone="warn">{chip}</StatusChip> : undefined}
+      onTap={onTap}
+      onNotDelivered={r.status === "pending" ? onNot : undefined}
+      onLongPress={onLong}
+      className={r.pendingSync ? "opacity-90" : undefined}
+    />
+  );
+}
+

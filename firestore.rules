@@ -121,7 +121,7 @@ service cloud.firestore {
 
       // Plain owner-managed collections.
       function ownerManaged(coll) {
-        return coll in ['items', 'itemCosts', 'areas', 'customers', 'plans', 'orderChanges', 'pauses', 'holidays', 'offers'];
+        return coll in ['items', 'itemCosts', 'areas', 'customers', 'plans', 'orderChanges', 'pauses', 'holidays', 'offers', 'dailySummaries'];
       }
       match /{coll}/{docId} {
         allow create, update: if ownerManaged(coll) && isOwner(bid) && inBusiness(bid);
@@ -250,7 +250,8 @@ service cloud.firestore {
         allow update: if signedIn() && resource.data.toUid == me() && changed().hasOnly(['read']);
       }
 
-      // changeLog, dailySummaries, backups: function-written (Phase 2+), owner-read (above).
+      // dailySummaries: derived snapshots rewritten by the owner's device in Phase 1 (a function in Phase 2).
+      // changeLog, backups: function-written (Phase 2+), owner-read (above).
     }
   }
 }

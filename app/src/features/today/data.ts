@@ -1,0 +1,151 @@
+import {
+  isScheduledOn,
+  isoWeekday,
+  type Customer,
+  type Delivery,
+  type DeliveryExtra,
+  type DeliveryLine,
+  type DeliveryStatus,
+  type Plan,
+} from "@doordelee/shared";
+import {
+  collection,
+  doc,
+  getDocs,
+  limit,
+  query,
+  startAfter,
+  Timestamp,
+  where,
+  writeBatch,
+  setDoc,
+  type QueryDocumentSnapshot,
+} from "firebase/firestore";
+import { track } from "@/features/setup/data";
+import type { OwnerBase } from "@/features/owner/owner-context";
+import { db } from "@/lib/firebase";
+
+export type DeliveryRow = Delivery & { id: string; pendingSync: boolean };
+
+const col = (bid: string, name: string) => collection(db, "businesses", bid, name);
+export const deliveryId = (date: string, customerId: string) => `${date}_${customerId}`;
+
+/** Reads every doc of a query in pages of 500 (capped), so big vendors never load in one request. */
+async function getAll<T>(q: ReturnType<typeof query>, cap = 5000): Promise<{ id: string; data: T }[]> {
+  const out: { id: string; data: T }[] = [];
+  let last: QueryDocumentSnapshot<unknown> | undefined;
+  while (out.length < cap) {
+    const page = await getDocs(last ? query(q, startAfter(last), limit(500)) : query(q, limit(500)));
+    page.docs.forEach((d) => out.push({ id: d.id, data: d.data() as T }));
+    if (page.size < 500) break;
+    last = page.docs.at(-1) as QueryDocumentSnapshot<unknown> | undefined;
+  }
+  return out;
+}
+
+/**
+ * Builds the day sheet on the owner's device: one delivery doc per customer scheduled that day,
+ * with deterministic ids. Only missing docs are created, so marks already made are never overwritten.
+ */
+export async function buildSheet(base: OwnerBase, date: string): Promise<number> {
+  const bid = base.bid;
+  const [existing, customers, plans] = await Promise.all([
+    getAll<unknown>(query(col(bid, "deliveries"), where("date", "==", date))),
+    getAll<Customer>(query(col(bid, "customers"))),
+    getAll<Plan>(query(col(bid, "plans"))),
+  ]);
+  const have = new Set(existing.map((e) => e.id));
+  const latest = new Map<string, Plan>();
+  for (const { data: p } of plans) {
+    if (p.effectiveFrom > date) continue;
+    const cur = latest.get(p.customerId);
+    if (!cur || p.effectiveFrom >= cur.effectiveFrom) latest.set(p.customerId, p);
+  }
+  const days = base.delivery?.days ?? [1, 2, 3, 4, 5, 6, 7];
+  if (!days.includes(isoWeekday(date))) return 0;
+
+  const writes: { id: string; data: Delivery }[] = [];
+  for (const { id: cid, data: c } of customers) {
+    const id = deliveryId(date, cid);
+    const plan = latest.get(cid);
+    if (have.has(id) || c.status === "removed" || !plan || !c.areaId || !isScheduledOn(plan.schedule, date)) continue;
+    const area = base.areas.find((a) => a.id === c.areaId);
+    if (!area) continue;
+    const lines: DeliveryLine[] = [];
+    for (const l of plan.items) {
+      const item = base.items.find((i) => i.id === l.itemId);
+      const pack = item?.packSizes.find((p) => p.id === l.packSizeId);
+      if (!item || !pack) continue;
+      lines.push({ itemId: item.id, itemName: item.name, unit: item.unit, packSizeId: pack.id, packLabel: pack.label, packs: l.qty, qty: Math.round(l.qty * pack.qty * 1000) / 1000, delivered: null });
+    }
+    if (!lines.length) continue;
+    const wing = area.wings.find((w) => w.id === c.wingId)?.name;
+    writes.push({
+      id,
+      data: {
+        businessId: bid,
+        date,
+        customerId: cid,
+        ...(c.linkedUid ? { customerUid: c.linkedUid } : {}),
+        areaId: area.id,
+        wingId: c.wingId ?? null,
+        routeOrder: area.routeOrder,
+        customerName: c.name,
+        spot: c.flat ? `${wing ? `${wing}-` : ""}${c.flat}` : c.houseNo ? `House ${c.houseNo}` : "",
+        lines,
+        extras: [],
+        status: "pending",
+        reason: null,
+        note: null,
+        markedBy: null,
+        markedAt: null,
+      },
+    });
+  }
+  for (let i = 0; i < writes.length; i += 400) {
+    const batch = writeBatch(db);
+    writes.slice(i, i + 400).forEach((w) => batch.set(doc(db, "businesses", bid, "deliveries", w.id), w.data));
+    await batch.commit();
+  }
+  return writes.length;
+}
+
+type Mark = { status: DeliveryStatus; reason?: string | null; note?: string | null };
+
+/** The fields staff may change (rules enforce the same list). markedAt is the device clock, so offline marks keep their real time. */
+function markFields(uid: string, m: Mark) {
+  return { status: m.status, reason: m.reason ?? null, note: m.note ?? null, markedBy: uid, markedAt: Timestamp.now() };
+}
+
+export function markDelivery(bid: string, id: string, uid: string, m: Mark) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, "businesses", bid, "deliveries", id), markFields(uid, m));
+  track(batch.commit());
+}
+
+export function markMany(bid: string, ids: string[], uid: string, m: Mark) {
+  for (let i = 0; i < ids.length; i += 400) {
+    const batch = writeBatch(db);
+    ids.slice(i, i + 400).forEach((id) => batch.update(doc(db, "businesses", bid, "deliveries", id), markFields(uid, m)));
+    track(batch.commit());
+  }
+}
+
+/** Owner only: partial quantities and extra items change lines and extras (staff rules do not allow it). */
+export function saveException(bid: string, id: string, uid: string, p: { lines: DeliveryLine[]; extras: DeliveryExtra[]; mark?: Mark }) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, "businesses", bid, "deliveries", id), { lines: p.lines, extras: p.extras, ...(p.mark ? markFields(uid, p.mark) : {}) });
+  track(batch.commit());
+}
+
+/** Derived snapshot for dashboards: overwritten from the day's rows, never incremented. Owner only. */
+export function writeSummary(bid: string, date: string, rows: DeliveryRow[]) {
+  const counts: Record<DeliveryStatus, number> = { pending: 0, delivered: 0, notDelivered: 0, skipped: 0 };
+  const load: Record<string, number> = {};
+  for (const r of rows) {
+    counts[r.status]++;
+    if (r.status === "skipped") continue;
+    for (const l of r.lines) load[`${l.itemName} (${l.unit})`] = Math.round(((load[`${l.itemName} (${l.unit})`] ?? 0) + l.qty) * 1000) / 1000;
+  }
+  track(setDoc(doc(db, "businesses", bid, "dailySummaries", date), { businessId: bid, date, counts, load, total: rows.length, updatedAt: Timestamp.now() }));
+}

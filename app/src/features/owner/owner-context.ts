@@ -1,4 +1,4 @@
-import type { Area, Item, StaffInvite } from "@doordelee/shared";
+import type { Area, DeliverySettings, Item, StaffInvite } from "@doordelee/shared";
 import { createContext, use } from "react";
 
 export type OwnerBase = {
@@ -9,6 +9,7 @@ export type OwnerBase = {
   setupStep: number;
   staffInvites: StaffInvite[];
   tz: string;
+  delivery: DeliverySettings | null;
   areas: (Area & { id: string })[];
   items: (Item & { id: string })[];
 };

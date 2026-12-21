@@ -462,3 +462,21 @@ describe("setup wizard and sample data", () => {
     await assertFails(deleteDoc(doc(db(OWNER2), "businesses/demo1/rates/r1")));
   });
 });
+
+describe("today: day sheet, marks and summaries", () => {
+  it("owner writes dailySummaries; staff and customers cannot", async () => {
+    const data = { businessId: "b1", date: "2026-12-22", counts: {}, load: {}, total: 0 };
+    await assertSucceeds(setDoc(doc(db(OWNER), "businesses/b1/dailySummaries/2026-12-23"), data));
+    await assertFails(setDoc(doc(db(STAFF), "businesses/b1/dailySummaries/2026-12-23"), data));
+    await assertFails(setDoc(doc(db(OWNER2), "businesses/b1/dailySummaries/2026-12-23"), { ...data }));
+  });
+  it("owner creates the day sheet; staff may only mark their own area", async () => {
+    const d = { businessId: "b1", date: "2026-12-23", customerId: "c1", areaId: "a1", routeOrder: 0, status: "pending", reason: null, note: null, markedBy: null, markedAt: null, lines: [], extras: [] };
+    await assertSucceeds(setDoc(doc(db(OWNER), "businesses/b1/deliveries/2026-12-23_c1"), d));
+    await assertSucceeds(updateDoc(doc(db(STAFF), "businesses/b1/deliveries/2026-12-23_c1"), { status: "delivered", reason: null, note: null, markedBy: STAFF, markedAt: now() }));
+    await assertFails(updateDoc(doc(db(STAFF), "businesses/b1/deliveries/2026-12-23_c1"), { lines: [], markedBy: STAFF, markedAt: now() }));
+  });
+  it("staff query one area at a time with ==", async () => {
+    await assertSucceeds(getDocs(query(collection(db(STAFF), "businesses/b1/deliveries"), where("date", "==", "2026-12-22"), where("areaId", "==", "a1"))));
+  });
+});

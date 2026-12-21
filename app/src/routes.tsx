@@ -10,6 +10,8 @@ const DesignSystemPage = lazy(() => import("@/features/design-system/DesignSyste
 const WelcomePage = lazy(() => import("@/features/auth/WelcomePage"));
 const JoinPage = lazy(() => import("@/features/join/JoinPage"));
 const SwitchPage = lazy(() => import("@/features/shell/SwitchPage"));
+const TodayPage = lazy(() => import("@/features/today/TodayPage"));
+const StaffTodayPage = lazy(() => import("@/features/today/StaffTodayPage"));
 const SetupPage = lazy(() => import("@/features/setup/SetupPage"));
 const OwnerLayout = lazy(() => import("@/features/owner/OwnerLayout"));
 const SectionPlaceholder = lazy(() => import("@/features/owner/SectionPlaceholder"));
@@ -52,7 +54,7 @@ export const router = createBrowserRouter([
         element: authed(<OwnerLayout />),
         children: [
           { index: true, element: <Navigate to="today" replace /> },
-          { path: "today", element: <SectionPlaceholder title="Today" body="The owner's Today screen arrives in Step 5." /> },
+          { path: "today", element: <TodayPage /> },
           { path: "customers", element: <CustomersPage /> },
           { path: "customers/new", element: <CustomerFormPage /> },
           { path: "customers/:id", element: <CustomerDetailPage /> },
@@ -63,7 +65,7 @@ export const router = createBrowserRouter([
           { path: "*", element: <Navigate to="today" replace /> },
         ],
       },
-      { path: "/s/:bid/*", element: authed(<Placeholder title="Your route" body="The staff route arrives in Step 5." />) },
+      { path: "/s/:bid/*", element: authed(<StaffTodayPage />) },
       { path: "/c/*", element: authed(<Placeholder title="My deliveries" body="The customer app arrives in Step 6." />) },
       { path: "/design-system", element: <DesignSystemPage /> },
       { path: "*", element: <Navigate to="/" replace /> },

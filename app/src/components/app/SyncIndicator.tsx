@@ -1,19 +1,19 @@
 import { Check, RefreshCw, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type SyncState = { kind: "synced" } | { kind: "syncing" } | { kind: "offline"; pending: number };
+export type SyncState = { kind: "synced" } | { kind: "syncing"; pending?: number } | { kind: "offline"; pending: number };
 
-/** "All synced" / "Syncing…" / "Offline · N saved on phone". Live state comes from useSyncState (Step 5). */
+/** "All synced" / "N changes waiting to sync" / "Offline · N changes waiting to sync". Live state comes from useSyncState (Step 5). */
 export function SyncIndicator({ state, className }: { state: SyncState; className?: string }) {
   const v =
     state.kind === "synced"
       ? { cls: "text-success", Icon: Check, text: "All synced", stroke: 3 }
       : state.kind === "syncing"
-        ? { cls: "text-muted-foreground", Icon: RefreshCw, text: "Syncing…", stroke: 2 }
+        ? { cls: "text-muted-foreground", Icon: RefreshCw, text: state.pending ? `${state.pending} change${state.pending === 1 ? "" : "s"} waiting to sync` : "Syncing…", stroke: 2 }
         : {
             cls: "text-warn",
             Icon: WifiOff,
-            text: state.pending ? `Offline · ${state.pending} saved on phone` : "Offline",
+            text: state.pending ? `Offline · ${state.pending} change${state.pending === 1 ? "" : "s"} waiting to sync` : "Offline",
             stroke: 2,
           };
   return (
