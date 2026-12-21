@@ -39,3 +39,73 @@ export interface DailySummary {
   /** Planned quantity per item and pack size, for the "Load the van" hero. */
   load: Record<string, number>;
 }
+
+// ---------- Business setup (wizard) ----------
+export interface PackSize {
+  id: string;
+  /** What the vendor typed, for example "500 ml" or "1 packet". */
+  label: string;
+  /** Quantity in the item's unit (500 ml of a litre item is 0.5). */
+  qty: number;
+}
+
+/** businesses/{bid}/items/{id} */
+export interface Item {
+  businessId: string;
+  name: string;
+  /** Template key (milkCow, curd ...) or null for the vendor's own item. */
+  templateKey: string | null;
+  unit: string;
+  kind: "recurring" | "onDemand";
+  packSizes: PackSize[];
+  active: boolean;
+}
+
+/** businesses/{bid}/rates/{id}. Create-only, so the rate history is kept. `amount` is paise. */
+export interface Rate {
+  businessId: string;
+  itemId: string;
+  packSizeId: string;
+  effectiveFrom: string;
+  amount: number;
+  createdAt: unknown;
+}
+
+/** businesses/{bid}/areas/{id} */
+export interface Area {
+  businessId: string;
+  kind: "society" | "houses";
+  name: string;
+  routeOrder: number;
+  wings: { id: string; name: string }[];
+}
+
+export interface CustomUnit {
+  name: string;
+  /** Short text printed on bills, for example "pkt". */
+  billLabel: string;
+}
+
+export interface ShiftWindow {
+  on: boolean;
+  fromMin: number;
+  toMin: number;
+}
+
+/** Delivery settings on the business doc. Days are ISO weekdays: 1 = Monday ... 7 = Sunday. */
+export interface DeliverySettings {
+  days: number[];
+  shifts: { morning: ShiftWindow; evening: ShiftWindow };
+  /** Minutes after midnight. */
+  cutoffMin: number;
+  cutoffApplies: "nightBefore" | "sameDay";
+}
+
+/** A helper the owner invited in the wizard; they join with the staff code and the owner approves. */
+export interface StaffInvite {
+  id: string;
+  name: string;
+  phone: string;
+  areaIds: string[];
+  invitedAt: number;
+}

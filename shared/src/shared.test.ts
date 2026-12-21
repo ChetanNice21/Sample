@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayKey, formatPaise, parseJoinInput, roundToRupee, tomorrow } from "./index";
+import { dayKey, formatMinutes, formatPaise, parseJoinInput, parsePackQty, parseRupees, roundToRupee, tomorrow } from "./index";
 
 describe("money", () => {
   it("uses Indian grouping", () => {
@@ -33,5 +33,27 @@ describe("randomJoinCode", () => {
   it("is always six digits", async () => {
     const { randomJoinCode } = await import("./index");
     for (let i = 0; i < 200; i++) expect(randomJoinCode()).toMatch(/^\d{6}$/);
+  });
+});
+
+describe("pack sizes and rupees", () => {
+  it("converts ml and g into the item's unit", () => {
+    expect(parsePackQty("500 ml", "L")).toBe(0.5);
+    expect(parsePackQty("1 L", "L")).toBe(1);
+    expect(parsePackQty("250g", "kg")).toBe(0.25);
+    expect(parsePackQty("1 packet", "packet")).toBe(1);
+    expect(parsePackQty("2", "copy")).toBe(2);
+    expect(parsePackQty("abc", "L")).toBeNull();
+  });
+  it("parses rupees to paise", () => {
+    expect(parseRupees("₹40")).toBe(4000);
+    expect(parseRupees("1,250.5")).toBe(125_050);
+    expect(parseRupees("0")).toBeNull();
+    expect(parseRupees("")).toBeNull();
+  });
+  it("formats minutes", () => {
+    expect(formatMinutes(330)).toBe("5:30 AM");
+    expect(formatMinutes(21 * 60)).toBe("9:00 PM");
+    expect(formatMinutes(0)).toBe("12:00 AM");
   });
 });

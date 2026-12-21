@@ -25,6 +25,8 @@ service cloud.firestore {
         && get(memberPath(bid)).data.status == 'active';
     }
     function staffAreas(bid) { return get(memberPath(bid)).data.areaIds; }
+    // Sample ("Try with sample data") businesses carry demo: true from creation. Only they may be deleted.
+    function isDemo(bid) { return get(bizPath(bid)).data.get('demo', false) == true; }
     function isLinked(bid) { return signedIn() && exists(linkPath(bid)); }
 
     function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
@@ -107,12 +109,14 @@ service cloud.firestore {
         && request.resource.data.businessId == bid
         && getAfter(memberPath(bid)).data.role == 'owner';
       allow update: if isOwner(bid)
-        && !changed().hasAny(['ownerUid', 'businessId']);
-      allow delete: if false;
+        && !changed().hasAny(['ownerUid', 'businessId', 'demo']);
+      allow delete: if isOwner(bid) && isDemo(bid);
 
-      // Owner reads everything in their business, at any depth.
+      // Owner reads everything in their business, at any depth. A sample business can also be
+      // deleted whole (ledger, rates and the rest included); a real one never can.
       match /{document=**} {
         allow read: if isOwner(bid);
+        allow delete: if isOwner(bid) && isDemo(bid);
       }
 
       // Plain owner-managed collections.

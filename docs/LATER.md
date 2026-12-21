@@ -63,11 +63,11 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **When:** Step 5 builds the client version; Phase 2 adds the scheduled one.
 - **How:** the owner's device builds the sheet from cached plans with deterministic IDs (`{date}_{customerId}`), so replays are idempotent.
 
-### 10. Deleting the demo vendor
-- **What:** "Try with sample data" makes a demo business that must be deletable with one tap.
-- **Why skipped:** the plan assumed a function would delete the whole business tree.
-- **When:** Step 3.
-- **How:** in Phase 1 the owner client deletes the demo tree page by page. Rules must allow deletes only when the business has `demo: true`. Dashboards, bills and backups skip `demo: true`. Use a function in Phase 2.
+### 10. Cleaning up a sample business with Functions
+- **What:** the sample business is deleted page by page from the owner's device.
+- **Why skipped:** no Functions in Phase 1. It works, but a very large sample would be slow offline.
+- **When:** Phase 2 with Functions (optional).
+- **How:** a callable that recursively deletes the business tree.
 
 ## Hidden in the UI
 
@@ -144,3 +144,21 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **Why skipped:** needs a device and a deployed HTTPS build.
 - **When:** after Hosting (item 18).
 - **How:** install the PWA on iOS 16.4+, test offline marking, eviction (X3 prompt) and push.
+
+### 23. Drag to reorder areas
+- **What:** the wizard's route order uses up/down buttons. The design shows a drag handle.
+- **Why skipped:** no drag-and-drop library in the fixed stack.
+- **When:** Phase 3 polish.
+- **How:** pointer-event drag with Motion's `Reorder`, keeping the buttons for keyboard users.
+
+### 24. Day-specific rates in the wizard
+- **What:** the brief lists weekday-specific rates (Newspaper ₹6 weekdays, ₹10 Sundays); the wizard has one rate per pack size.
+- **Why skipped:** the design has no UI for it and PLAN puts it in Phase 2 Step 1.
+- **When:** Phase 2 Step 1 (rate history and day rates).
+- **How:** `rates.byWeekday` (see PLAN §4) with an editor in Settings > Rates.
+
+### 25. Per-helper staff codes
+- **What:** all helpers invited in a 7-day window share one staff code, and the wizard's route assignment is applied only when Step 4 approves them (matched by name or phone).
+- **Why skipped:** rules allow one business-wide staff code (`createJoinCode` replaces the previous one).
+- **When:** with Functions or a rules change.
+- **How:** personal staff codes (a `staffInviteId` on the code and request) so each helper's areas apply exactly.

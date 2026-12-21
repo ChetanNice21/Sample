@@ -420,3 +420,45 @@ describe("join requests and owner approval", () => {
     await assertFails(updateDoc(doc(db(STAFF), "businesses/b1/ledger/open_c9_1"), { customerUid: STAFF }));
   });
 });
+
+describe("setup wizard and sample data", () => {
+  const seedDemo = () =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      const s = ctx.firestore() as unknown as Firestore;
+      await setDoc(doc(s, "businesses/demo1"), { businessId: "demo1", ownerUid: OWNER, name: "Sample", demo: true });
+      await setDoc(doc(s, "businesses/demo1/members", OWNER), { businessId: "demo1", uid: OWNER, role: "owner", areaIds: [], status: "active" });
+      await setDoc(doc(s, "businesses/demo1/rates/r1"), { businessId: "demo1", itemId: "milk", amount: 4000 });
+      await setDoc(doc(s, "businesses/demo1/ledger/l1"), { businessId: "demo1", type: "openingDue", amountPaise: 100, createdBy: OWNER });
+    });
+
+  it("creates the business, owner member and public profile (second batch)", async () => {
+    const o = db("newowner");
+    const batch = writeBatch(o);
+    batch.set(doc(o, "businesses/nb"), { businessId: "nb", ownerUid: "newowner", name: "New" });
+    batch.set(doc(o, "businesses/nb/members/newowner"), { businessId: "nb", uid: "newowner", role: "owner", areaIds: [], status: "active" });
+    await assertSucceeds(batch.commit());
+    await assertSucceeds(setDoc(doc(o, "businesses/nb/public/profile"), { businessId: "nb", name: "New", tz: "Asia/Kolkata", cutoffMin: 1260 }));
+    await assertSucceeds(setDoc(doc(o, "businesses/nb/items/milk"), { businessId: "nb", name: "Milk" }));
+  });
+
+  it("deletes a sample business, including rates and ledger, but never a real one", async () => {
+    await seedDemo();
+    const o = db(OWNER);
+    await assertSucceeds(deleteDoc(doc(o, "businesses/demo1/rates/r1")));
+    await assertSucceeds(deleteDoc(doc(o, "businesses/demo1/ledger/l1")));
+    await assertSucceeds(deleteDoc(doc(o, "businesses/demo1/members", OWNER)));
+    await assertSucceeds(deleteDoc(doc(o, "businesses/demo1")));
+    await assertFails(deleteDoc(doc(db(OWNER), "businesses/b1/rates/r1")));
+    await assertFails(deleteDoc(doc(db(OWNER), "businesses/b1/ledger/open_c1_1")));
+    await assertFails(deleteDoc(doc(db(OWNER), "businesses/b1")));
+  });
+
+  it("does not let anyone turn a real business into a sample one", async () => {
+    await assertFails(updateDoc(doc(db(OWNER), "businesses/b1"), { demo: true }));
+  });
+
+  it("does not let another owner delete a sample business", async () => {
+    await seedDemo();
+    await assertFails(deleteDoc(doc(db(OWNER2), "businesses/demo1/rates/r1")));
+  });
+});
