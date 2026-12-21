@@ -58,7 +58,7 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 | P2 Step 1: workspaces, tokens, shadcn (Base UI) restyled, components/app wrappers, /design-system, brand config, PWA (injectManifest), Firebase client with persistent cache + emulators | 3c9e408 |
 | P2 Step 2: Welcome, Google + phone OTP, join by code/link (X1), switch role/business, functions (join codes, syncProfile auto-link by verified phone), Firestore + Storage rules, rules tests | f8d0f92 |
 | P2 Step 3: setup wizard W1–W7 (mobile + desktop), custom unit sheet, sample data (create + delete), owner Today placeholder with demo banner, rules change for demo delete | 16ab115 |
-| P2 Step 4: owner shell (tabs/sidebar), Customers list, add/edit customer (flat + house), customer detail, plan + opening dues, join requests (customer and staff) | (this commit) |
+| P2 Step 4: owner shell (tabs/sidebar), Customers list, add/edit customer (flat + house), customer detail, plan + opening dues, join requests (customer and staff) | 7719a57 |
 
 Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared unit tests), `npm run test:rules` (CI only), `npm run emulators`, `npm run icons -w app` (regenerate PWA icons from assets/brand).
 
