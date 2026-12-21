@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyOrderChange, cutoffAt, dayKey, firstOpenDay, formatMinutes, formatPaise, isOpenForChanges, isPausedOn, parseJoinInput, parsePackQty, parseRupees, pauseLength, roundToRupee, tomorrow } from "./index";
+import { applyOrderChange, billMessage, buildBill, cutoffAt, dayKey, firstOpenDay, formatMinutes, formatPaise, isOpenForChanges, isPausedOn, parseJoinInput, parsePackQty, parseRupees, pauseLength, roundToRupee, tomorrow } from "./index";
 
 describe("money", () => {
   it("uses Indian grouping", () => {
@@ -95,5 +95,53 @@ describe("customer changes and cutoff", () => {
     expect(applyOrderChange([line], { skip: false, lines: [{ itemId: "m", packSizeId: "p", qty: 999 }] }).lines[0]?.packs).toBe(20);
     expect(isPausedOn([{ from: "2026-12-24", to: "2026-12-29" }], "2026-12-29")).toBe(true);
     expect(pauseLength("2026-12-24", "2026-12-29")).toBe(6);
+  });
+});
+
+describe("bill", () => {
+  const line = (packs: number, qty = packs) => ({ itemId: "m", itemName: "Milk", unit: "L", packSizeId: "p", packLabel: "1 L", packs, qty, delivered: null });
+  const day = (date: string, status: "delivered" | "skipped" | "notDelivered" | "pending", packs = 1) => ({ date, status, lines: [line(packs)], extras: [] });
+  const rates = [
+    { itemId: "m", packSizeId: "p", effectiveFrom: "2026-01-01", amount: 7800 },
+    { itemId: "m", packSizeId: "p", effectiveFrom: "2026-12-16", amount: 8000 },
+  ];
+
+  it("prices each day with its own rate and skips non-delivered days", () => {
+    const b = buildBill({
+      month: "2026-12",
+      rates,
+      ledger: [],
+      deliveries: [day("2026-12-14", "skipped"), day("2026-12-15", "skipped"), day("2026-12-15", "delivered"), day("2026-12-16", "delivered"), day("2026-12-17", "notDelivered"), day("2026-11-30", "delivered")],
+    });
+    expect(b.lines.map((l) => [l.days, l.rate])).toEqual([[1, 7800], [1, 8000]]);
+    expect(b.charges).toBe(15800);
+    expect(b.skippedDays).toEqual([14, 15]);
+  });
+
+  it("applies payments oldest first and carries dues month by month", () => {
+    const b = buildBill({
+      month: "2026-12",
+      rates,
+      deliveries: [day("2026-12-16", "delivered")],
+      ledger: [
+        { type: "openingDue", amountPaise: 120000, period: "2026-10" },
+        { type: "bill", amountPaise: 234000, period: "2026-11" },
+        { type: "payment", amountPaise: -80000 },
+        { type: "bill", amountPaise: 999900, period: "2026-12" },
+      ],
+    });
+    expect(b.previous.map((r) => [r.period, r.due])).toEqual([["2026-10", 40000], ["2026-11", 234000]]);
+    expect(b.previousTotal).toBe(274000);
+    expect(b.total).toBe(274000 + 8000);
+  });
+
+  it("uses leftover credit against this month and writes the message", () => {
+    const b = buildBill({ month: "2026-12", rates, deliveries: [day("2026-12-16", "delivered", 2)], ledger: [{ type: "openingDue", amountPaise: 5000, period: "before" }, { type: "payment", amountPaise: -10000 }] });
+    expect(b.previous).toEqual([]);
+    expect(b.creditApplied).toBe(5000);
+    expect(b.total).toBe(11000);
+    const msg = billMessage({ businessName: "Sharma Dairy", appName: "DoorDelee", customerName: "Mr. Patil", address: "Wing A, 302", bill: b, upiId: "s@upi" });
+    expect(msg).toContain("Milk (1 L) × 2 packs in 1 day @ ₹80 = ₹160");
+    expect(msg).toContain("Total payable: ₹110");
   });
 });

@@ -1,7 +1,7 @@
 import { parseRupees, type Customer, type Plan, type PlanLine, type Schedule } from "@doordelee/shared";
 import { addMonths, format } from "date-fns";
 import { doc, getDoc } from "firebase/firestore";
-import { ArrowLeft, Pencil, Phone, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Pencil, Phone, Plus, Send, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -104,6 +104,7 @@ export default function CustomerDetailPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-3">
+        <Button className="col-span-2" onClick={() => navigate(`/o/${base.bid}/customers/${id}/bill`)}><Send aria-hidden /> WhatsApp bill</Button>
         <Button variant="outline" onClick={() => navigate(`/o/${base.bid}/customers/${id}/edit`)}><Pencil aria-hidden /> Edit details</Button>
         <Button variant="destructive" onClick={() => setConfirm(true)}><Trash2 aria-hidden /> Remove</Button>
       </div>

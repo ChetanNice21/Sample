@@ -37,6 +37,7 @@ async function loadBase(bid: string): Promise<OwnerBase | null> {
     setupStep: biz.get("setupStep") ?? 1,
     staffInvites: biz.get("staffInvites") ?? [],
     tz: biz.get("tz") ?? "Asia/Kolkata",
+    upiId: biz.get("upiId") ?? "",
     delivery: biz.get("delivery") ?? null,
     areas: areas.docs.map((a) => ({ id: a.id, ...(a.data() as Area) })).sort((a, b) => a.routeOrder - b.routeOrder),
     items: items.docs.map((i) => ({ id: i.id, ...(i.data() as Item) })),

@@ -1,5 +1,6 @@
 import {
   applyOrderChange,
+  deliveryAmount,
   isScheduledOn,
   isoWeekday,
   type Customer,
@@ -10,6 +11,7 @@ import {
   type OrderChange,
   type Pause,
   type Plan,
+  type Rate,
 } from "@doordelee/shared";
 import {
   collection,
@@ -195,13 +197,43 @@ export function saveException(bid: string, id: string, uid: string, p: { lines: 
 }
 
 /** Derived snapshot for dashboards: overwritten from the day's rows, never incremented. Owner only. */
-export function writeSummary(bid: string, date: string, rows: DeliveryRow[]) {
+export function writeSummary(bid: string, date: string, rows: DeliveryRow[], rates: Rate[]) {
   const counts: Record<DeliveryStatus, number> = { pending: 0, delivered: 0, notDelivered: 0, skipped: 0 };
   const load: Record<string, number> = {};
+  const delivered = new Map<string, { name: string; unit: string; qty: number }>();
+  let earned = 0;
+  let unpriced = 0;
   for (const r of rows) {
     counts[r.status]++;
+    if (r.status === "delivered") {
+      const a = deliveryAmount(r, rates);
+      earned += a.paise;
+      unpriced += a.unpriced;
+      for (const l of r.lines) {
+        const d = delivered.get(`${l.itemId}|${l.unit}`) ?? { name: l.itemName, unit: l.unit, qty: 0 };
+        d.qty = Math.round((d.qty + (l.delivered ?? l.qty)) * 1000) / 1000;
+        delivered.set(`${l.itemId}|${l.unit}`, d);
+      }
+      for (const e of r.extras ?? []) {
+        const d = delivered.get(`${e.itemId}|${e.unit}`) ?? { name: e.itemName, unit: e.unit, qty: 0 };
+        d.qty = Math.round((d.qty + e.qty) * 1000) / 1000;
+        delivered.set(`${e.itemId}|${e.unit}`, d);
+      }
+    }
     if (r.status === "skipped") continue;
     for (const l of r.lines) load[`${l.itemName} (${l.unit})`] = Math.round(((load[`${l.itemName} (${l.unit})`] ?? 0) + l.qty) * 1000) / 1000;
   }
-  track(setDoc(doc(db, "businesses", bid, "dailySummaries", date), { businessId: bid, date, counts, load, total: rows.length, updatedAt: Timestamp.now() }));
+  track(
+    setDoc(doc(db, "businesses", bid, "dailySummaries", date), {
+      businessId: bid,
+      date,
+      counts,
+      load,
+      total: rows.length,
+      delivered: [...delivered.values()],
+      earnedPaise: Math.round(earned),
+      unpriced,
+      updatedAt: Timestamp.now(),
+    }),
+  );
 }

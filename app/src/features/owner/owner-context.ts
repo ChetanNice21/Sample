@@ -9,6 +9,7 @@ export type OwnerBase = {
   setupStep: number;
   staffInvites: StaffInvite[];
   tz: string;
+  upiId: string;
   delivery: DeliverySettings | null;
   areas: (Area & { id: string })[];
   items: (Item & { id: string })[];

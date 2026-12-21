@@ -7,3 +7,4 @@ export * from "./pack";
 export * from "./schedule";
 export * from "./orders";
 export * from "./rates";
+export * from "./bill";

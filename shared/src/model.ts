@@ -38,6 +38,13 @@ export interface DailySummary {
   counts: Record<DeliveryStatus, number>;
   /** Planned quantity per item and pack size, for the "Load the van" hero. */
   load: Record<string, number>;
+  total?: number;
+  /** Quantity actually delivered per item (partial deliveries counted as delivered). */
+  delivered?: { name: string; unit: string; qty: number }[];
+  /** What the day earned in paise, priced with the rate valid on that day. Rewritten from the rows, never incremented. */
+  earnedPaise?: number;
+  /** Delivered lines with no rate (not counted in earnedPaise). */
+  unpriced?: number;
 }
 
 // ---------- Business setup (wizard) ----------

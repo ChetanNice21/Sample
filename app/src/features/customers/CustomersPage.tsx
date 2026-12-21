@@ -1,6 +1,6 @@
 import { type Plan } from "@doordelee/shared";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
-import { MoreHorizontal, Phone, Plus, Search } from "lucide-react";
+import { Phone, Plus, Search, Send } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { AmountText } from "@/components/app/AmountText";
@@ -140,7 +140,7 @@ export default function CustomersPage() {
                   <Button size="icon" variant="outline" aria-label="No phone number" disabled><Phone /></Button>
                 )}
                 <Button variant="outline" className="flex-1" nativeButton={false} render={<Link to={c.id} />}>View customer</Button>
-                <Button size="icon" variant="outline" aria-label={`More for ${c.name}`} nativeButton={false} render={<Link to={c.id} />}><MoreHorizontal /></Button>
+                <Button size="icon" variant="outline" aria-label={`WhatsApp bill for ${c.name}`} nativeButton={false} render={<Link to={`${c.id}/bill`} />}><Send /></Button>
               </div>
             </li>
           );

@@ -1,8 +1,9 @@
-import { tomorrow as tomorrowKey, type DeliveryExtra, type DeliveryLine, type NotDeliveredReason } from "@doordelee/shared";
+import { tomorrow as tomorrowKey, type Rate, type DeliveryExtra, type DeliveryLine, type NotDeliveredReason } from "@doordelee/shared";
 import type { RowSelectionState } from "@tanstack/react-table";
 import { format, parseISO } from "date-fns";
 import { collection, getDocs } from "firebase/firestore";
-import { CheckCheck, Filter, RefreshCw } from "lucide-react";
+import { BarChart3, CheckCheck, Filter, RefreshCw } from "lucide-react";
+import { Link } from "react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BottomSheet } from "@/components/app/BottomSheet";
 import { BrandLockup } from "@/components/app/BrandLockup";
@@ -24,6 +25,7 @@ import { useOwner } from "@/features/owner/owner-context";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import { useToday } from "@/hooks/useToday";
 import { auth, db } from "@/lib/firebase";
+import { loadRates } from "@/features/billing/data";
 import { buildSheet, markDelivery, markMany, saveException, writeSummary, type DeliveryRow } from "./data";
 import { DeliveryDetailPanel } from "./DeliveryDetailPanel";
 import { DeliveryTable } from "./DeliveryTable";
@@ -105,14 +107,23 @@ export default function TodayPage() {
   }, [ready, minutes, cutoff, base, date]);
 
   // Daily summary snapshot, rewritten from the rows (never incremented) a few seconds after changes settle.
-  const sig = rows.map((r) => r.status).join("");
+  const [rates, setRates] = useState<Rate[] | null>(null);
   useEffect(() => {
-    // Never from a partial view: not offline, and not when the listener hit its cap.
-    if (!ready || !rows.length || capped || sync.kind === "offline") return;
-    const t = setTimeout(() => writeSummary(base.bid, date, rows), 4000);
+    let live = true;
+    void loadRates(base.bid).then((r) => live && setRates(r)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [base.bid]);
+  // The signature includes quantities and extras, because earnings depend on them, not only on the status.
+  const sig = rows.map((r) => `${r.status}${r.lines.map((l) => l.delivered ?? "").join(",")}${r.extras.length}`).join("|");
+  useEffect(() => {
+    // Never from a partial view: not offline, and not when the listener hit its cap. Needs the rates to price the day.
+    if (!ready || !rows.length || capped || sync.kind === "offline" || !rates) return;
+    const t = setTimeout(() => writeSummary(base.bid, date, rows, rates), 4000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, ready, capped, sync.kind]);
+  }, [sig, ready, capped, sync.kind, rates]);
 
   const active = rows.filter((r) => r.status !== "skipped");
   const done = rows.filter((r) => r.status === "delivered").length;
@@ -246,7 +257,10 @@ export default function TodayPage() {
       <header className="flex flex-col gap-1">
         <div className="flex items-center justify-between">
           <BrandLockup size="sm" />
-          <SyncIndicator state={sync} />
+          <div className="flex items-center gap-2">
+            <SyncIndicator state={sync} />
+            <Button size="icon-sm" variant="outline" aria-label="Dashboard" nativeButton={false} render={<Link to={`/o/${base.bid}/dashboard`} />}><BarChart3 /></Button>
+          </div>
         </div>
         <h1 className="font-display text-display">Today</h1>
         <p className="text-caption text-muted-foreground">{date2}</p>

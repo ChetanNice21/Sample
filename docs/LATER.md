@@ -49,12 +49,18 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **What:** per-vendor daily totals, meant to be written by a function trigger.
 - **Why skipped:** no Functions in Phase 1.
 - **When:** Phase 2 with Functions.
-- **How:** Phase 1 Today totals come from listening to today's deliveries only (one record per delivery, never a shared running total). In Phase 2 a trigger writes one summary doc per vendor per day for the dashboard and history.
+- **How:** Phase 1 Today totals come from listening to today's deliveries only (one record per delivery, never a shared running total). The owner's device rewrites `dailySummaries/{date}` (counts, load, delivered quantity per item and `earnedPaise`, priced with that day's rates) a few seconds after changes settle, and the dashboard reads those docs. A day whose Today was never opened on the owner's device has no summary. In Phase 2 a trigger writes the same doc.
 
 ### 8. Cutoff for customer changes: move to a callable in Phase 2 (optional)
 - **What:** Step 6 enforces the cutoff in `firestore.rules` (`cutoffOpen`, using `public/profile` and fixed IST). It works without Functions.
 - **When:** Phase 2, only if rules limits bite (pause length and quantity are not checked in rules; `profile.tz` is ignored).
 - **How:** a callable that validates with server time and the business timezone, then writes; remove the customer write rules.
+
+### 8b. Pause length and change quantity limits are only enforced in the app
+- **What:** the 90-day pause limit and the 20-pack change limit are checked by the app (and `applyOrderChange`), not by `firestore.rules`. A modified client could write a longer pause or bigger quantities. The cutoff itself is enforced in the rules.
+- **Why skipped:** the rules language cannot compare dates and loop over lines cheaply; harm is small (it only affects that customer's own deliveries, and the owner sees every change).
+- **When:** with item 8 (callable that validates with server time), or earlier if abuse shows up.
+- **How:** move customer writes to the callable, or add `request.resource.data` checks for `to`-`from` length and each line's `qty` in the `pauses` and `orderChanges` rules, then tell the owner the rules changed so they are pasted again.
 
 ### 9. Tomorrow's day sheet at cutoff
 - **What:** a scheduled function was to build tomorrow's deliveries at cutoff.

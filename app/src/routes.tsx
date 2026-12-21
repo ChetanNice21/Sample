@@ -13,6 +13,9 @@ const TodayPage = lazy(() => import("@/features/today/TodayPage"));
 const StaffTodayPage = lazy(() => import("@/features/today/StaffTodayPage"));
 const SetupPage = lazy(() => import("@/features/setup/SetupPage"));
 const OwnerLayout = lazy(() => import("@/features/owner/OwnerLayout"));
+const BillingPage = lazy(() => import("@/features/billing/BillingPage"));
+const BillPage = lazy(() => import("@/features/billing/BillPage"));
+const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage"));
 const SectionPlaceholder = lazy(() => import("@/features/owner/SectionPlaceholder"));
 const CustomersPage = lazy(() => import("@/features/customers/CustomersPage"));
 const CustomerFormPage = lazy(() => import("@/features/customers/CustomerFormPage"));
@@ -64,8 +67,9 @@ export const router = createBrowserRouter([
           { path: "customers/new", element: <CustomerFormPage /> },
           { path: "customers/:id", element: <CustomerDetailPage /> },
           { path: "customers/:id/edit", element: <CustomerFormPage /> },
-          { path: "billing", element: <SectionPlaceholder title="Billing" body="Bills arrive in Step 7." /> },
-          { path: "dashboard", element: <SectionPlaceholder title="Dashboard" body="The dashboard arrives in Step 7." /> },
+          { path: "customers/:id/bill", element: <BillPage /> },
+          { path: "billing", element: <BillingPage /> },
+          { path: "dashboard", element: <DashboardPage /> },
           { path: "settings", element: <SectionPlaceholder title="Settings" body="Settings arrive in Phase 2." /> },
           { path: "*", element: <Navigate to="today" replace /> },
         ],
