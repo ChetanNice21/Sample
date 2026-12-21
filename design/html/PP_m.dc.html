@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pay – I have paid</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Devanagari:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:390px;min-height:900px;box-sizing:border-box;background:#F6F1E7;color:#17251D;font-family:'Noto Sans','Noto Sans Devanagari',system-ui,sans-serif;font-size:16px;line-height:1.4;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:4px;padding:10px 16px 4px"><a href="C7.dc.html" aria-label="Back" style="width:48px;height:48px;display:flex;align-items:center;justify-content:center;color:#17251D;margin-left:-8px"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#17251D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></a><div style="flex:1;min-width:0"><div style="font-family:'Baloo 2','Noto Sans Devanagari',sans-serif;font-weight:700;letter-spacing:-0.01em;font-size:22px;line-height:1.15">I have paid</div><div style="font-size:14px;color:#546055;font-weight:500">Sharma Dairy</div></div></div><div style="padding:6px 16px 16px;display:flex;flex-direction:column;gap:14px"><div style="background:#fff;border:1px solid #E0D7C4;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;"><div><div style="font-weight:700;font-size:18px">Tell Sharma Dairy you paid</div><div style="font-size:14px;color:#546055;margin-top:2px">They will check and confirm. Your dues update after that.</div></div><label style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:#546055">Amount you paid<input type="text" placeholder="₹" value="₹ 2,000" style="min-height:52px;border:1px solid #E0D7C4;border-radius:12px;padding:0 14px;font-size:16px;font-family:inherit;color:#17251D;background:#fff;box-sizing:border-box;width:100%"></label><label style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:#546055">UPI transaction ID, UTR (optional)<input type="text" placeholder="12-digit number from your UPI app" value="412798015623" style="min-height:52px;border:1px solid #E0D7C4;border-radius:12px;padding:0 14px;font-size:16px;font-family:inherit;color:#17251D;background:#fff;box-sizing:border-box;width:100%"><span style="font-size:13px;font-weight:400;color:#546055">Helps the vendor find your payment faster.</span></label><label style="display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:#546055">Paid on<input type="text" placeholder="" value="20 Dec 2026, 6:15 PM" style="min-height:52px;border:1px solid #E0D7C4;border-radius:12px;padding:0 14px;font-size:16px;font-family:inherit;color:#17251D;background:#fff;box-sizing:border-box;width:100%"></label><button style="min-height:56px;border-radius:14px;background:#0F5E3E;color:#fff;border:0;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;box-sizing:border-box;padding:0 16px;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>Send to Sharma Dairy</button></div><div style="display:flex;gap:10px;background:#DDF1E4;color:#0F4A33;border-radius:14px;padding:12px 14px;font-size:15px;font-weight:600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F4A33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 11v5M12 8h.01"/></svg><div style="flex:1">Partial payments are fine. The rest stays as dues.</div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

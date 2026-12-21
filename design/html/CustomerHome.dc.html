@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Customer home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700&amp;family=Noto+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Devanagari:wght@400;600&amp;display=swap">
+<style>
+body{margin:0}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:390px;min-height:940px;box-sizing:border-box;background:#F6F1E7;color:#17251D;font-family:'Noto Sans','Noto Sans Devanagari',system-ui,sans-serif;font-size:16px;line-height:1.4;display:flex;flex-direction:column">
+<div style="padding:16px 16px 12px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;justify-content:space-between"><div><div style="font-size:14px;color:#546055;font-weight:600">Hello, Mr. Patil</div><h1 style="margin:0;font-family:'Baloo 2','Noto Sans Devanagari',sans-serif;font-weight:700;letter-spacing:-0.01em;font-size:26px">Home</h1></div><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#17251D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 003.4 0"/></svg></div>
+<div style="background:#fff;border:1px solid #E0D7C4;border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px"><div style="font-size:13px;font-weight:600;color:#546055;letter-spacing:0.04em;text-transform:uppercase">All vendors · today</div>
+<div style="display:flex;justify-content:space-between;align-items:center;min-height:36px"><div style="display:flex;align-items:center;gap:8px;font-weight:600"><span style="width:10px;height:10px;border-radius:50%;background:#0F5E3E"></span>Sharma Dairy · Milk</div><span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:#DDF1E4;color:#0F4A33;font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap;">Delivered 6:42 AM</span></div>
+<div style="display:flex;justify-content:space-between;align-items:center;min-height:36px"><div style="display:flex;align-items:center;gap:8px;font-weight:600"><span style="width:10px;height:10px;border-radius:50%;background:#2F4FA0"></span>Ravi News Agency · Paper</div><span style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:#E9E4D8;color:#4F5A52;font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap;">Pending</span></div></div>
+<div role="tablist" style="display:flex;gap:8px"><button role="tab" aria-selected="true" style="flex:1;min-height:52px;border-radius:14px;border:2px solid #0F5E3E;background:#0F5E3E;color:#fff;font-weight:700;font-size:16px">Sharma Dairy</button><button role="tab" aria-selected="false" style="flex:1;min-height:52px;border-radius:14px;border:2px solid #2F4FA0;background:#fff;color:#2F4FA0;font-weight:700;font-size:16px">Ravi News Agency</button></div>
+<div style="background:#fff;border:2px solid #0F5E3E;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:700;font-size:19px">Tomorrow, Sun 20</div><div style="font-size:13px;color:#546055;font-weight:600">Until 9 PM</div></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><div><div style="font-weight:600;font-size:17px">Milk – Cow</div><div style="font-size:14px;color:#546055">{{ lineText }}</div></div>
+<div style="display:flex;align-items:center;gap:6px"><button aria-label="Less milk" onClick="{{ dec }}" style="width:52px;height:52px;border-radius:14px;border:2px solid #0F5E3E;background:#fff;display:flex;align-items:center;justify-content:center;opacity:{{ decOp }}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0F5E3E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5 12h14"/></svg></button><div style="min-width:64px;text-align:center;font-family:'Baloo 2','Noto Sans Devanagari',sans-serif;font-weight:700;letter-spacing:-0.01em;font-size:22px">{{ qtyText }}</div><button aria-label="More milk" onClick="{{ inc }}" style="width:52px;height:52px;border-radius:14px;border:0;background:#0F5E3E;display:flex;align-items:center;justify-content:center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 5v14M5 12h14"/></svg></button></div></div>
+<button role="switch" aria-checked="{{ skipChecked }}" onClick="{{ toggleSkip }}" style="min-height:56px;border-radius:14px;border:2px solid {{ skipBorder }};background:{{ skipBg }};padding:0 14px;display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:600;color:#17251D"><span>No milk tomorrow</span><span style="width:48px;height:28px;border-radius:99px;background:{{ skipTrack }};position:relative;flex:none"><span style="position:absolute;top:3px;left:{{ skipKnob }}px;width:22px;height:22px;border-radius:50%;background:#fff"></span></span></button>
+<div style="font-size:14px;color:#546055;min-height:20px">{{ statusNote }}</div></div>
+<a href="C3.dc.html" style="min-height:56px;border-radius:16px;border:1px solid #E0D7C4;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px;font-size:16px;font-weight:600;color:#17251D;text-decoration:none"><span style="display:flex;align-items:center;gap:10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#17251D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 5v14M16 5v14"/></svg>Pause delivery for a date range</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#546055" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M9 6l6 6-6 6"/></svg></a>
+<div style="background:#fff;border:1px solid #E0D7C4;border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px"><div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font-weight:700;font-size:17px">December so far</div><div style="font-family:'Baloo 2','Noto Sans Devanagari',sans-serif;font-weight:700;letter-spacing:-0.01em;font-size:26px">₹1,404</div></div><div style="font-size:14px;color:#546055">18 days delivered · 1 skipped · Sharma Dairy only</div>
+<a href="C7.dc.html" style="min-height:56px;border-radius:14px;border:0;background:#0F5E3E;color:#fff;font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center;text-decoration:none">Pay Sharma Dairy now</a></div>
+</div><nav aria-label="Main" style="margin-top:auto;display:flex;background:#fff;border-top:1px solid #E0D7C4;padding:6px 8px 10px"><a href="CustomerHome.dc.html" style="flex:1;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#0F5E3E;font-size:12px;font-weight:700;border-radius:12px;background:#DDF1E4;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F5E3E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 12l9-8 9 8M5 10v10h14V10"/></svg><span>Home</span></a><a href="C1.dc.html" style="flex:1;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#546055;font-size:12px;font-weight:500;border-radius:12px;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#546055" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 6h18v15H3zM3 10h18M8 3v4M16 3v4"/></svg><span>Calendar</span></a><a href="C2.dc.html" style="flex:1;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#546055;font-size:12px;font-weight:500;border-radius:12px;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#546055" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Bills</span></a><a href="C6.dc.html" style="flex:1;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:#546055;font-size:12px;font-weight:500;border-radius:12px;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#546055" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21a8 8 0 0116 0"/></svg><span>Profile</span></a></nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":940}}'>
+class Component extends DCLogic {
+  state = { qty: 1, skip: false };
+  renderVals() {
+    const { qty, skip } = this.state;
+    const L = (q) => (q === 0.5 ? '500 ml' : q + ' L');
+    return {
+      qtyText: skip ? '0' : L(qty),
+      lineText: skip ? 'Skipped for tomorrow' : 'Usual: 1 L daily',
+      dec: () => this.setState({ qty: Math.max(0.5, qty - 0.5), skip: false }),
+      inc: () => this.setState({ qty: Math.min(5, qty + 0.5), skip: false }),
+      toggleSkip: () => this.setState({ skip: !skip }),
+      decOp: qty <= 0.5 ? 0.45 : 1,
+      skipChecked: skip, skipBorder: skip ? '#7A4600' : '#E0D7C4', skipBg: skip ? '#FBE8BD' : '#FFFFFF',
+      skipTrack: skip ? '#7A4600' : '#6B665F', skipKnob: skip ? 23 : 3,
+      statusNote: skip ? 'Sharma Dairy will not deliver tomorrow. Undo before 9:00 PM.' : (qty === 1 ? 'Saved. Same as your regular order.' : 'Saved. Tomorrow only, regular order is unchanged.')
+    };
+  }
+}
+</script>
+</body>
+</html>

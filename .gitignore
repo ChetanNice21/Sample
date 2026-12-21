@@ -1,0 +1,21 @@
+# secrets
+.env
+.env.*
+!.env.example
+# deps and builds
+node_modules/
+dist/
+dev-dist/
+functions/lib/
+# firebase
+.firebase/
+firebase-debug*.log
+firestore-debug.log
+ui-debug.log
+emulator-data/
+# misc
+.DS_Store
+*.log
+coverage/
+# raw design exports (originals kept locally)
+design/_incoming/

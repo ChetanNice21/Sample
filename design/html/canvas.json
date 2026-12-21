@@ -1,0 +1,802 @@
+{
+ "v": 3,
+ "attachments": {},
+ "boards": {
+  "AC_d.dc.html": {
+   "expand": "fill",
+   "h": 1300,
+   "title": "Add customer \u2013 desktop",
+   "w": 1440,
+   "x": 4560,
+   "y": 18420
+  },
+  "AC_h_m.dc.html": {
+   "h": 1780,
+   "title": "Add customer \u2013 house or plot",
+   "w": 390,
+   "x": 470,
+   "y": 12740
+  },
+  "AR_d.dc.html": {
+   "expand": "fill",
+   "h": 900,
+   "title": "Setup \u2013 areas \u2013 desktop",
+   "w": 1440,
+   "x": 3040,
+   "y": 18420
+  },
+  "BC_d.dc.html": {
+   "expand": "fill",
+   "h": 900,
+   "title": "Bill with previous dues \u2013 customer desktop",
+   "w": 1440,
+   "x": 1520,
+   "y": 21480
+  },
+  "BC_m.dc.html": {
+   "h": 1260,
+   "is_interactive": true,
+   "title": "Bill with previous dues \u2013 customer app",
+   "w": 390,
+   "x": 1410,
+   "y": 14900
+  },
+  "BK_d.dc.html": {
+   "expand": "fill",
+   "h": 1180,
+   "title": "Settings \u2013 backup and restore \u2013 desktop",
+   "w": 1440,
+   "x": 4560,
+   "y": 21480
+  },
+  "BP_m.dc.html": {
+   "h": 1260,
+   "is_interactive": true,
+   "title": "Backup \u2013 preview",
+   "w": 390,
+   "x": 0,
+   "y": 16540
+  },
+  "BW_d.dc.html": {
+   "expand": "fill",
+   "h": 1000,
+   "title": "Bill \u2013 WhatsApp message \u2013 desktop",
+   "w": 1440,
+   "x": 3040,
+   "y": 21480
+  },
+  "Bill.dc.html": {
+   "h": 1560,
+   "title": "Bill \u2013 WhatsApp message with previous dues",
+   "w": 390,
+   "x": 2350,
+   "y": 0
+  },
+  "C1.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Customer \u2013 calendar",
+   "w": 390,
+   "x": 0,
+   "y": 7880
+  },
+  "C2.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Customer \u2013 bills",
+   "w": 390,
+   "x": 470,
+   "y": 7880
+  },
+  "C3.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "title": "Customer \u2013 pause delivery",
+   "w": 390,
+   "x": 940,
+   "y": 7880
+  },
+  "C4.dc.html": {
+   "h": 960,
+   "title": "Customer \u2013 change order",
+   "w": 390,
+   "x": 1410,
+   "y": 7880
+  },
+  "C5.dc.html": {
+   "h": 760,
+   "is_interactive": true,
+   "title": "Customer \u2013 not received",
+   "w": 390,
+   "x": 1880,
+   "y": 7880
+  },
+  "C6.dc.html": {
+   "h": 1060,
+   "is_interactive": true,
+   "title": "Customer \u2013 profile and vendors",
+   "w": 390,
+   "x": 2350,
+   "y": 7880
+  },
+  "C7.dc.html": {
+   "h": 1060,
+   "is_interactive": true,
+   "title": "Pay \u2013 QR and copy UPI ID",
+   "w": 390,
+   "x": 2820,
+   "y": 7880
+  },
+  "CHO_d.dc.html": {
+   "expand": "fill",
+   "h": 900,
+   "title": "Customer home \u2013 offers carousel \u2013 desktop",
+   "w": 1440,
+   "x": 4560,
+   "y": 23040
+  },
+  "CHO_m.dc.html": {
+   "h": 940,
+   "is_interactive": true,
+   "title": "Customer home \u2013 offers carousel",
+   "w": 390,
+   "x": 1880,
+   "y": 16540
+  },
+  "CU_d.dc.html": {
+   "expand": "fill",
+   "h": 1000,
+   "title": "Setup \u2013 custom unit dialog \u2013 desktop",
+   "w": 1440,
+   "x": 1520,
+   "y": 18420
+  },
+  "CU_m.dc.html": {
+   "h": 1500,
+   "title": "Setup \u2013 custom unit dialog",
+   "w": 390,
+   "x": 0,
+   "y": 12740
+  },
+  "CustomerHome.dc.html": {
+   "h": 940,
+   "is_interactive": true,
+   "title": "Customer home",
+   "w": 390,
+   "x": 2820,
+   "y": 0
+  },
+  "Customers.dc.html": {
+   "h": 1350,
+   "is_interactive": true,
+   "title": "Customers",
+   "w": 390,
+   "x": 1880,
+   "y": 0
+  },
+  "D1.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "title": "Delivery exceptions",
+   "w": 390,
+   "x": 0,
+   "y": 4120
+  },
+  "D2.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "title": "Customer detail",
+   "w": 390,
+   "x": 470,
+   "y": 4120
+  },
+  "D3.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "title": "Record payment",
+   "w": 390,
+   "x": 940,
+   "y": 4120
+  },
+  "D4.dc.html": {
+   "h": 900,
+   "title": "Bulk send bills",
+   "w": 390,
+   "x": 1410,
+   "y": 4120
+  },
+  "D5.dc.html": {
+   "h": 1230,
+   "is_interactive": true,
+   "title": "Alerts and complaints",
+   "w": 390,
+   "x": 1880,
+   "y": 4120
+  },
+  "D6.dc.html": {
+   "h": 1260,
+   "is_interactive": true,
+   "title": "Staff \u2013 Today (limited view)",
+   "w": 390,
+   "x": 2350,
+   "y": 4120
+  },
+  "Dashboard.dc.html": {
+   "h": 1440,
+   "title": "Dashboard",
+   "w": 390,
+   "x": 1410,
+   "y": 0
+  },
+  "IT_d.dc.html": {
+   "expand": "fill",
+   "h": 1000,
+   "title": "Setup \u2013 items and units \u2013 desktop",
+   "w": 1440,
+   "x": 0,
+   "y": 18420
+  },
+  "LogoD.dc.html": {
+   "expand": "fill",
+   "h": 1180,
+   "title": "Logo sheet \u2013 desktop",
+   "w": 1440,
+   "x": 0,
+   "y": 10800
+  },
+  "LogoM.dc.html": {
+   "h": 1560,
+   "title": "Logo sheet \u2013 mobile",
+   "w": 390,
+   "x": 1520,
+   "y": 10800
+  },
+  "NTF_d.dc.html": {
+   "expand": "fill",
+   "h": 860,
+   "title": "Notifications list \u2013 desktop",
+   "w": 1440,
+   "x": 1520,
+   "y": 24600
+  },
+  "NTF_m.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Notifications list",
+   "w": 390,
+   "x": 2820,
+   "y": 16540
+  },
+  "OC_d.dc.html": {
+   "expand": "fill",
+   "h": 860,
+   "title": "Owner \u2013 confirm payment \u2013 desktop",
+   "w": 1440,
+   "x": 0,
+   "y": 21480
+  },
+  "OC_m.dc.html": {
+   "h": 1140,
+   "is_interactive": true,
+   "title": "Owner \u2013 confirm payment",
+   "w": 390,
+   "x": 940,
+   "y": 14900
+  },
+  "OFC_d.dc.html": {
+   "expand": "fill",
+   "h": 1000,
+   "title": "Offers \u2013 create and schedule \u2013 desktop",
+   "w": 1440,
+   "x": 1520,
+   "y": 23040
+  },
+  "OFC_m.dc.html": {
+   "h": 1500,
+   "is_interactive": true,
+   "title": "Offers \u2013 create and schedule",
+   "w": 390,
+   "x": 940,
+   "y": 16540
+  },
+  "OFD_d.dc.html": {
+   "expand": "fill",
+   "h": 860,
+   "title": "Offer detail with Order button \u2013 desktop",
+   "w": 1440,
+   "x": 0,
+   "y": 24600
+  },
+  "OFD_m.dc.html": {
+   "h": 1120,
+   "is_interactive": true,
+   "title": "Offer detail with Order button",
+   "w": 390,
+   "x": 2350,
+   "y": 16540
+  },
+  "OFL_d.dc.html": {
+   "expand": "fill",
+   "h": 900,
+   "title": "Offers \u2013 list and results \u2013 desktop",
+   "w": 1440,
+   "x": 3040,
+   "y": 23040
+  },
+  "OFL_m.dc.html": {
+   "h": 1160,
+   "is_interactive": true,
+   "title": "Offers \u2013 list and results",
+   "w": 390,
+   "x": 1410,
+   "y": 16540
+  },
+  "PA_m.dc.html": {
+   "h": 1260,
+   "title": "Pay \u2013 Android UPI app chooser",
+   "w": 390,
+   "x": 0,
+   "y": 14900
+  },
+  "PDF.dc.html": {
+   "h": 842,
+   "title": "Bill \u2013 PDF",
+   "w": 595,
+   "x": 1880,
+   "y": 14900
+  },
+  "PP_d.dc.html": {
+   "expand": "fill",
+   "h": 760,
+   "title": "Pay \u2013 I have paid form \u2013 desktop",
+   "w": 1440,
+   "x": 4560,
+   "y": 20100
+  },
+  "PP_m.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "title": "Pay \u2013 I have paid form",
+   "w": 390,
+   "x": 470,
+   "y": 14900
+  },
+  "PQ_d.dc.html": {
+   "expand": "fill",
+   "h": 900,
+   "title": "Pay \u2013 QR and copy UPI ID \u2013 desktop",
+   "w": 1440,
+   "x": 3040,
+   "y": 20100
+  },
+  "RS_d.dc.html": {
+   "expand": "fill",
+   "h": 1180,
+   "title": "Backup \u2013 restore confirmation \u2013 desktop",
+   "w": 1440,
+   "x": 0,
+   "y": 23040
+  },
+  "RS_m.dc.html": {
+   "h": 1260,
+   "is_interactive": true,
+   "title": "Backup \u2013 restore confirmation",
+   "w": 390,
+   "x": 470,
+   "y": 16540
+  },
+  "S1.dc.html": {
+   "h": 1100,
+   "is_interactive": true,
+   "title": "Settings menu",
+   "w": 390,
+   "x": 0,
+   "y": 5760
+  },
+  "S2.dc.html": {
+   "h": 1120,
+   "title": "Rates and rate history",
+   "w": 390,
+   "x": 470,
+   "y": 5760
+  },
+  "S3.dc.html": {
+   "h": 960,
+   "title": "Holidays and out of stock",
+   "w": 390,
+   "x": 940,
+   "y": 5760
+  },
+  "S4.dc.html": {
+   "h": 780,
+   "title": "Purchase cost and profit",
+   "w": 390,
+   "x": 1410,
+   "y": 5760
+  },
+  "S5.dc.html": {
+   "h": 1740,
+   "is_interactive": true,
+   "title": "Settings \u2013 backup and restore",
+   "w": 390,
+   "x": 1880,
+   "y": 5760
+  },
+  "S6.dc.html": {
+   "h": 1000,
+   "title": "Language and notifications",
+   "w": 390,
+   "x": 2350,
+   "y": 5760
+  },
+  "SR_d.dc.html": {
+   "expand": "fill",
+   "h": 1000,
+   "title": "Staff \u2013 reason sheet \u2013 desktop",
+   "w": 1440,
+   "x": 1520,
+   "y": 20100
+  },
+  "SR_m.dc.html": {
+   "h": 1260,
+   "title": "Staff \u2013 reason sheet",
+   "w": 390,
+   "x": 940,
+   "y": 12740
+  },
+  "ST_d.dc.html": {
+   "expand": "fill",
+   "h": 1000,
+   "title": "Staff \u2013 Today (limited view) \u2013 desktop",
+   "w": 1440,
+   "x": 0,
+   "y": 20100
+  },
+  "Setup.dc.html": {
+   "h": 1500,
+   "is_interactive": true,
+   "title": "Setup \u2013 items and units",
+   "w": 390,
+   "x": 470,
+   "y": 1960
+  },
+  "Today.dc.html": {
+   "h": 1580,
+   "is_interactive": true,
+   "title": "Today \u2013 deliveries",
+   "w": 390,
+   "x": 940,
+   "y": 0
+  },
+  "W1.dc.html": {
+   "h": 1200,
+   "is_interactive": true,
+   "title": "Setup 1 \u2013 business profile",
+   "w": 390,
+   "x": 0,
+   "y": 1960
+  },
+  "W3.dc.html": {
+   "h": 1500,
+   "is_interactive": true,
+   "title": "Setup \u2013 areas",
+   "w": 390,
+   "x": 940,
+   "y": 1960
+  },
+  "W4.dc.html": {
+   "h": 1120,
+   "is_interactive": true,
+   "title": "Setup 4 \u2013 delivery settings",
+   "w": 390,
+   "x": 1410,
+   "y": 1960
+  },
+  "W5.dc.html": {
+   "h": 1780,
+   "is_interactive": true,
+   "title": "Add customer \u2013 flat",
+   "w": 390,
+   "x": 1880,
+   "y": 1960
+  },
+  "W6.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Setup 6 \u2013 delivery staff",
+   "w": 390,
+   "x": 2350,
+   "y": 1960
+  },
+  "W7.dc.html": {
+   "h": 1000,
+   "is_interactive": true,
+   "title": "Setup 7 \u2013 review and finish",
+   "w": 390,
+   "x": 2820,
+   "y": 1960
+  },
+  "Welcome.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Welcome and sign in",
+   "w": 390,
+   "x": 0,
+   "y": 0
+  },
+  "X1.dc.html": {
+   "h": 900,
+   "title": "Join with invite link",
+   "w": 390,
+   "x": 0,
+   "y": 9320
+  },
+  "X2.dc.html": {
+   "h": 1100,
+   "title": "Notification examples",
+   "w": 390,
+   "x": 470,
+   "y": 9320
+  },
+  "X3.dc.html": {
+   "h": 900,
+   "is_interactive": true,
+   "title": "Add to Home Screen prompt",
+   "w": 390,
+   "x": 940,
+   "y": 9320
+  },
+  "X4.dc.html": {
+   "h": 900,
+   "title": "Offline state",
+   "w": 390,
+   "x": 1410,
+   "y": 9320
+  },
+  "DS.dc.html": {
+   "x": 0,
+   "y": 26260,
+   "w": 1440,
+   "h": 3270,
+   "title": "Design system \u2013 light and dark",
+   "is_interactive": false,
+   "expand": "fill"
+  },
+  "TD_m.dc.html": {
+   "x": 1520,
+   "y": 26260,
+   "w": 390,
+   "h": 1340,
+   "title": "Today \u2013 mobile light",
+   "is_interactive": false
+  },
+  "TD_m_dk.dc.html": {
+   "x": 1990,
+   "y": 26260,
+   "w": 390,
+   "h": 1340,
+   "title": "Today \u2013 mobile dark",
+   "is_interactive": false
+  },
+  "TD_d.dc.html": {
+   "x": 2520,
+   "y": 26260,
+   "w": 1440,
+   "h": 1020,
+   "title": "Today \u2013 desktop light",
+   "is_interactive": false,
+   "expand": "fill"
+  },
+  "TD_d_dk.dc.html": {
+   "x": 2520,
+   "y": 27400,
+   "w": 1440,
+   "h": 1020,
+   "title": "Today \u2013 desktop dark",
+   "is_interactive": false,
+   "expand": "fill"
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-12-19T12:00:00Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "launch": {
+  "view": "canvas"
+ },
+ "notes": {
+  "t0": {
+   "kind": "title1",
+   "maxW": 3210,
+   "text": "DoorDelee \u00b7 design and prototype",
+   "x": 0,
+   "y": -260
+  },
+  "t1": {
+   "kind": "title1",
+   "maxW": 3210,
+   "text": "Setup wizard \u00b7 steps 1 to 7",
+   "x": 0,
+   "y": 1700
+  },
+  "t10": {
+   "kind": "title1",
+   "maxW": 6000,
+   "text": "Desktop \u00b7 setup",
+   "x": 0,
+   "y": 18160
+  },
+  "t11": {
+   "kind": "title1",
+   "maxW": 6000,
+   "text": "Desktop \u00b7 staff and paying",
+   "x": 0,
+   "y": 19840
+  },
+  "t12": {
+   "kind": "title1",
+   "maxW": 6000,
+   "text": "Desktop \u00b7 confirming and bills",
+   "x": 0,
+   "y": 21220
+  },
+  "t13": {
+   "kind": "title1",
+   "maxW": 6000,
+   "text": "Desktop \u00b7 restore and offers",
+   "x": 0,
+   "y": 22780
+  },
+  "t14": {
+   "kind": "title1",
+   "maxW": 2960,
+   "text": "Desktop \u00b7 offer detail and notifications",
+   "x": 0,
+   "y": 24340
+  },
+  "t2": {
+   "kind": "title1",
+   "maxW": 2740,
+   "text": "Owner \u00b7 daily work and billing",
+   "x": 0,
+   "y": 3860
+  },
+  "t3": {
+   "kind": "title1",
+   "maxW": 2740,
+   "text": "Owner \u00b7 settings",
+   "x": 0,
+   "y": 5500
+  },
+  "t4": {
+   "kind": "title1",
+   "maxW": 3210,
+   "text": "Customer app",
+   "x": 0,
+   "y": 7620
+  },
+  "t5": {
+   "kind": "title1",
+   "maxW": 1800,
+   "text": "Invites, alerts and offline",
+   "x": 0,
+   "y": 9060
+  },
+  "t6": {
+   "kind": "title1",
+   "maxW": 1910,
+   "text": "DoorDelee \u00b7 logo",
+   "x": 0,
+   "y": 10540
+  },
+  "t7": {
+   "kind": "title1",
+   "maxW": 1330,
+   "text": "Mobile \u00b7 changes: units, customers, staff",
+   "x": 0,
+   "y": 12480
+  },
+  "t8": {
+   "kind": "title1",
+   "maxW": 2475,
+   "text": "Mobile \u00b7 changes: paying and bills",
+   "x": 0,
+   "y": 14640
+  },
+  "t9": {
+   "kind": "title1",
+   "maxW": 3210,
+   "text": "Mobile \u00b7 changes: backup and offers",
+   "x": 0,
+   "y": 16280
+  },
+  "t15": {
+   "x": 0,
+   "y": 26000,
+   "text": "UI polish \u00b7 design system and Today restyle",
+   "kind": "title1",
+   "maxW": 3960
+  }
+ },
+ "order": [
+  "Welcome.dc.html",
+  "Setup.dc.html",
+  "Today.dc.html",
+  "Dashboard.dc.html",
+  "Customers.dc.html",
+  "Bill.dc.html",
+  "CustomerHome.dc.html",
+  "W1.dc.html",
+  "W3.dc.html",
+  "W4.dc.html",
+  "W5.dc.html",
+  "W6.dc.html",
+  "W7.dc.html",
+  "D1.dc.html",
+  "D2.dc.html",
+  "D3.dc.html",
+  "D4.dc.html",
+  "D5.dc.html",
+  "D6.dc.html",
+  "S1.dc.html",
+  "S2.dc.html",
+  "S3.dc.html",
+  "S4.dc.html",
+  "S5.dc.html",
+  "S6.dc.html",
+  "C1.dc.html",
+  "C2.dc.html",
+  "C3.dc.html",
+  "C4.dc.html",
+  "C5.dc.html",
+  "C6.dc.html",
+  "C7.dc.html",
+  "X1.dc.html",
+  "X2.dc.html",
+  "X3.dc.html",
+  "X4.dc.html",
+  "LogoD.dc.html",
+  "LogoM.dc.html",
+  "CU_m.dc.html",
+  "AC_h_m.dc.html",
+  "SR_m.dc.html",
+  "PA_m.dc.html",
+  "PP_m.dc.html",
+  "OC_m.dc.html",
+  "BC_m.dc.html",
+  "PDF.dc.html",
+  "BP_m.dc.html",
+  "RS_m.dc.html",
+  "OFC_m.dc.html",
+  "OFL_m.dc.html",
+  "CHO_m.dc.html",
+  "OFD_m.dc.html",
+  "NTF_m.dc.html",
+  "IT_d.dc.html",
+  "CU_d.dc.html",
+  "AR_d.dc.html",
+  "AC_d.dc.html",
+  "ST_d.dc.html",
+  "SR_d.dc.html",
+  "PQ_d.dc.html",
+  "PP_d.dc.html",
+  "OC_d.dc.html",
+  "BC_d.dc.html",
+  "BW_d.dc.html",
+  "BK_d.dc.html",
+  "RS_d.dc.html",
+  "OFC_d.dc.html",
+  "OFL_d.dc.html",
+  "CHO_d.dc.html",
+  "OFD_d.dc.html",
+  "NTF_d.dc.html",
+  "DS.dc.html",
+  "TD_m.dc.html",
+  "TD_m_dk.dc.html",
+  "TD_d.dc.html",
+  "TD_d_dk.dc.html"
+ ],
+ "pages": [],
+ "title": "DoorDelee \u2013 Delivery Tracker"
+}
