@@ -63,7 +63,7 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 | P2 Step 5: owner Today (mobile list + desktop table/panel), staff route view, marks with undo, reasons, partial, extras, mark all, live sync indicator, day sheet + daily summary snapshot; rules: owner writes dailySummaries | c4f2c36 |
 | P2 Step 6: customer app (home, tomorrow change/skip with cutoff in rules, pause range, calendar, vendor switcher, profile); sheet build applies changes and pauses | 7557768 |
 | P2 Step 7: owner dashboard (Today/Week/Month from dailySummaries, collections and dues, attention list), Billing tab, customer bill + wa.me message with cumulative dues (shared `buildBill`, tests) | be9b9e4 |
-| P2 Step 8: wrap-up: global offline banner, error states with retry (owner shell, setup, staff), meta description, README, Phase 1 gaps list, Lighthouse and bundle check | (see git log) |
+| P2 Step 8: wrap-up: global offline banner, error states with retry (owner shell, setup, staff), meta description, README, Phase 1 gaps list, Lighthouse and bundle check | 22001d2 |
 
 Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared unit tests), `npm run test:rules` (CI only), `npm run emulators`, `npm run icons -w app` (regenerate PWA icons from assets/brand).
 
