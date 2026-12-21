@@ -28,3 +28,10 @@ describe("join codes", () => {
     expect(parseJoinInput("12345")).toBeNull();
   });
 });
+
+describe("randomJoinCode", () => {
+  it("is always six digits", async () => {
+    const { randomJoinCode } = await import("./index");
+    for (let i = 0; i < 200; i++) expect(randomJoinCode()).toMatch(/^\d{6}$/);
+  });
+});

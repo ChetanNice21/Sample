@@ -81,7 +81,15 @@ beforeEach(async () => {
     await put("businesses/b1/bills/c1_2026-11", { businessId: "b1", customerId: "c1", customerUid: CUST, totalPaise: 180000 });
     await put("businesses/b1/paymentClaims/p1", { businessId: "b1", customerId: "c1", customerUid: CUST, amountPaise: 180000, status: "claimed" });
     await put("businesses/b1/dailySummaries/2026-12-22", { businessId: "b1", date: "2026-12-22", counts: {} });
-    await put("joinCodes/482913", { businessId: "b1", kind: "customer", active: true });
+    const code = { businessId: "b1", businessName: "Vendor b1", customerId: null, active: true, expiresAt: null, createdBy: OWNER, areas: [] };
+    await put("joinCodes/482913", { ...code, kind: "customer" });
+    await put("joinCodes/111111", { ...code, kind: "staff", expiresAt: Timestamp.fromMillis(Date.now() + 86_400_000) });
+    await put("joinCodes/222222", { ...code, kind: "customer", active: false });
+    await put("joinCodes/333333", { ...code, kind: "staff", expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+    await put("joinCodes/444444", { ...code, kind: "customer", customerId: "c9" });
+    await put("joinCodes/555555", { ...code, businessId: "b2", businessName: "Vendor b2", createdBy: OWNER2, kind: "customer" });
+    await put("businesses/b1/customers/c9", { businessId: "b1", name: "Mrs. Nair", linkedUid: null, areaId: "a1" });
+    await put("businesses/b1/ledger/open_c9_1", { businessId: "b1", customerId: "c9", type: "openingDue", amountPaise: 12000, createdBy: OWNER });
   });
 });
 
@@ -275,16 +283,140 @@ describe("users, links and join codes", () => {
     await assertFails(setDoc(doc(db("newbie"), "users/newbie"), { phoneVerified: true }));
     await assertFails(getDoc(doc(db(CUST2), `users/${CUST}`)));
   });
-  it("links are function-written", async () => {
+  it("users cannot link themselves to a vendor", async () => {
     await assertSucceeds(getDoc(doc(db(CUST), `users/${CUST}/links/b1`)));
     await assertFails(setDoc(doc(db(CUST), `users/${CUST}/links/b2`), { businessId: "b2", customerId: "z1" }));
+    await assertFails(setDoc(doc(db("newbie"), "users/newbie/links/b1"), { businessId: "b1", customerId: "c1" }));
   });
-  it("join codes cannot be read or listed", async () => {
-    await assertFails(getDoc(doc(db(CUST), "joinCodes/482913")));
-    await assertFails(getDocs(collection(db(CUST), "joinCodes")));
+  it("a new user creates only their own profile", async () => {
+    await assertSucceeds(setDoc(doc(db("newbie"), "users/newbie"), { displayName: "N", phone: null, phoneVerified: false, lastRole: null }));
+    await assertFails(setDoc(doc(db("newbie"), "users/someoneElse"), { phoneVerified: false }));
+    await assertFails(setDoc(doc(db(null), "users/newbie2"), { phoneVerified: false }));
   });
   it("a user finds their own memberships, nobody else's", async () => {
     await assertSucceeds(getDocs(query(collectionGroup(db(STAFF), "members"), where("uid", "==", STAFF))));
     await assertFails(getDocs(query(collectionGroup(db(STAFF), "members"), where("uid", "==", OWNER))));
+  });
+});
+
+describe("join codes (Firestore only, no functions)", () => {
+  const fresh = (bid: string, by: string) => ({
+    businessId: bid, businessName: "x", kind: "customer", customerId: null, active: true, expiresAt: null, createdBy: by, areas: [],
+  });
+  it("any signed-in user can get a code by exact id, nobody can list", async () => {
+    await assertSucceeds(getDoc(doc(db("stranger"), "joinCodes/482913")));
+    await assertFails(getDoc(doc(db(null), "joinCodes/482913")));
+    await assertFails(getDocs(collection(db("stranger"), "joinCodes")));
+    await assertFails(getDocs(query(collection(db(OWNER), "joinCodes"), where("businessId", "==", "b1"))));
+  });
+  it("only the owner creates codes for their business", async () => {
+    await assertSucceeds(setDoc(doc(db(OWNER), "joinCodes/900001"), fresh("b1", OWNER)));
+    await assertFails(setDoc(doc(db(OWNER), "joinCodes/900002"), fresh("b2", OWNER)));
+    await assertFails(setDoc(doc(db("stranger"), "joinCodes/900003"), fresh("b1", "stranger")));
+    await assertFails(setDoc(doc(db(OWNER), "joinCodes/abc123"), fresh("b1", OWNER)));
+    await assertFails(setDoc(doc(db(OWNER), "joinCodes/900004"), { ...fresh("b1", OWNER), kind: "owner" }));
+  });
+  it("another owner cannot take over or overwrite an existing code", async () => {
+    await assertFails(setDoc(doc(db(OWNER2), "joinCodes/482913"), fresh("b2", OWNER2)));
+    await assertFails(updateDoc(doc(db(OWNER2), "joinCodes/482913"), { active: false }));
+    await assertFails(updateDoc(doc(db(OWNER), "joinCodes/482913"), { businessId: "b2" }));
+    await assertSucceeds(updateDoc(doc(db(OWNER), "joinCodes/482913"), { active: false }));
+  });
+});
+
+describe("join requests and owner approval", () => {
+  const NEW = "newbie";
+  const req = (extra: Record<string, unknown> = {}) => ({
+    businessId: "b1", uid: NEW, code: "482913", kind: "customer", customerId: null, name: "Mrs. Rao",
+    areaId: "a1", wingId: null, flat: "C-3", houseNo: null, status: "pending", createdAt: serverTimestamp(), ...extra,
+  });
+  const reqDoc = (uid = NEW, d = db(uid)) => doc(d, `businesses/b1/joinRequests/${uid}`);
+
+  it("a signed-in user requests to join with a valid code", async () => {
+    await assertSucceeds(setDoc(reqDoc(), req()));
+    await assertSucceeds(getDoc(reqDoc()));
+  });
+  it("rejects bad codes, wrong kinds, other businesses and forged fields", async () => {
+    await assertFails(setDoc(reqDoc(), req({ code: "222222" }))); // inactive
+    await assertFails(setDoc(reqDoc(), req({ code: "333333", kind: "staff" }))); // expired
+    await assertFails(setDoc(reqDoc(), req({ code: "999999" }))); // missing
+    await assertFails(setDoc(reqDoc(), req({ code: "555555" }))); // code of b2
+    await assertFails(setDoc(reqDoc(), req({ kind: "staff" }))); // kind mismatch
+    await assertFails(setDoc(reqDoc(), req({ status: "approved" })));
+    await assertFails(setDoc(reqDoc(), req({ code: "444444" }))); // personal code needs its customerId
+    await assertFails(setDoc(reqDoc(), req({ linkedUid: NEW }))); // unknown field
+    await assertFails(setDoc(doc(db(NEW), "businesses/b1/joinRequests/other"), req()));
+    await assertFails(setDoc(reqDoc(NEW, db(null)), req()));
+    await assertFails(setDoc(doc(db(OWNER), `businesses/b1/joinRequests/${OWNER}`), req({ uid: OWNER })));
+  });
+  it("staff codes work until they expire; personal codes carry their customer", async () => {
+    await assertSucceeds(setDoc(reqDoc(), req({ code: "111111", kind: "staff", areaId: null, flat: null })));
+    await assertSucceeds(setDoc(reqDoc("u2"), req({ uid: "u2", code: "444444", customerId: "c9", areaId: null, flat: null })));
+  });
+  it("requests are private to the requester and the owner", async () => {
+    await assertSucceeds(setDoc(reqDoc(), req()));
+    await assertFails(getDoc(reqDoc(NEW, db("someoneElse"))));
+    await assertFails(getDocs(collection(db(NEW), "businesses/b1/joinRequests")));
+    await assertSucceeds(getDocs(collection(db(OWNER), "businesses/b1/joinRequests")));
+    await assertFails(getDoc(reqDoc(NEW, db(OWNER2))));
+    await assertFails(getDoc(reqDoc(NEW, db(STAFF))));
+  });
+  it("the requester cannot approve themselves", async () => {
+    await assertSucceeds(setDoc(reqDoc(), req()));
+    await assertFails(updateDoc(reqDoc(), { status: "approved", decidedBy: NEW }));
+    await assertSucceeds(deleteDoc(reqDoc()));
+  });
+
+  it("owner approves a customer: customer + request + link in one batch", async () => {
+    await assertSucceeds(setDoc(reqDoc(), req()));
+    const o = db(OWNER);
+    const b = writeBatch(o);
+    b.set(doc(o, "businesses/b1/customers/cNew"), { businessId: "b1", name: "Mrs. Rao", areaId: "a1", flat: "C-3", linkedUid: NEW, status: "new" });
+    b.update(doc(o, `businesses/b1/joinRequests/${NEW}`), { status: "approved", customerId: "cNew", decidedBy: OWNER, decidedAt: serverTimestamp() });
+    b.set(doc(o, `users/${NEW}/links/b1`), { businessId: "b1", customerId: "cNew", businessName: "Vendor b1", linkedAt: serverTimestamp() });
+    await assertSucceeds(b.commit());
+    await assertSucceeds(getDoc(doc(db(NEW), "businesses/b1/customers/cNew")));
+    await assertSucceeds(getDoc(doc(db(NEW), "businesses/b1/public/profile")));
+    await assertFails(updateDoc(doc(o, `businesses/b1/joinRequests/${NEW}`), { status: "rejected", decidedBy: OWNER }));
+  });
+  it("a link needs an approved request for that user, customer and business", async () => {
+    await assertSucceeds(setDoc(reqDoc(), req()));
+    const o = db(OWNER);
+    // No approval in the batch.
+    await assertFails(setDoc(doc(o, `users/${NEW}/links/b1`), { businessId: "b1", customerId: "c1" }));
+    // Approval names a different customer than the link.
+    const b = writeBatch(o);
+    b.update(doc(o, `businesses/b1/joinRequests/${NEW}`), { status: "approved", customerId: "cNew", decidedBy: OWNER });
+    b.set(doc(o, `users/${NEW}/links/b1`), { businessId: "b1", customerId: "c1" });
+    await assertFails(b.commit());
+    // Another vendor cannot link the user to b1, nor to itself without a request.
+    await assertFails(setDoc(doc(db(OWNER2), `users/${NEW}/links/b1`), { businessId: "b1", customerId: "c1" }));
+    await assertFails(setDoc(doc(db(OWNER2), `users/${NEW}/links/b2`), { businessId: "b2", customerId: "z1" }));
+  });
+  it("owner approves staff: request + member doc in one batch, never without approval", async () => {
+    await assertFails(setDoc(doc(db(OWNER), `businesses/b1/members/${NEW}`), { businessId: "b1", uid: NEW, role: "staff", areaIds: [], status: "active" }));
+    await assertSucceeds(setDoc(reqDoc(), req({ code: "111111", kind: "staff", areaId: null, flat: null })));
+    const o = db(OWNER);
+    const b = writeBatch(o);
+    b.update(doc(o, `businesses/b1/joinRequests/${NEW}`), { status: "approved", customerId: null, decidedBy: OWNER, decidedAt: serverTimestamp() });
+    b.set(doc(o, `businesses/b1/members/${NEW}`), { businessId: "b1", uid: NEW, role: "staff", areaIds: [], status: "active", name: "Mrs. Rao" });
+    await assertSucceeds(b.commit());
+    await assertSucceeds(getDoc(doc(db(NEW), "businesses/b1/items/milk")));
+  });
+  it("an approved customer request cannot make staff", async () => {
+    await assertSucceeds(setDoc(reqDoc(), req()));
+    const o = db(OWNER);
+    const b = writeBatch(o);
+    b.update(doc(o, `businesses/b1/joinRequests/${NEW}`), { status: "approved", customerId: "cNew", decidedBy: OWNER });
+    b.set(doc(o, `businesses/b1/members/${NEW}`), { businessId: "b1", uid: NEW, role: "staff", areaIds: [], status: "active" });
+    await assertFails(b.commit());
+  });
+  it("linking an existing customer stamps customerUid on money docs once, nothing else", async () => {
+    const o = db(OWNER);
+    await assertSucceeds(updateDoc(doc(o, "businesses/b1/ledger/open_c9_1"), { customerUid: NEW }));
+    await assertFails(updateDoc(doc(o, "businesses/b1/ledger/open_c9_1"), { customerUid: "someoneElse" }));
+    await assertFails(updateDoc(doc(o, "businesses/b1/ledger/open_c1_1"), { customerUid: NEW }));
+    await assertFails(updateDoc(doc(o, "businesses/b1/ledger/open_c9_1"), { amountPaise: 0 }));
+    await assertFails(updateDoc(doc(db(STAFF), "businesses/b1/ledger/open_c9_1"), { customerUid: STAFF }));
   });
 });

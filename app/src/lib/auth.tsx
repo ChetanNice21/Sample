@@ -1,8 +1,9 @@
 import type { CustomerLink, Member, UserProfile } from "@doordelee/shared";
 import { onAuthStateChanged, type User } from "firebase/auth";
-import { collection, collectionGroup, doc, onSnapshot, query, where } from "firebase/firestore";
+import { collection, collectionGroup, doc, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { features } from "@/config/features";
 import { AuthContext } from "./auth-context";
 import { auth, db, functions } from "./firebase";
 
@@ -23,10 +24,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const base = d?.uid === uid ? d : { uid, profile: null, memberships: [], links: [], loaded: 0 };
         return { ...base, ...p, loaded: base.loaded | bit };
       });
-    // Server side: record phoneVerified from the token and auto-link by verified phone. Best effort offline.
-    httpsCallable(functions, "syncProfile")().catch(() => {});
+    // Phase 2+: the server records phoneVerified from the token and auto-links by verified phone.
+    if (features.functions) httpsCallable(functions, "syncProfile")().catch(() => {});
+    let created = false;
     const unsubs = [
-      onSnapshot(doc(db, "users", uid), (s) => patch(1, { profile: (s.data() as UserProfile | undefined) ?? null })),
+      onSnapshot(doc(db, "users", uid), { includeMetadataChanges: true }, (s) => {
+        // First sign-in: create the profile once the server confirms it does not exist.
+        if (!s.exists() && !s.metadata.fromCache && !created) {
+          created = true;
+          void setDoc(doc(db, "users", uid), {
+            displayName: user.displayName ?? null,
+            phone: null,
+            phoneVerified: false,
+            lastRole: null,
+            lastBusinessId: null,
+            createdAt: serverTimestamp(),
+          });
+        }
+        patch(1, { profile: (s.data() as UserProfile | undefined) ?? null });
+      }),
       onSnapshot(query(collectionGroup(db, "members"), where("uid", "==", uid)), (s) =>
         patch(2, { memberships: s.docs.map((d) => d.data() as Member).filter((m) => m.status === "active") }),
       ),

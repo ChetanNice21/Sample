@@ -13,16 +13,18 @@ import {
 } from "firebase/firestore";
 import { connectFunctionsEmulator, getFunctions } from "firebase/functions";
 import { connectStorageEmulator, getStorage } from "firebase/storage";
+import { features } from "@/config/features";
 
 const env = import.meta.env;
 const projectId = env.VITE_FIREBASE_PROJECT_ID || "demo-doordelee";
 /**
  * Dev: Auth, Firestore and Storage use the real dev project (a real Firestore rejects
- * Auth-emulator tokens); only Functions run in the local emulator.
+ * Auth-emulator tokens). Cloud Functions are off in Phase 1 (features.functions); when on,
+ * VITE_EMULATE_FUNCTIONS points them at the local emulator.
  * With no project configured, everything points at emulators (UI-only work such as /design-system).
  */
 const noProject = !env.VITE_FIREBASE_PROJECT_ID;
-const emulateFunctions = noProject || env.VITE_EMULATE_FUNCTIONS === "true";
+const emulateFunctions = features.functions && (noProject || env.VITE_EMULATE_FUNCTIONS === "true");
 export const FUNCTIONS_REGION = "asia-south1";
 
 export const app = initializeApp({

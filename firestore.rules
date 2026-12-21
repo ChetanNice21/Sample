@@ -6,6 +6,8 @@ rules_version = '2';
 //   dailySummaries are written by functions.
 // - Staff: deliveries in their assigned areas, status fields only; no customers, rates, ledger or bills.
 // - Customer: only docs whose customerUid is theirs, plus public info of vendors they are linked to.
+// - Joining (Phase 1, no Cloud Functions): look up joinCodes/{code} by get, write a join request,
+//   the owner approves it in one batch (customer + link, or staff member doc).
 // Tests: tests/rules/firestore.test.ts (run with `npm run test:rules`).
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -34,24 +36,52 @@ service cloud.firestore {
     // Client clocks may be off, and offline writes reach the server late: allow past times, not the future.
     function notFuture(t) { return t is timestamp && t <= request.time + duration.value(10, 'm'); }
 
+    // Join requests: businesses/{bid}/joinRequests/{uid}, one per user per business.
+    function requestPath(bid, uid) { return /databases/$(database)/documents/businesses/$(bid)/joinRequests/$(uid); }
+    // The owner's approval batch: the request is approved (after this write) for this user and kind.
+    function approvedAfter(bid, uid, kind) {
+      let r = getAfter(requestPath(bid, uid)).data;
+      return r.status == 'approved' && r.uid == uid && r.kind == kind;
+    }
+
     // ---------- Users ----------
     match /users/{userId} {
       allow read: if signedIn() && me() == userId;
-      // phoneVerified is set only by functions from the auth token (OTP sign-in).
+      // Created by the client after sign-in. phoneVerified can only ever be set by a server
+      // (OTP sign-in, Phase 2+), never by the client.
       allow create: if signedIn() && me() == userId && request.resource.data.get('phoneVerified', false) == false;
       allow update: if signedIn() && me() == userId
         && request.resource.data.get('phoneVerified', false) == resource.data.get('phoneVerified', false);
       allow delete: if false;
 
-      // A customer's link to a vendor. Written only by the join / auto-link functions.
+      // A customer's link to a vendor. Created by that vendor's owner when approving the
+      // user's join request, in the same batch. The user cannot link themselves.
       match /links/{bid} {
         allow read: if signedIn() && me() == userId;
-        allow write: if false;
+        allow create: if isOwner(bid)
+          && approvedAfter(bid, userId, 'customer')
+          && request.resource.data.businessId == bid
+          && request.resource.data.customerId == getAfter(requestPath(bid, userId)).data.customerId;
+        allow update, delete: if false;
       }
     }
 
-    // Function-only collections.
-    match /joinCodes/{code} { allow read, write: if false; }
+    // Join codes: any signed-in user may look one up by its exact code (get), never list them.
+    // The doc carries the vendor name and the areas list the join form (X1) needs.
+    match /joinCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if code.matches('^[0-9]{6}$')
+        && isOwner(request.resource.data.businessId)
+        && request.resource.data.createdBy == me()
+        && request.resource.data.kind in ['customer', 'staff']
+        && request.resource.data.active == true
+        && (request.resource.data.expiresAt == null || request.resource.data.expiresAt is timestamp);
+      allow update: if isOwner(resource.data.businessId)
+        && changed().hasOnly(['active', 'areas', 'businessName', 'expiresAt']);
+      allow delete: if isOwner(resource.data.businessId);
+    }
+    // Phase 2 functions only.
     match /rateLimits/{id} { allow read, write: if false; }
 
     // ---------- Collection-group reads for customers and members ----------
@@ -107,10 +137,46 @@ service cloud.firestore {
           && request.resource.data.role == 'owner'
           && request.resource.data.uid == me()
           && request.resource.data.businessId == bid;
-        // Owners manage staff; staff join through the redeemJoinCode function.
+        // Staff join: the owner creates the member doc in the batch that approves the request.
+        allow create: if isOwner(bid) && mid != me()
+          && approvedAfter(bid, mid, 'staff')
+          && request.resource.data.role == 'staff'
+          && request.resource.data.uid == mid
+          && request.resource.data.businessId == bid
+          && request.resource.data.status == 'active';
         allow update: if isOwner(bid) && mid != me() && inBusiness(bid)
           && request.resource.data.role == 'staff' && request.resource.data.uid == mid;
         allow delete: if isOwner(bid) && mid != me();
+      }
+
+      // ---------- Join requests (doc id = requester uid) ----------
+      match /joinRequests/{rid} {
+        function codeOk(d) {
+          let c = get(/databases/$(database)/documents/joinCodes/$(d.code)).data;
+          return c.businessId == bid && c.active == true
+            && (c.expiresAt == null || c.expiresAt > request.time)
+            && c.kind == d.kind
+            && c.get('customerId', null) == d.get('customerId', null);
+        }
+        allow get: if signedIn() && rid == me();
+        allow create: if signedIn() && rid == me() && !isOwner(bid)
+          && request.resource.data.keys().hasOnly(['businessId', 'uid', 'code', 'kind', 'customerId', 'name',
+               'areaId', 'wingId', 'flat', 'houseNo', 'status', 'createdAt'])
+          && request.resource.data.businessId == bid
+          && request.resource.data.uid == me()
+          && request.resource.data.status == 'pending'
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 1 && request.resource.data.name.size() <= 80
+          && request.resource.data.code is string
+          && codeOk(request.resource.data);
+        // The owner approves or rejects, once.
+        allow update: if isOwner(bid)
+          && resource.data.status == 'pending'
+          && changed().hasOnly(['status', 'customerId', 'decidedAt', 'decidedBy'])
+          && request.resource.data.status in ['approved', 'rejected']
+          && request.resource.data.decidedBy == me();
+        // The requester may withdraw a pending or rejected request (and ask again).
+        allow delete: if signedIn() && rid == me() && resource.data.status != 'approved';
       }
 
       match /items/{id} { allow read: if isStaff(bid) || isLinked(bid); }
@@ -148,11 +214,18 @@ service cloud.firestore {
           && request.resource.data.amountPaise is int
           && request.resource.data.type in ['bill', 'payment', 'openingDue', 'adjustment', 'reversal']
           && request.resource.data.createdBy == me();
-        allow update, delete: if false;
+        // The only change ever allowed: stamping customerUid once, when the customer links.
+        allow update: if isOwner(bid) && stampsCustomerUid();
+        allow delete: if false;
+      }
+      function stampsCustomerUid() {
+        return changed().hasOnly(['customerUid'])
+          && resource.data.get('customerUid', null) == null
+          && request.resource.data.customerUid is string;
       }
       // Bills are snapshots written by functions; the owner only records when they were sent.
       match /bills/{id} {
-        allow update: if isOwner(bid) && changed().hasOnly(['sentAt']);
+        allow update: if isOwner(bid) && (changed().hasOnly(['sentAt']) || stampsCustomerUid());
         allow create, delete: if false;
       }
       match /paymentClaims/{id} {
@@ -173,7 +246,7 @@ service cloud.firestore {
         allow update: if signedIn() && resource.data.toUid == me() && changed().hasOnly(['read']);
       }
 
-      // changeLog, dailySummaries, backups, joinRequests: function-written, owner-read (above).
+      // changeLog, dailySummaries, backups: function-written (Phase 2+), owner-read (above).
     }
   }
 }

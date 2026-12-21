@@ -3,7 +3,8 @@
 > **BLOCKER: security rules tests have never run. They must pass before any real users.**
 > They run in GitHub Actions (`.github/workflows/rules-tests.yml`) once the repo has a GitHub remote. Check first, in this order:
 > 1. **Staff route query:** `where("areaId", "in", areaIds)` against the rule `resource.data.areaId in staffAreas(bid)` (tests/rules/firestore.test.ts, "reads deliveries in assigned areas only"). If the rules engine rejects the `in` query, Today must query one area at a time with `==`.
-> 2. The rest of tests/rules/firestore.test.ts and storage.test.ts.
+> 2. The join flow tests ("join codes (Firestore only…)", "join requests and owner approval"): they rely on `getAfter()` in batches and a `get()` of the code inside the request rule.
+> 3. The rest of tests/rules/firestore.test.ts and storage.test.ts.
 
 > **Rules publishing:** the user publishes `firestore.rules` by pasting it into the Firebase console (Firestore > Rules). No Firebase CLI login, ever: never ask for `firebase login` or `npm run deploy:rules`. `firestore.rules` in git stays the source of truth. **Whenever firestore.rules changes, say so clearly in the reply** so the user can paste and publish it again. The same goes for indexes (created by hand under Firestore > Indexes, from `firestore.indexes.json`).
 
@@ -31,6 +32,8 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 | Customer↔vendor link lives at `users/{uid}/links/{bid}` (function-written). On link, functions stamp `customerUid` on that customer's existing records (paginated). | Customers read only docs with their uid; collection-group queries filter by it. |
 | Join: `checkJoinCode` works before sign-in (rate-limited per IP) so X1 can show the vendor name; `redeemJoinCode` needs sign-in (per uid). Business-wide codes replace the previous one; staff codes expire in 7 days. | X1 shows the vendor before the sign-in buttons. |
 | Staff marks store client `markedAt` (rules allow past, not > 10 min future), so offline marks keep the real time. | "Who and when" must survive late sync. |
+| **Phase 1 has no Cloud Functions.** Flag `VITE_ENABLE_FUNCTIONS` (default false) keeps `functions/` and the `syncProfile` call off. Profile: the client creates `users/{uid}` after sign-in (own record only, `phoneVerified` always false). Joining: any signed-in user can `get` `joinCodes/{code}` (never list); they write `businesses/{bid}/joinRequests/{uid}`; the owner approves in one batch (customer + request + `users/{uid}/links/{bid}`, or request + staff `members/{uid}`). On linking an existing customer, the owner client stamps `customerUid` on their history (ledger and bills allow only that one-time stamp). | User decision 2026-12-21 (no service-account key, no CLI login). |
+| A join code doc carries `businessName` and an `areas` snapshot for the join form; the business doc points at its current codes in `joinCodes.customer` / `joinCodes.staff`. | Joiners cannot read areas or the business doc. |
 | No Java on the dev Mac, ever (do not ask). Dev uses a real Firebase **dev project** for Auth, Firestore (and Storage later); emulators only for Functions and Hosting. Rules tests run only in GitHub Actions. | User decision 2026-12-21. Auth is real too because a real Firestore rejects Auth-emulator tokens (user chose this). |
 | Phone OTP sign-in is off behind `VITE_ENABLE_PHONE_AUTH` (default false): the phone buttons and sheets are hidden on Welcome and Join. The OTP code, `syncProfile` and the verified-phone auto-link rules stay in place, unused. Google is the only sign-in for now. | User decision 2026-12-21. |
 | "Try with sample data" is kept (brief §4). Step 3 builds it: a clearly labelled demo vendor, one-tap delete, excluded from real totals and backups. | User decision 2026-12-21. I had wrongly listed it as not in the brief. |
@@ -49,7 +52,7 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared unit tests), `npm run test:rules` (CI only), `npm run emulators`, `npm run icons -w app` (regenerate PWA icons from assets/brand).
 
 ## 3. Next
-1. **You:** finish the dev project `doordelee` (§5 steps 2–3), paste `firestore.rules` into the console and publish it, and add the two single-field exemptions from `firestore.indexes.json` under Firestore > Indexes > Single field: collection group `members`, field `uid`, ascending, collection group scope; collection group `customers`, field `phone`, same. Sign-in needs the `members` one. The composite indexes can wait until the first query asks for them (the error message links to the console).
+1. **You:** finish the dev project `doordelee` (§5 steps 2–3), paste `firestore.rules` into the console and publish it, and add the single-field exemption under Firestore > Indexes > Single field: collection group `members`, field `uid`, ascending, collection group scope (sign-in needs it). The `customers.phone` exemption in `firestore.indexes.json` is only for the Phase 2 phone auto-link: skip it for now. The composite indexes can wait until the first query asks for them (the error message links to the console).
 2. **You:** push the repo to GitHub so the rules-tests workflow runs (see BLOCKER). Fix any failures before Step 5 (Today) at the latest.
 3. `/clear`, `/model sonnet`, then: **Execute Prompt 2, Step 3** (including "Try with sample data"). The wizard must write `businesses/{bid}` + `members/{uid}` (role owner) in one batch, and `public/profile` with name, upiId, tz, cutoff. Continue one step per session (PLAN.md §8).
 
@@ -58,8 +61,13 @@ Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared
 - **shadcn CLI:** `init` hangs on an interactive prompt; components.json was written by hand. `shadcn add` (run with stdin closed) resolved `cn` to an npm package called `cn`: after any `add`, check imports use `@/lib/utils` and remove stray deps.
 - **Not installed yet** (pin when first needed): recharts, @tanstack/react-table (v9 is a new major), qrcode, xlsx, i18next.
 - **Design vs brief (Step 2):** Welcome's language chips are hidden until Phase 3. "Try with sample data" is hidden until Step 3 builds it. "I deliver" = owner; staff arrive only by staff invite.
+- **Join flow follow-ups:**
+  - Step 3 must call `refreshJoinCodeAreas` whenever areas change, and create the first customer code (`createJoinCode`) on W7.
+  - The owner needs an approval list before anyone can join. D5 is planned for Step 7; add a small pending-requests list earlier (Step 3/4) or joining stalls. `approveJoinRequest` / `rejectJoinRequest` live in `app/src/lib/join.ts`. A Firestore index for `joinRequests` (status, createdAt) may be needed then: say so when it is added.
+  - X1 shows the vendor name only after sign-in (lookup needs sign-in). The design shows it before; that difference is deliberate.
+  - No rate limit on code lookups without functions: 6-digit codes can be guessed. Revisit with App Check or functions in Phase 2/3.
+  - When functions return (Phase 2), `functions/src/join.ts` writes an older joinCodes shape (no `businessName`/`areas`): reconcile it with `app/src/lib/join.ts` first.
 - **Demo vendor (Step 3):** mark the business `demo: true`; dashboards, bill runs and backup jobs must skip demo businesses; delete = function that removes the whole business tree.
-- **Join requests:** Google users with an unverified phone are not auto-linked; the D5 join-request flow is still to build (Step 7, with D5).
 - **Functions deploy:** functions import nothing from `shared` yet. Before using shared code there, bundle functions (or publish shared) because Cloud Build installs the functions folder alone.
 - **Precache** is ~1.9 MB (Firebase SDK). Check route-level splitting at Step 8 / Lighthouse.
 - **Firebase Messaging:** `getToken` is deprecated in favour of `register()`/`onRegistered`. Check the current API at Phase 2 Step 6.
@@ -79,8 +87,8 @@ Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared
   4. Project settings > Your apps > add a **Web app** (no Hosting) and copy its config into `.env`.
   5. Storage: skip for now. New Storage buckets need the Blaze plan; needed only from Phase 2 (backups, offer images).
   6. Rules and indexes: pasted by hand in the console (see the note at the top). No CLI deploys.
-  7. **Open issue:** without a CLI login the local Functions emulator has no credentials for the real Firestore, so join codes and `syncProfile` will fail locally. Options to decide at Step 3: a service-account key stored **outside** the repo (GOOGLE_APPLICATION_CREDENTIALS), or `gcloud auth application-default login`.
-- **.env (repo root; template in .env.example):** VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID, VITE_EMULATE_FUNCTIONS=true, VITE_ENABLE_PHONE_AUTH=false; VITE_FIREBASE_VAPID_KEY later (Phase 2).
-- **Local run:** `npm run emulators` (Functions + Hosting) in one terminal, `npm run dev` in another. With no `.env`, the app points everything at emulators (only useful for UI work such as /design-system).
+  7. No Functions in Phase 1, so no emulator or credentials are needed for local work: `npm run dev` only.
+- **.env (repo root; template in .env.example):** VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_STORAGE_BUCKET, VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID, VITE_ENABLE_FUNCTIONS=false, VITE_EMULATE_FUNCTIONS=true (used only when functions are on), VITE_ENABLE_PHONE_AUTH=false; VITE_FIREBASE_VAPID_KEY later (Phase 2).
+- **Local run:** `npm run dev` (talks to the dev project directly). `npm run emulators` is for Phase 2, when functions return. With no `.env`, the app points everything at emulators (only useful for UI work such as /design-system).
 - **GitHub:** no remote yet. The rules-tests workflow needs one (Java is on the runner; uses project `demo-doordelee`, no secrets).
 - **Tools on this machine:** Node 26.11.1 via nvm. No Java by choice (rules tests run in CI only). Screenshots: `npx playwright@1.66.1 screenshot --channel chrome --viewport-size=390,844 <url> <file>` (headless Chrome alone cannot go below ~500 px wide).

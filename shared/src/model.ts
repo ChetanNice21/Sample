@@ -23,7 +23,7 @@ export interface Member {
   businessName?: string;
 }
 
-/** A customer's link to one vendor. Lives at users/{uid}/links/{businessId}, written only by functions. */
+/** A customer's link to one vendor, at users/{uid}/links/{businessId}. Written by the owner when approving a join request. */
 export interface CustomerLink {
   businessId: string;
   customerId: string;
