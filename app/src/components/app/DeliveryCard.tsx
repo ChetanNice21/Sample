@@ -1,0 +1,132 @@
+import { Check, CircleMinus, CircleX, Clock } from "lucide-react";
+import { animate, motion, useMotionValue, type PanInfo } from "motion/react";
+import { useRef, useState, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { QtyText } from "./QtyText";
+import type { StatusTone } from "./status";
+
+export type DeliveryCardStatus = "pending" | "delivered" | "notDelivered" | "changed" | "skipped";
+
+const REVEAL = 84;
+const LONG_PRESS_MS = 500;
+
+const CIRCLE: Record<Exclude<DeliveryCardStatus, "delivered">, StatusTone> = {
+  pending: "pending",
+  changed: "warn",
+  skipped: "warn",
+  notDelivered: "danger",
+};
+const ICON = { pending: Clock, changed: CircleMinus, skipped: CircleMinus, notDelivered: CircleX, delivered: Check } as const;
+const CIRCLE_CLS: Record<StatusTone, string> = {
+  pending: "bg-pending-bg text-pending",
+  warn: "bg-warn-bg text-warn",
+  danger: "bg-danger-bg text-danger",
+  success: "bg-success-bg text-success",
+};
+
+/**
+ * One delivery row (64 high, 10×16). Tap = primary action, swipe left reveals the 84 px
+ * "Not delivered" strip, long-press opens the exception sheet.
+ */
+export function DeliveryCard({
+  name,
+  meta,
+  qty,
+  unit,
+  status,
+  chip,
+  onTap,
+  onNotDelivered,
+  onLongPress,
+  revealed: revealedProp,
+  className,
+}: {
+  name: string;
+  meta: ReactNode;
+  qty: number;
+  unit: string;
+  status: DeliveryCardStatus;
+  chip?: ReactNode;
+  onTap?: () => void;
+  onNotDelivered?: () => void;
+  onLongPress?: () => void;
+  /** Force the swipe strip open (design-system preview). */
+  revealed?: boolean;
+  className?: string;
+}) {
+  const x = useMotionValue(revealedProp ? -REVEAL : 0);
+  const [open, setOpen] = useState(!!revealedProp);
+  const timer = useRef<number | null>(null);
+  const longPressed = useRef(false);
+
+  const settle = (to: number) => {
+    setOpen(to !== 0);
+    animate(x, to, { type: "spring", stiffness: 500, damping: 40 });
+  };
+  const onDragEnd = (_: unknown, info: PanInfo) => settle(info.offset.x < -REVEAL / 2 ? -REVEAL : 0);
+  const startPress = () => {
+    longPressed.current = false;
+    if (!onLongPress) return;
+    timer.current = window.setTimeout(() => {
+      longPressed.current = true;
+      onLongPress();
+    }, LONG_PRESS_MS);
+  };
+  const endPress = () => timer.current && window.clearTimeout(timer.current);
+
+  const Icon = ICON[status];
+
+  return (
+    <div className={cn("relative overflow-hidden border-b border-border bg-surface last:border-b-0", className)}>
+      {onNotDelivered && (
+        <button
+          type="button"
+          tabIndex={open ? 0 : -1}
+          onClick={() => {
+            settle(0);
+            onNotDelivered();
+          }}
+          className="absolute inset-y-0 right-0 flex w-[84px] flex-col items-center justify-center gap-1 bg-danger text-meta font-bold text-white dark:bg-[#B3261E]"
+        >
+          <CircleX className="size-6" strokeWidth={2.5} aria-hidden />
+          Not delivered
+        </button>
+      )}
+      <motion.button
+        type="button"
+        style={{ x }}
+        drag={onNotDelivered ? "x" : false}
+        dragConstraints={{ left: -REVEAL, right: 0 }}
+        dragElastic={0.05}
+        dragDirectionLock
+        onDragStart={endPress}
+        onDragEnd={onDragEnd}
+        onPointerDown={startPress}
+        onPointerUp={endPress}
+        onPointerLeave={endPress}
+        onContextMenu={(e) => onLongPress && e.preventDefault()}
+        onClick={() => {
+          if (longPressed.current) return;
+          if (open) return settle(0);
+          onTap?.();
+        }}
+        className="relative flex min-h-16 w-full items-center gap-3 bg-surface px-4 py-2.5 text-left transition-colors active:bg-surface2 focus-visible:-outline-offset-3"
+      >
+        <span
+          className={cn(
+            "grid size-9 shrink-0 place-items-center rounded-full",
+            status === "delivered" ? "bg-primary text-primary-foreground" : CIRCLE_CLS[CIRCLE[status]],
+          )}
+        >
+          <Icon className="size-5" strokeWidth={2.5} aria-hidden />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-row font-semibold">{name}</span>
+          <span className="truncate text-caption text-muted-foreground">{meta}</span>
+          {chip && <span className="mt-0.5">{chip}</span>}
+        </span>
+        <QtyText qty={qty} unit={unit} />
+      </motion.button>
+    </div>
+  );
+}

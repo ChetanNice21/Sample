@@ -1,0 +1,13 @@
+{
+  "name": "@doordelee/shared",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@date-fns/tz": "1.5.0",
+    "date-fns": "4.4.0"
+  },
+  "version": "0.0.0"
+}

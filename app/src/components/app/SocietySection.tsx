@@ -1,0 +1,57 @@
+import { ChevronUp } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+/** Collapsible group of delivery rows: 56 px header with name, progress bar, "8 / 18" and chevron. */
+export function SocietySection({
+  name,
+  done,
+  total,
+  defaultOpen = true,
+  menu,
+  children,
+  className,
+}: {
+  name: string;
+  done: number;
+  total: number;
+  defaultOpen?: boolean;
+  /** Slot for the ⋯ menu (mark all, etc.). */
+  menu?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  return (
+    <section className={cn("overflow-hidden rounded-[14px] border border-border bg-surface", className)}>
+      <div className="flex min-h-14 items-center gap-2 border-b border-border bg-background px-4 py-3">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="flex min-w-0 flex-1 items-center gap-4 text-left"
+        >
+          <span className="flex min-w-0 flex-1 flex-col gap-2">
+            <span className="truncate font-display text-group">{name}</span>
+            <span
+              role="progressbar"
+              aria-valuenow={done}
+              aria-valuemax={total}
+              aria-label={`${name} progress`}
+              className="h-[5px] overflow-hidden rounded-[9px] bg-surface2"
+            >
+              <span className="block h-full rounded-[9px] bg-primary transition-[width]" style={{ width: `${pct}%` }} />
+            </span>
+          </span>
+          <span data-num className="text-label font-bold text-muted-foreground tabular-nums">
+            <span className="text-foreground">{done}</span> / {total}
+          </span>
+          <ChevronUp className={cn("size-[22px] transition-transform", !open && "rotate-180")} aria-hidden />
+        </button>
+        {menu}
+      </div>
+      {open && <div>{children}</div>}
+    </section>
+  );
+}

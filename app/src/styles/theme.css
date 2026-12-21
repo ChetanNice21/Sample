@@ -1,0 +1,92 @@
+/* DoorDelee design tokens (docs/TOKENS.md). The single source of colours, fonts, radius and shadows.
+   Components never use raw hex. :root = light, .dark = dark. */
+@custom-variant dark (&:is(.dark *));
+
+:root, .light {
+  --dd-bg: #F6F1E7; --dd-surface: #FFFFFF; --dd-surface2: #EEE7D8; --dd-text: #17251D;
+  --dd-muted: #546055; --dd-border: #E0D7C4; --dd-primary: #0F5E3E; --dd-on-primary: #FFFFFF;
+  --dd-accent: #E39A1E; --dd-on-accent: #2B1B00; --dd-hero: #0F4A33; --dd-on-hero: #F6F1E7;
+  --dd-hero-muted: #B9D3C3; --dd-ring: #0F5E3E;
+  --dd-success: #0B6B3A; --dd-success-bg: #DDF1E4; --dd-warn: #7A4600; --dd-warn-bg: #FBE8BD;
+  --dd-danger: #A3261B; --dd-danger-bg: #FBE1DC; --dd-pending: #4F5A52; --dd-pending-bg: #E9E4D8;
+  --dd-shadow-toast: 0 6px 18px rgba(8, 20, 14, .18);
+  --radius: 12px;
+  color-scheme: light;
+
+  /* shadcn mapping */
+  --background: var(--dd-bg); --foreground: var(--dd-text);
+  --card: var(--dd-surface); --card-foreground: var(--dd-text);
+  --popover: var(--dd-surface); --popover-foreground: var(--dd-text);
+  --primary: var(--dd-primary); --primary-foreground: var(--dd-on-primary);
+  --secondary: var(--dd-surface2); --secondary-foreground: var(--dd-text);
+  --muted: var(--dd-surface2); --muted-foreground: var(--dd-muted);
+  --accent: var(--dd-surface2); --accent-foreground: var(--dd-text);
+  --destructive: var(--dd-danger); --border: var(--dd-border); --input: var(--dd-border);
+  --ring: var(--dd-ring);
+}
+
+.dark {
+  --dd-bg: #0C1812; --dd-surface: #13241B; --dd-surface2: #1A3025; --dd-text: #EAF1EA;
+  --dd-muted: #A5B8AA; --dd-border: #27402F; --dd-primary: #4FCB8E; --dd-on-primary: #05241A;
+  --dd-accent: #F2B84B; --dd-hero: #16402F; --dd-on-hero: #EAF1EA; --dd-hero-muted: #A5C9B4;
+  --dd-ring: #4FCB8E;
+  --dd-success: #74E0A6; --dd-success-bg: #12392A; --dd-warn: #F2B84B; --dd-warn-bg: #3A2D0F;
+  --dd-danger: #FF9C90; --dd-danger-bg: #40211D; --dd-pending: #B9C6BD; --dd-pending-bg: #223329;
+  --dd-shadow-toast: 0 6px 18px rgba(8, 20, 14, .22);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive); --color-border: var(--border);
+  --color-input: var(--input); --color-ring: var(--ring);
+  --color-surface: var(--dd-surface); --color-surface2: var(--dd-surface2);
+  --color-amber: var(--dd-accent); --color-on-amber: var(--dd-on-accent);
+  --color-hero: var(--dd-hero); --color-on-hero: var(--dd-on-hero); --color-hero-muted: var(--dd-hero-muted);
+  --color-success: var(--dd-success); --color-success-bg: var(--dd-success-bg);
+  --color-warn: var(--dd-warn); --color-warn-bg: var(--dd-warn-bg);
+  --color-danger: var(--dd-danger); --color-danger-bg: var(--dd-danger-bg);
+  --color-pending: var(--dd-pending); --color-pending-bg: var(--dd-pending-bg);
+
+  --font-display: "Baloo 2", "Noto Sans Devanagari", sans-serif;
+  --font-sans: "Noto Sans", "Noto Sans Devanagari", system-ui, sans-serif;
+
+  /* Type scale (size / line-height) */
+  --text-display: 36px; --text-display--line-height: 1.1;
+  --text-heading: 26px; --text-heading--line-height: 1.2;
+  --text-h2: 22px; --text-h2--line-height: 1.2;
+  --text-section: 20px; --text-section--line-height: 1.2;
+  --text-group: 19px; --text-group--line-height: 1.2;
+  --text-row: 17px; --text-row--line-height: 1.25;
+  --text-body: 16px; --text-body--line-height: 1.45;
+  --text-label: 15px; --text-label--line-height: 1.3;
+  --text-caption: 14px; --text-caption--line-height: 1.4;
+  --text-meta: 13px; --text-meta--line-height: 1.2;
+  --text-amount-hero: 32px; --text-amount-hero--line-height: 1.1;
+  --text-amount: 30px; --text-amount--line-height: 1.1;
+  --text-delta: 24px; --text-delta--line-height: 1.1;
+  --text-qty: 22px; --text-qty--line-height: 1;
+
+  --radius-sm: 9px; --radius-md: 10px; --radius-lg: 12px; --radius-xl: 14px;
+  --radius-field: 10px; --radius-btn: 12px; --radius-card: 14px; --radius-empty: 16px;
+  --radius-hero: 20px; --radius-sheet: 24px;
+  --shadow-toast: var(--dd-shadow-toast);
+}
+
+@layer base {
+  * { @apply border-border; }
+  html { -webkit-tap-highlight-color: transparent; }
+  body {
+    @apply bg-background text-foreground font-sans text-body antialiased;
+    min-height: 100dvh;
+  }
+  h1, h2, h3, .font-display { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.005em; }
+  :focus-visible { outline: 3px solid var(--dd-success-bg); outline-offset: 0; }
+  .tabular, [data-num] { font-variant-numeric: tabular-nums; }
+}

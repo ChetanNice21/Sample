@@ -1,0 +1,33 @@
+{
+  "name": "doordelee",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "app",
+    "functions"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w app",
+    "build": "npm run build -w app && npm run build -w functions",
+    "lint": "eslint .",
+    "typecheck": "tsc -p shared && tsc -p app && tsc -p functions --noEmit && tsc -p tests",
+    "test": "vitest run --project shared",
+    "emulators": "firebase emulators:start --project demo-doordelee --import emulator-data --export-on-exit",
+    "test:rules": "firebase emulators:exec --project demo-doordelee --only firestore,storage \"vitest run --project rules\""
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@firebase/rules-unit-testing": "6.0.0",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.8",
+    "firebase": "13.5.1",
+    "firebase-tools": "16.0.1",
+    "globals": "17.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  }
+}
