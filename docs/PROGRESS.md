@@ -74,7 +74,7 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 | P2 Step 8: wrap-up: global offline banner, error states with retry (owner shell, setup, staff), meta description, README, Phase 1 gaps list, Lighthouse and bundle check | 22001d2 |
 
 | Phase 2 Step 1: free-plan budget (docs/FREE_PLAN_BUDGET.md, Spark limits quoted), customer/billing lists read only the loaded page, cached reads, sheet build once a day, bounded pauses query, fewer summary writes, PAID_FEATURES and RULES_TO_PASTE | d5c88a1 |
-| Phase 2 Step 2: ledger billing and dues (shared `ledger.ts`, dues cache, month close with stored bills, record payment D3, due or correction, statement, "Dues pending" and "Due 2+ months" server filters, dashboard aggregations, Items and rates S2 with rate history and day rates, rules for ledger/bills/rates) | (this commit) |
+| Phase 2 Step 2: ledger billing and dues (shared `ledger.ts`, dues cache, month close with stored bills, record payment D3, due or correction, statement, "Dues pending" and "Due 2+ months" server filters, dashboard aggregations, Items and rates S2 with rate history and day rates, rules for ledger/bills/rates) | 3999030 |
 Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared unit tests), `npm run test:rules` (CI only), `npm run emulators`, `npm run icons -w app` (regenerate PWA icons from assets/brand).
 
 ## 3. Next
