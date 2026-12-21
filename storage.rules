@@ -1,0 +1,26 @@
+rules_version = '2';
+
+// Backups: owner only (written by functions). Offer images and logos: owner writes, members read.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function biz(bid) { return firestore.get(/databases/(default)/documents/businesses/$(bid)); }
+    function isOwner(bid) { return signedIn() && biz(bid).data.ownerUid == request.auth.uid; }
+    function isMember(bid) {
+      return isOwner(bid)
+        || firestore.exists(/databases/(default)/documents/businesses/$(bid)/members/$(request.auth.uid))
+        || firestore.exists(/databases/(default)/documents/users/$(request.auth.uid)/links/$(bid));
+    }
+    function isImage() { return request.resource.contentType.matches('image/.*') && request.resource.size < 2 * 1024 * 1024; }
+
+    match /backups/{bid}/{rest=**} {
+      allow read: if isOwner(bid);
+      allow write: if false;
+    }
+    match /public/{bid}/{rest=**} {
+      allow read: if signedIn() && isMember(bid);
+      allow write: if isOwner(bid) && isImage();
+    }
+    match /{rest=**} { allow read, write: if false; }
+  }
+}

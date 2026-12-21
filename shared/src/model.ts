@@ -20,6 +20,7 @@ export interface Member {
   areaIds: string[];
   status: "active" | "invited" | "removed";
   name?: string;
+  businessName?: string;
 }
 
 /** A customer's link to one vendor. Lives at users/{uid}/links/{businessId}, written only by functions. */

@@ -1,0 +1,179 @@
+rules_version = '2';
+
+// DoorDelee security rules. See docs/PLAN.md §4.
+// - Every vendor is a separate business: all data lives under businesses/{bid} and carries businessId == bid.
+// - Owner: their own business only. Ledger and rates are create-only; changeLog, bills, backups and
+//   dailySummaries are written by functions.
+// - Staff: deliveries in their assigned areas, status fields only; no customers, rates, ledger or bills.
+// - Customer: only docs whose customerUid is theirs, plus public info of vendors they are linked to.
+// Tests: tests/rules/firestore.test.ts (run with `npm run test:rules`).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function bizPath(bid) { return /databases/$(database)/documents/businesses/$(bid); }
+    function memberPath(bid) { return /databases/$(database)/documents/businesses/$(bid)/members/$(me()); }
+    function linkPath(bid) { return /databases/$(database)/documents/users/$(me())/links/$(bid); }
+
+    function isOwner(bid) { return signedIn() && get(bizPath(bid)).data.ownerUid == me(); }
+    function isStaff(bid) {
+      return signedIn() && exists(memberPath(bid))
+        && get(memberPath(bid)).data.role == 'staff'
+        && get(memberPath(bid)).data.status == 'active';
+    }
+    function staffAreas(bid) { return get(memberPath(bid)).data.areaIds; }
+    function isLinked(bid) { return signedIn() && exists(linkPath(bid)); }
+
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // New docs carry the business they live in; updates may never move a doc to another business.
+    function inBusiness(bid) {
+      return request.resource.data.businessId == bid
+        && (resource == null || resource.data.businessId == bid);
+    }
+    // Client clocks may be off, and offline writes reach the server late: allow past times, not the future.
+    function notFuture(t) { return t is timestamp && t <= request.time + duration.value(10, 'm'); }
+
+    // ---------- Users ----------
+    match /users/{userId} {
+      allow read: if signedIn() && me() == userId;
+      // phoneVerified is set only by functions from the auth token (OTP sign-in).
+      allow create: if signedIn() && me() == userId && request.resource.data.get('phoneVerified', false) == false;
+      allow update: if signedIn() && me() == userId
+        && request.resource.data.get('phoneVerified', false) == resource.data.get('phoneVerified', false);
+      allow delete: if false;
+
+      // A customer's link to a vendor. Written only by the join / auto-link functions.
+      match /links/{bid} {
+        allow read: if signedIn() && me() == userId;
+        allow write: if false;
+      }
+    }
+
+    // Function-only collections.
+    match /joinCodes/{code} { allow read, write: if false; }
+    match /rateLimits/{id} { allow read, write: if false; }
+
+    // ---------- Collection-group reads for customers and members ----------
+    // These also cover the same docs read directly under businesses/{bid}.
+    function ownRecord() { return signedIn() && resource.data.customerUid == me(); }
+    match /{path=**}/deliveries/{id} { allow read: if ownRecord(); }
+    match /{path=**}/plans/{id} { allow read: if ownRecord(); }
+    match /{path=**}/orderChanges/{id} { allow read: if ownRecord(); }
+    match /{path=**}/pauses/{id} { allow read: if ownRecord(); }
+    match /{path=**}/ledger/{id} { allow read: if ownRecord(); }
+    match /{path=**}/bills/{id} { allow read: if ownRecord(); }
+    match /{path=**}/paymentClaims/{id} { allow read: if ownRecord(); }
+    match /{path=**}/notifications/{id} { allow read: if signedIn() && resource.data.toUid == me(); }
+    // Lets a signed-in user find the businesses they own or work for.
+    match /{path=**}/members/{mid} { allow read: if signedIn() && resource.data.uid == me(); }
+
+    // ---------- Businesses ----------
+    match /businesses/{bid} {
+      allow read: if isOwner(bid);
+      // Created together with the owner's members/{uid} doc in one batch.
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == me()
+        && request.resource.data.businessId == bid
+        && getAfter(memberPath(bid)).data.role == 'owner';
+      allow update: if isOwner(bid)
+        && !changed().hasAny(['ownerUid', 'businessId']);
+      allow delete: if false;
+
+      // Owner reads everything in their business, at any depth.
+      match /{document=**} {
+        allow read: if isOwner(bid);
+      }
+
+      // Plain owner-managed collections.
+      function ownerManaged(coll) {
+        return coll in ['items', 'itemCosts', 'areas', 'customers', 'plans', 'orderChanges', 'pauses', 'holidays', 'offers'];
+      }
+      match /{coll}/{docId} {
+        allow create, update: if ownerManaged(coll) && isOwner(bid) && inBusiness(bid);
+        allow delete: if ownerManaged(coll) && isOwner(bid);
+      }
+
+      match /public/{docId} {
+        allow read: if isOwner(bid) || isStaff(bid) || isLinked(bid);
+        allow write: if isOwner(bid) && inBusiness(bid);
+      }
+
+      match /members/{mid} {
+        allow read: if isOwner(bid) || (signedIn() && mid == me());
+        // The owner's own member doc, created in the same batch as the business.
+        allow create: if signedIn() && mid == me()
+          && getAfter(bizPath(bid)).data.ownerUid == me()
+          && request.resource.data.role == 'owner'
+          && request.resource.data.uid == me()
+          && request.resource.data.businessId == bid;
+        // Owners manage staff; staff join through the redeemJoinCode function.
+        allow update: if isOwner(bid) && mid != me() && inBusiness(bid)
+          && request.resource.data.role == 'staff' && request.resource.data.uid == mid;
+        allow delete: if isOwner(bid) && mid != me();
+      }
+
+      match /items/{id} { allow read: if isStaff(bid) || isLinked(bid); }
+      match /areas/{id} { allow read: if isStaff(bid); }
+      // Current rates are visible to linked customers. Purchase cost (itemCosts) never is.
+      match /rates/{id} {
+        allow read: if isLinked(bid);
+        allow create: if isOwner(bid) && inBusiness(bid) && request.resource.data.amount is int;
+        allow update, delete: if false;
+      }
+      match /customers/{id} {
+        allow read: if signedIn() && resource.data.get('linkedUid', null) == me();
+      }
+
+      // ---------- Deliveries: one record per customer per day ----------
+      match /deliveries/{id} {
+        allow read: if isStaff(bid) && resource.data.areaId in staffAreas(bid);
+        allow create, update: if isOwner(bid) && inBusiness(bid)
+          && (!('markedAt' in request.resource.data) || request.resource.data.markedAt == null
+              || notFuture(request.resource.data.markedAt));
+        allow delete: if false;
+        // Staff mark delivered / not delivered / back to pending (undo), only their own marks.
+        allow update: if isStaff(bid)
+          && resource.data.areaId in staffAreas(bid)
+          && changed().hasOnly(['status', 'reason', 'note', 'markedBy', 'markedAt'])
+          && request.resource.data.status in ['delivered', 'notDelivered', 'pending']
+          && request.resource.data.markedBy == me()
+          && notFuture(request.resource.data.markedAt)
+          && (resource.data.status == 'pending' || resource.data.markedBy == me());
+      }
+
+      // ---------- Money: append-only ledger ----------
+      match /ledger/{id} {
+        allow create: if isOwner(bid) && inBusiness(bid)
+          && request.resource.data.amountPaise is int
+          && request.resource.data.type in ['bill', 'payment', 'openingDue', 'adjustment', 'reversal']
+          && request.resource.data.createdBy == me();
+        allow update, delete: if false;
+      }
+      // Bills are snapshots written by functions; the owner only records when they were sent.
+      match /bills/{id} {
+        allow update: if isOwner(bid) && changed().hasOnly(['sentAt']);
+        allow create, delete: if false;
+      }
+      match /paymentClaims/{id} {
+        allow create: if isLinked(bid) && inBusiness(bid)
+          && request.resource.data.customerUid == me()
+          && request.resource.data.customerId == get(linkPath(bid)).data.customerId
+          && request.resource.data.status == 'claimed'
+          && request.resource.data.amountPaise is int
+          && request.resource.data.amountPaise > 0;
+        allow update: if isOwner(bid)
+          && resource.data.status == 'claimed'
+          && changed().hasOnly(['status', 'decidedAt', 'decidedBy', 'rejectReason'])
+          && request.resource.data.status in ['confirmed', 'rejected']
+          && request.resource.data.decidedBy == me();
+        allow delete: if false;
+      }
+      match /notifications/{id} {
+        allow update: if signedIn() && resource.data.toUid == me() && changed().hasOnly(['read']);
+      }
+
+      // changeLog, dailySummaries, backups, joinRequests: function-written, owner-read (above).
+    }
+  }
+}

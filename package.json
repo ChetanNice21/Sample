@@ -13,7 +13,7 @@
     "lint": "eslint .",
     "typecheck": "tsc -p shared && tsc -p app && tsc -p functions --noEmit && tsc -p tests",
     "test": "vitest run --project shared",
-    "emulators": "firebase emulators:start --project demo-doordelee --import emulator-data --export-on-exit",
+    "emulators": "firebase emulators:start --project demo-doordelee",
     "test:rules": "firebase emulators:exec --project demo-doordelee --only firestore,storage \"vitest run --project rules\""
   },
   "devDependencies": {
