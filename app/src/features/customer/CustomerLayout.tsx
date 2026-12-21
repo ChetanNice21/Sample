@@ -1,6 +1,7 @@
 import { CalendarDays, House, Receipt, User, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, NavLink, Outlet, useSearchParams } from "react-router";
+import { OfflineBanner } from "@/components/app/OfflineBanner";
 import { BrandLockup } from "@/components/app/BrandLockup";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import { useAuth } from "@/lib/auth-context";
@@ -67,9 +68,12 @@ export function CustomerFrame({ state }: { state: CustomerState }) {
             <p className="mt-auto text-caption text-muted-foreground">{name} · Customer</p>
           </aside>
         )}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <OfflineBanner />
         <main className={cn("mx-auto flex w-full min-w-0 flex-1 flex-col gap-4 px-4 pt-4", desktop ? "max-w-[1240px] px-10 pt-10 pb-10" : "max-w-[640px] pb-24")}>
           <Outlet />
         </main>
+        </div>
         {!desktop && (
           <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-background px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]">
             {TABS.map((t) => (

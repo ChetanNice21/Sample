@@ -1,3 +1,5 @@
+import { EmptyState } from "@/components/app/EmptyState";
+import { Button } from "@/components/ui/button";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,7 +39,8 @@ function Wizard() {
   const { user, memberships } = useAuth();
   const navigate = useNavigate();
   const [data, setData] = useState<SetupData | null>(null);
-  const [state, setState] = useState<"loading" | "ready" | "missing">(bid ? "loading" : "ready");
+  const [state, setState] = useState<"loading" | "ready" | "missing" | "error">(bid ? "loading" : "ready");
+  const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
   const nextRef = useRef<() => boolean | Promise<boolean>>(() => true);
   const register = useCallback((fn: () => boolean | Promise<boolean>) => void (nextRef.current = fn), []);
@@ -52,11 +55,11 @@ function Wizard() {
         setData(d);
         setState(d ? "ready" : "missing");
       })
-      .catch(() => live && setState("missing"));
+      .catch(() => live && setState("error"));
     return () => {
       live = false;
     };
-  }, [bid]);
+  }, [bid, tries]);
 
   const patch = useCallback((p: SetupPatch) => {
     setData((d) => (d ? { ...d, ...p, business: { ...d.business, ...p.business } } : d));
@@ -69,6 +72,7 @@ function Wizard() {
     const owned = memberships.find((m) => m.role === "owner" && !(m as { demo?: boolean }).demo);
     if (owned) return <Navigate to={path(owned.businessId, 1)} replace />;
   }
+  if (state === "error") return <div className="mx-auto max-w-[480px] p-6"><EmptyState title="Could not load your setup" body="Check your connection and try again." action={<Button onClick={() => { setState("loading"); setTries((n) => n + 1); }}>Try again</Button>} /></div>;
   if (state === "missing") return <Navigate to="/o/setup" replace />;
   if (bid && (state === "loading" || !data)) {
     return (

@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { BrandLockup } from "@/components/app/BrandLockup";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { DemoBanner } from "@/components/app/DemoBanner";
+import { EmptyState } from "@/components/app/EmptyState";
+import { OfflineBanner } from "@/components/app/OfflineBanner";
 import { Button } from "@/components/ui/button";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import { db } from "@/lib/firebase";
@@ -52,15 +54,20 @@ export default function OwnerLayout() {
   const [base, setBase] = useState<OwnerBase | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   const refresh = useCallback(() => void loadBase(bid).then(setBase), [bid]);
   useEffect(() => {
     let live = true;
-    void loadBase(bid).then((b) => live && setBase(b));
+    loadBase(bid)
+      .then((b) => live && setBase(b))
+      .catch(() => live && setFailed(true));
     return () => {
       live = false;
     };
-  }, [bid]);
+  }, [bid, tries]);
 
+  if (failed && !base) return <div className="p-6"><EmptyState title="Could not open your business" body="Check your connection and try again." action={<Button onClick={() => { setFailed(false); setTries((n) => n + 1); }}>Try again</Button>} /></div>;
   if (!base) return <div className="p-6 text-muted-foreground" aria-busy>Loading…</div>;
 
   const remove = async () => {
@@ -111,6 +118,7 @@ export default function OwnerLayout() {
           </aside>
         )}
         <div className="flex min-w-0 flex-1 flex-col">
+          <OfflineBanner />
           <main className={cn("mx-auto flex w-full flex-1 flex-col gap-4 px-4 pt-4", desktop ? "max-w-[1240px] px-10 pt-8 pb-10" : "max-w-[640px] pb-24")}>
             {banners}
             <Outlet />

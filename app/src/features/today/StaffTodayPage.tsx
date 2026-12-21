@@ -1,3 +1,4 @@
+import { OfflineBanner } from "@/components/app/OfflineBanner";
 import { type Area, type NotDeliveredReason } from "@doordelee/shared";
 import { format, parseISO } from "date-fns";
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
@@ -67,6 +68,7 @@ export default function StaffTodayPage() {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[560px] flex-col gap-4 pb-10">
+      <OfflineBanner />
       <div role="note" className="flex items-start gap-2.5 bg-warn-bg px-4 py-3 text-label font-semibold text-warn">
         <Lock className="mt-0.5 size-5 shrink-0" aria-hidden />
         Helper view. You see only your route. No rates, dues or earnings.
