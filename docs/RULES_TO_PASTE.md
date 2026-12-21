@@ -1,17 +1,589 @@
-# Rules and indexes to paste (running list)
+# Rules and indexes to paste (final list after Phase 2)
 
-Every change to `firestore.rules` or `firestore.indexes.json` in Phase 2, newest last. The user publishes by pasting
-`firestore.rules` into the Firebase console (Firestore > Rules) and creating indexes by hand (Firestore > Indexes).
-`firestore.rules` and `firestore.indexes.json` in git are the source of truth: always paste the whole current file.
+One clean list for the Firebase console. **Last changed: Phase 2 Step 8** (credit-the-day freeze). This replaces the
+step-by-step running list (Phase 2 Steps 1-7); git history has it.
 
-Still unpasted from Phase 1 (see PROGRESS.md): rules changes from Prompt 2 Steps 3, 5, 5 review and 6.
+`firestore.rules` and `firestore.indexes.json` in git are the source of truth. The copy below is the same file at the
+time of writing; if they ever differ, paste the file. No Firebase CLI login is used: everything is pasted or clicked.
 
-| Phase 2 step | Rules change | Index change | Why |
-|---|---|---|---|
-| 1 Free-plan budget | None | None | New queries use only single-field indexes (`customerId in [...]` on ledger and plans, `to >=` on pauses), which Firestore creates automatically |
-| 2 Ledger billing and dues | **Changed. Paste the whole `firestore.rules` again.** (1) `ledger` create now checks every entry: `amountPaise` a non-zero int, `period` is "before" or YYYY-MM, payments negative, bills and opening dues positive, note ≤ 300 chars; a `bill` entry must have id `bill_{customerId}_{period}` and its bill doc must exist after the batch. (2) `bills` create is now allowed for the owner (was function-only): id `{customerId}_{month}`, `ledgerEntryId` = `bill_` + id, `charges` > 0 and equal to that ledger entry's amount (getAfter). (3) `rates` create: `amount` ≥ 0, `effectiveFrom` a string, optional `weekdays` (list of 1-7) and `cleared` (bool) for day-specific rates. Customer docs carry the new dues cache (`dues`, `duePaise`, `dueSince`); no rule change was needed for that (owner-managed as before). | None. New queries use single-field indexes (`customers.duePaise`, `customers.dueSince`, `bills.month`, `deliveries.date` range) and one two-equality query (`ledger` type == payment and period == month), which Firestore serves by merging single-field indexes | Month close without Cloud Functions writes bills from the owner's device; the rules pair each bill with exactly one ledger entry so a month can be billed only once per customer. Day-specific rates (Sunday newspaper) |
-| 3 UPI payments and claims | **Changed. Paste the whole `firestore.rules` again.** (1) `paymentClaims` create (customer): only the linked customer for their own record, fixed keys, `status` claimed, `amountPaise` int 1..10,00,00,000, `paidOn` a day, `createdAt` = server time, UTR `^[A-Z0-9]{6,35}$` or null, and the id must be `{customerId}_u{UTR}` or `{customerId}_{paidOn}_{amountPaise}` (so a replay is the same doc). A customer may re-send only a claim the owner rejected. (2) Owner confirm: only from claimed, only `status`/`confirmedPaise`/`ledgerEntryId`/`decidedAt`/`decidedBy`, `ledgerEntryId` = `pay_{id}` and that ledger entry must exist after the batch with `claimId` = id. Owner reject: only from claimed, optional `rejectReason` ≤ 200, no money fields. (3) `ledger` create: an entry with `claimId` must have id `pay_{claimId}`, type payment, and the claim (after the batch) confirmed for the same customer with `confirmedPaise` = −amount. Customers still cannot write the ledger. | **New composite index (create by hand, Firestore > Indexes > Composite):** collection `paymentClaims`, scope Collection, fields `customerUid` Ascending, `createdAt` Descending. Used by the customer's "Your recent payments" list (without it that list stays empty; paying still works). The owner's pending list uses only `status ==` (no index) | "I have paid" claims and owner confirmation without Cloud Functions; no double counting from double taps, offline replays or two owner devices |
-| 4 Bills and sending | None | None | `sentAt` on bills was already allowed for the owner (Step 2 rules), customers already read their own bills (`customerUid`), and the new queries use `bills.month ==` and `documentId() in [...]` (single-field, automatic). Nothing to paste for this step |
-| 5 Schedules, holidays, plan change, Not received | **Changed. Paste the whole `firestore.rules` again.** (1) `pauses` create: at most 90 days, from and to included (`to - from <= 89` days; the app's 90-day check stays). Customers could already cancel a pause before it starts (cutoff of its first day). (2) `plans`: a linked customer may create or update a plan doc `{customerId}_{from}` with `by: "customer"` (fixed keys, 1-10 lines, schedule kind in the four kinds) only before the cutoff of `from` (same IST `cutoffOpen` as order changes), and delete it before it starts; owner writes are unchanged. (3) New `oneTimeOrders` (id `{date}_{customerId}_{itemId}_{packSizeId}`): the linked customer creates, changes (1-20 packs) or deletes before the cutoff of the day; owner reads. (4) New `complaints` (id `{date}_{customerId}`): the linked customer creates once (reason from the four, note ≤ 200, `createdAt` = server time, a delivery doc must exist, day started in IST and ≤ 31 days old); the owner moves it open to resolved once, either dismissed or credited, and a credit must come with ledger entry `credit_{id}` for exactly that amount in the same batch. (5) `ledger` create: an entry with `complaintId` must be id `credit_{complaintId}`, a negative adjustment for the same customer, matching the resolved complaint (getAfter). (6) `holidays`: linked customers may now read them (owner write was already allowed); collection-group reads added for `complaints` and `oneTimeOrders` (`customerUid == me`). | None. New queries: `complaints.status ==`, `holidays.date >=` (+ `orderBy date`), `holidays.date ==`, `oneTimeOrders.date ==` and `customerUid ==`: all single-field, automatic | Pause limit moves into the rules. Customer plan change and one-time orders reuse the order-change cutoff. Not received flow with an idempotent credit in the ledger. Holidays and out of stock reach customers' calendars |
-| 6 Offers (in-app, no push) | **Changed. Paste the whole `firestore.rules` again.** (1) `offers` leaves the plain owner-managed list and gets its own checks: owner create/update needs `title` 1-80, `message` ≤ 500, `offerText` ≤ 80, `color` and `icon` from fixed lists, `startsAt` a timestamp, `validTill` a day, `audience.kind` all/areas/items, `reach` an int; delete by the owner. (2) Linked customers may read an offer only when `startsAt <= request.time` (server time), so a scheduled offer cannot be read early; the app queries with `startsAt <= now`. The audience (all, societies, items) is applied by the customer app, not by the rules. (3) New `offers/{id}/views/{customerId}`: the linked customer creates it once for themselves (keys fixed, `seenAt` = server time, offer must have started), and may later flip `ordered` false to true once; nobody else writes it. The owner counts these docs. | None. Customer query: `offers` with `startsAt <=` + `orderBy startsAt desc` (single field, automatic). Owner: `views` count queries and `ordered ==` count (single field, automatic) | Offers with a scheduled start enforced in the rules, and results without a shared counter |
-| 7 Backup and restore (Google Drive, no Functions/Storage) | None | None | Backups only read; the business doc gets `lastBackupAt`, `lastBackupId`, `lastBackupFileId`, `lastBackupReads`, `lastBackupKind`, `backupOnOpen`, `lastRestoreAt` (owner update was already allowed for any field except `ownerUid`, `businessId`, `demo`). Restore writes only what the current rules allow: owner-managed collections by set, deliveries keep `builtAt`, ledger/bills/rates create-only (bill and its `bill_` entry in one batch, claim and complaint pairings kept only when the paired record is there), customers' own records not written. New backup queries are single-field ranges (`deliveries.builtAt/markedAt/editedAt`, `ledger.createdAt`, `bills.createdAt/sentAt`, `paymentClaims` and `complaints` `createdAt/decidedAt`, `date` on orderChanges, oneTimeOrders, dailySummaries) plus count aggregations: automatic indexes. Nothing to paste for this step |
+## Do this, in order
+
+1. **Rules:** Firebase console > Firestore Database > Rules. Select all, paste the whole block in section "The full
+   rules" below (or the whole `firestore.rules` file), click **Publish**. This one paste covers every unpasted change
+   (Prompt 2 Steps 3, 5, 5 review and 6, and Phase 2 Steps 2, 3, 5, 6 and 8).
+2. **Composite indexes:** Firestore Database > Indexes > Composite > Create index. One at a time, exactly as listed:
+
+   | # | Collection ID | Query scope | Fields (in this order) | Needed by | Required? |
+   |---|---|---|---|---|---|
+   | 1 | `deliveries` | Collection group | `customerUid` Ascending, `date` Descending | Customer app: Home, Calendar, Bills (the customer's deliveries across vendors) | **Yes** (without it the customer sees no deliveries) |
+   | 2 | `paymentClaims` | Collection | `customerUid` Ascending, `createdAt` Descending | Customer "Your recent payments" list | **Yes** (without it that list stays empty; paying still works) |
+   | 3 | `deliveries` | Collection | `date` Ascending, `areaId` Ascending, `routeOrder` Ascending | Kept for route-ordered day queries (staff route) | Optional: create it if the console or an error message asks for it |
+   | 4 | `ledger` | Collection | `customerId` Ascending, `createdAt` Descending | Kept for a dated customer statement | Optional: no current query needs it |
+
+3. **Single-field exemptions:** Firestore Database > Indexes > Single field > Add exemption.
+
+   | # | Collection ID | Field | Setting | Needed by | Required? |
+   |---|---|---|---|---|---|
+   | 5 | `members` | `uid` | Collection group scope: Ascending **enabled** | Finding the businesses a user owns or works for, on every sign-in | **Yes** |
+   | 6 | `customers` | `phone` | Collection group scope: Ascending enabled | Auto-link by verified phone (phone OTP, switched off) | No, only when phone OTP is turned on (LATER 6) |
+
+   Every other query in the app uses automatic single-field indexes (equality, one range, or two equalities merged),
+   so nothing else is created by hand. If the browser console ever shows "The query requires an index" with a link,
+   open the link: it creates the right index in one click.
+
+4. Wait until the indexes show **Enabled** (a few minutes), then reload the app.
+
+## What the rules do (summary)
+
+- **Vendor isolation:** all data lives under `businesses/{bid}` with `businessId == bid` on every write; only that
+  business's owner reads or writes it. Staff and customers get narrow, listed exceptions only.
+- **Staff:** read the day's deliveries in their assigned areas; change only status, reason, note, markedBy, markedAt,
+  only on the delivery's own IST day (offline marks up to 3 days late), only their own marks; never customers, rates,
+  ledger or bills; never a day the owner credited.
+- **Customers (linked by owner approval):** read only records stamped with their uid; write order changes, pauses
+  (max 90 days), plan changes and one-time orders before the vendor's IST cutoff; payment claims with deterministic ids
+  (create once, re-send only after a rejection); one Not received complaint per delivery day (day started, ≤ 31 days);
+  offer views (once, `ordered` flips once); read offers only once `startsAt` has passed (server time).
+- **Money:** ledger, bills and rates are create-only. A bill entry is paired with its bill doc (one per customer per
+  month); a claim payment `pay_{claimId}` with the confirmed claim; a complaint credit `credit_{id}` with the resolved
+  complaint **and with the day's delivery, which must be marked delivered and is then frozen** (Step 8, LATER 36c).
+  The only later change allowed on ledger and bills: the one-time `customerUid` stamp (and `sentAt` on bills).
+- **Sample data:** only a `demo: true` business can be deleted (with everything under it).
+- **Backup and restore** need no extra rules: backups only read; restore writes only what the rules above allow.
+
+## Phase 2 changes in one table (for reference)
+
+| Step | Rules | Indexes |
+|---|---|---|
+| 1 Free-plan budget | None | None |
+| 2 Ledger billing and dues | Ledger entry checks; owner creates bills paired with `bill_` entries; rates with `weekdays`/`cleared` | None |
+| 3 UPI payments and claims | `paymentClaims` create/re-send/confirm/reject; `pay_{claimId}` pairing | #2 `paymentClaims` |
+| 4 Bills and sending | None | None |
+| 5 Schedules, holidays, Not received | 90-day pauses; customer plans and one-time orders before cutoff; complaints and `credit_` pairing; customers read holidays | None |
+| 6 Offers | Offer field checks; customers read started offers only; `views` | None |
+| 7 Backup and restore | None | None |
+| 8 Review | Credit the day needs the delivery marked delivered and stamped `creditId` in the same batch; a credited delivery's status, lines and extras are frozen for owner and staff | None (the customer deliveries query now orders `date` descending to match index #1 exactly) |
+
+## The full rules
+
+```
+rules_version = '2';
+
+// DoorDelee security rules. See docs/PLAN.md §4.
+// - Every vendor is a separate business: all data lives under businesses/{bid} and carries businessId == bid.
+// - Owner: their own business only. Ledger, rates and bills are create-only (bills: month close on the owner's
+//   device, paired with their ledger entry); changeLog and backups are written by functions later.
+// - Staff: deliveries in their assigned areas, status fields only; no customers, rates, ledger or bills.
+// - Customer: only docs whose customerUid is theirs, plus public info of vendors they are linked to.
+// - Joining (Phase 1, no Cloud Functions): look up joinCodes/{code} by get, write a join request,
+//   the owner approves it in one batch (customer + link, or staff member doc).
+// Tests: tests/rules/firestore.test.ts (run with `npm run test:rules`).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function bizPath(bid) { return /databases/$(database)/documents/businesses/$(bid); }
+    function memberPath(bid) { return /databases/$(database)/documents/businesses/$(bid)/members/$(me()); }
+    function linkPath(bid) { return /databases/$(database)/documents/users/$(me())/links/$(bid); }
+
+    function isOwner(bid) { return signedIn() && get(bizPath(bid)).data.ownerUid == me(); }
+    function isStaff(bid) {
+      return signedIn() && exists(memberPath(bid))
+        && get(memberPath(bid)).data.role == 'staff'
+        && get(memberPath(bid)).data.status == 'active';
+    }
+    function staffAreas(bid) { return get(memberPath(bid)).data.areaIds; }
+    // Sample ("Try with sample data") businesses carry demo: true from creation. Only they may be deleted.
+    function isDemo(bid) { return get(bizPath(bid)).data.get('demo', false) == true; }
+    function isLinked(bid) { return signedIn() && exists(linkPath(bid)); }
+
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    // New docs carry the business they live in; updates may never move a doc to another business.
+    function inBusiness(bid) {
+      return request.resource.data.businessId == bid
+        && (resource == null || resource.data.businessId == bid);
+    }
+    // Client clocks may be off, and offline writes reach the server late: allow past times, not the future.
+    function notFuture(t) { return t is timestamp && t <= request.time + duration.value(10, 'm'); }
+
+    // Join requests: businesses/{bid}/joinRequests/{uid}, one per user per business.
+    function requestPath(bid, uid) { return /databases/$(database)/documents/businesses/$(bid)/joinRequests/$(uid); }
+    // The owner's approval batch: the request is approved (after this write) for this user and kind.
+    function approvedAfter(bid, uid, kind) {
+      let r = getAfter(requestPath(bid, uid)).data;
+      return r.status == 'approved' && r.uid == uid && r.kind == kind;
+    }
+
+    // ---------- Users ----------
+    match /users/{userId} {
+      allow read: if signedIn() && me() == userId;
+      // Created by the client after sign-in. phoneVerified can only ever be set by a server
+      // (OTP sign-in, Phase 2+), never by the client.
+      allow create: if signedIn() && me() == userId && request.resource.data.get('phoneVerified', false) == false;
+      allow update: if signedIn() && me() == userId
+        && request.resource.data.get('phoneVerified', false) == resource.data.get('phoneVerified', false);
+      allow delete: if false;
+
+      // A customer's link to a vendor. Created by that vendor's owner when approving the
+      // user's join request, in the same batch. The user cannot link themselves.
+      match /links/{bid} {
+        allow read: if signedIn() && me() == userId;
+        allow create: if isOwner(bid)
+          && approvedAfter(bid, userId, 'customer')
+          && request.resource.data.businessId == bid
+          && request.resource.data.customerId == getAfter(requestPath(bid, userId)).data.customerId;
+        allow update, delete: if false;
+      }
+    }
+
+    // Join codes: any signed-in user may look one up by its exact code (get), never list them.
+    // The doc carries the vendor name and the areas list the join form (X1) needs.
+    match /joinCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if code.matches('^[0-9]{6}$')
+        && isOwner(request.resource.data.businessId)
+        && request.resource.data.createdBy == me()
+        && request.resource.data.kind in ['customer', 'staff']
+        && request.resource.data.active == true
+        && (request.resource.data.expiresAt == null || request.resource.data.expiresAt is timestamp);
+      allow update: if isOwner(resource.data.businessId)
+        && changed().hasOnly(['active', 'areas', 'businessName', 'expiresAt']);
+      allow delete: if isOwner(resource.data.businessId);
+    }
+    // Phase 2 functions only.
+    match /rateLimits/{id} { allow read, write: if false; }
+
+    // ---------- Collection-group reads for customers and members ----------
+    // These also cover the same docs read directly under businesses/{bid}.
+    function ownRecord() { return signedIn() && resource.data.customerUid == me(); }
+    match /{path=**}/deliveries/{id} { allow read: if ownRecord(); }
+    match /{path=**}/plans/{id} { allow read: if ownRecord(); }
+    match /{path=**}/orderChanges/{id} { allow read: if ownRecord(); }
+    match /{path=**}/pauses/{id} { allow read: if ownRecord(); }
+    match /{path=**}/ledger/{id} { allow read: if ownRecord(); }
+    match /{path=**}/bills/{id} { allow read: if ownRecord(); }
+    match /{path=**}/paymentClaims/{id} { allow read: if ownRecord(); }
+    match /{path=**}/complaints/{id} { allow read: if ownRecord(); }
+    match /{path=**}/oneTimeOrders/{id} { allow read: if ownRecord(); }
+    match /{path=**}/notifications/{id} { allow read: if signedIn() && resource.data.toUid == me(); }
+    // Lets a signed-in user find the businesses they own or work for.
+    match /{path=**}/members/{mid} { allow read: if signedIn() && resource.data.uid == me(); }
+
+    // ---------- Businesses ----------
+    match /businesses/{bid} {
+      allow read: if isOwner(bid);
+      // Created together with the owner's members/{uid} doc in one batch.
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == me()
+        && request.resource.data.businessId == bid
+        && getAfter(memberPath(bid)).data.role == 'owner';
+      allow update: if isOwner(bid)
+        && !changed().hasAny(['ownerUid', 'businessId', 'demo']);
+      allow delete: if isOwner(bid) && isDemo(bid);
+
+      // Owner reads everything in their business, at any depth. A sample business can also be
+      // deleted whole (ledger, rates and the rest included); a real one never can.
+      match /{document=**} {
+        allow read: if isOwner(bid);
+        allow delete: if isOwner(bid) && isDemo(bid);
+      }
+
+      // Plain owner-managed collections.
+      function ownerManaged(coll) {
+        return coll in ['items', 'itemCosts', 'areas', 'customers', 'plans', 'orderChanges', 'pauses', 'holidays', 'dailySummaries'];
+      }
+      match /{coll}/{docId} {
+        allow create, update: if ownerManaged(coll) && isOwner(bid) && inBusiness(bid);
+        allow delete: if ownerManaged(coll) && isOwner(bid);
+      }
+
+      match /public/{docId} {
+        allow read: if isOwner(bid) || isStaff(bid) || isLinked(bid);
+        allow write: if isOwner(bid) && inBusiness(bid);
+      }
+
+      match /members/{mid} {
+        allow read: if isOwner(bid) || (signedIn() && mid == me());
+        // The owner's own member doc, created in the same batch as the business.
+        allow create: if signedIn() && mid == me()
+          && getAfter(bizPath(bid)).data.ownerUid == me()
+          && request.resource.data.role == 'owner'
+          && request.resource.data.uid == me()
+          && request.resource.data.businessId == bid;
+        // Staff join: the owner creates the member doc in the batch that approves the request.
+        allow create: if isOwner(bid) && mid != me()
+          && approvedAfter(bid, mid, 'staff')
+          && request.resource.data.role == 'staff'
+          && request.resource.data.uid == mid
+          && request.resource.data.businessId == bid
+          && request.resource.data.status == 'active';
+        allow update: if isOwner(bid) && mid != me() && inBusiness(bid)
+          && request.resource.data.role == 'staff' && request.resource.data.uid == mid;
+        allow delete: if isOwner(bid) && mid != me();
+      }
+
+      // ---------- Join requests (doc id = requester uid) ----------
+      match /joinRequests/{rid} {
+        function codeOk(d) {
+          let c = get(/databases/$(database)/documents/joinCodes/$(d.code)).data;
+          return c.businessId == bid && c.active == true
+            && (c.expiresAt == null || c.expiresAt > request.time)
+            && c.kind == d.kind
+            && c.get('customerId', null) == d.get('customerId', null);
+        }
+        allow get: if signedIn() && rid == me();
+        allow create: if signedIn() && rid == me() && !isOwner(bid)
+          && request.resource.data.keys().hasOnly(['businessId', 'uid', 'code', 'kind', 'customerId', 'name',
+               'areaId', 'wingId', 'flat', 'houseNo', 'status', 'createdAt'])
+          && request.resource.data.businessId == bid
+          && request.resource.data.uid == me()
+          && request.resource.data.status == 'pending'
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 1 && request.resource.data.name.size() <= 80
+          && request.resource.data.code is string
+          && codeOk(request.resource.data);
+        // The owner approves or rejects, once.
+        allow update: if isOwner(bid)
+          && resource.data.status == 'pending'
+          && changed().hasOnly(['status', 'customerId', 'decidedAt', 'decidedBy'])
+          && request.resource.data.status in ['approved', 'rejected']
+          && request.resource.data.decidedBy == me();
+        // The requester may withdraw a pending or rejected request (and ask again).
+        allow delete: if signedIn() && rid == me() && resource.data.status != 'approved';
+      }
+
+      match /items/{id} { allow read: if isStaff(bid) || isLinked(bid); }
+      // Upcoming holidays and out-of-stock days: linked customers see them in their calendar (no secrets in them).
+      match /holidays/{id} { allow read: if isLinked(bid); }
+      match /areas/{id} { allow read: if isStaff(bid); }
+      // Current rates are visible to linked customers. Purchase cost (itemCosts) never is.
+      match /rates/{id} {
+        allow read: if isLinked(bid);
+        // weekdays (ISO 1-7) makes a day-specific rate (e.g. Sunday); cleared ends one (amount 0).
+        allow create: if isOwner(bid) && inBusiness(bid)
+          && request.resource.data.amount is int && request.resource.data.amount >= 0
+          && request.resource.data.effectiveFrom is string
+          && (request.resource.data.get('weekdays', null) == null
+              || (request.resource.data.weekdays is list && request.resource.data.weekdays.size() <= 7
+                  && request.resource.data.weekdays.hasOnly([1, 2, 3, 4, 5, 6, 7])))
+          && request.resource.data.get('cleared', false) is bool;
+        allow update, delete: if false;
+      }
+      match /customers/{id} {
+        allow read: if signedIn() && resource.data.get('linkedUid', null) == me();
+      }
+
+      // ---------- Deliveries: one record per customer per day ----------
+      match /deliveries/{id} {
+        // The IST calendar day (YYYY-MM-DD) a timestamp falls on. India-only app: fixed +05:30, no DST.
+        function sameIstDay(day, t) {
+          let ist = t + duration.value(330, 'm');
+          return int(day[0:4]) == ist.year() && int(day[5:7]) == ist.month() && int(day[8:10]) == ist.day();
+        }
+        function markOk(d) {
+          return (d.get('reason', null) == null || d.reason in ['Door locked', 'Customer said no', 'Out of stock', 'Other'])
+            && (d.get('note', null) == null || (d.note is string && d.note.size() <= 300));
+        }
+        allow read: if isStaff(bid) && resource.data.areaId in staffAreas(bid);
+        allow create: if isOwner(bid) && inBusiness(bid)
+          && request.resource.data.date is string && id == request.resource.data.date + '_' + request.resource.data.customerId
+          && (request.resource.data.get('markedAt', null) == null || notFuture(request.resource.data.markedAt));
+        // builtAt is stamped when the sheet creates the doc and never changes, so a second sheet build
+        // (another device, or one made offline) that would overwrite the doc is rejected instead of wiping marks.
+        // A day credited from a Not received complaint (creditId, stamped in the credit batch) is frozen: its status,
+        // lines and extras never change again, so it cannot be taken off the bill a second time.
+        function creditFrozen() {
+          return resource.data.get('creditId', null) != null && changed().hasAny(['status', 'lines', 'extras', 'creditId']);
+        }
+        allow update: if isOwner(bid) && inBusiness(bid)
+          && !changed().hasAny(['builtAt', 'date', 'customerId'])
+          && !creditFrozen()
+          && markOk(request.resource.data)
+          && (request.resource.data.get('markedAt', null) == null || notFuture(request.resource.data.markedAt));
+        allow delete: if false;
+        // Staff mark delivered / not delivered / back to pending (undo), only their own marks, and only on
+        // the delivery's own day: markedAt must fall on that IST day and be under 3 days old (late offline sync).
+        allow update: if isStaff(bid)
+          && resource.data.areaId in staffAreas(bid)
+          && resource.data.get('creditId', null) == null
+          && changed().hasOnly(['status', 'reason', 'note', 'markedBy', 'markedAt'])
+          && request.resource.data.status in ['delivered', 'notDelivered', 'pending']
+          && request.resource.data.markedBy == me()
+          && notFuture(request.resource.data.markedAt)
+          && request.resource.data.markedAt > request.time - duration.value(3, 'd')
+          && sameIstDay(resource.data.date, request.resource.data.markedAt)
+          && markOk(request.resource.data)
+          && (resource.data.status == 'pending' || resource.data.markedBy == me());
+      }
+
+      // ---------- Customer changes: tomorrow's order, skips and pauses (Phase 1: the cutoff lives here) ----------
+      // The vendor's cutoff is on public/profile (cutoffMin, cutoffApplies), copied there by the owner.
+      // A change for day D is accepted only while request.time is before the cutoff of D: the evening before
+      // ('nightBefore', the default) or the day itself ('sameDay'), at cutoffMin, India time (+05:30).
+      function cutoffOpen(day) {
+        let p = get(/databases/$(database)/documents/businesses/$(bid)/public/profile).data;
+        let midnightUtc = timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10]));
+        let closes = midnightUtc - duration.value(330, 'm') + duration.value(p.get('cutoffMin', 1260), 'm');
+        return request.time < (p.get('cutoffApplies', 'nightBefore') == 'sameDay' ? closes : closes - duration.value(24, 'h'));
+      }
+      function isDay(s) { return s is string && s.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'); }
+      function ownChange(d) {
+        return isLinked(bid) && d.businessId == bid && d.customerUid == me()
+          && d.customerId == get(linkPath(bid)).data.customerId;
+      }
+      match /orderChanges/{id} {
+        function changeOk(d) {
+          return ownChange(d) && d.keys().hasOnly(['businessId', 'date', 'customerId', 'customerUid', 'skip', 'lines', 'updatedAt'])
+            && isDay(d.date) && id == d.date + '_' + d.customerId
+            && d.skip is bool && d.lines is list && d.lines.size() <= 10
+            && cutoffOpen(d.date);
+        }
+        allow create: if changeOk(request.resource.data);
+        allow update: if changeOk(request.resource.data) && resource.data.customerUid == me();
+        // Back to the regular order: delete the change, also only before the cutoff.
+        allow delete: if signedIn() && resource.data.customerUid == me() && cutoffOpen(resource.data.date);
+      }
+      match /pauses/{id} {
+        allow create: if ownChange(request.resource.data)
+          && request.resource.data.keys().hasOnly(['businessId', 'customerId', 'customerUid', 'from', 'to', 'by', 'createdAt'])
+          && request.resource.data.by == 'customer'
+          && isDay(request.resource.data.from) && isDay(request.resource.data.to)
+          && request.resource.data.from <= request.resource.data.to
+          // At most 90 days, from and to included (app/shared MAX_PAUSE_DAYS): to - from <= 89 days.
+          && (timestamp.date(int(request.resource.data.to[0:4]), int(request.resource.data.to[5:7]), int(request.resource.data.to[8:10]))
+              - timestamp.date(int(request.resource.data.from[0:4]), int(request.resource.data.from[5:7]), int(request.resource.data.from[8:10]))).seconds() <= 89 * 86400
+          && cutoffOpen(request.resource.data.from);
+        // Cancel a pause that has not started yet.
+        allow delete: if signedIn() && resource.data.customerUid == me() && resource.data.by == 'customer'
+          && cutoffOpen(resource.data.from);
+      }
+
+      // ---------- Customer plan change (C4): a plan doc {customerId}_{from} starting on a day that is still open ----------
+      // The same cutoff as an order change. The owner's own plan writes (collection rule above) are unaffected. Item and
+      // pack ids are not checked here (a list cannot be walked in rules); the sheet skips unknown items and clamps packs.
+      match /plans/{id} {
+        function planOk(d) {
+          return ownChange(d)
+            && d.keys().hasOnly(['businessId', 'customerId', 'customerUid', 'effectiveFrom', 'schedule', 'items', 'by'])
+            && isDay(d.effectiveFrom) && id == d.customerId + '_' + d.effectiveFrom
+            && d.get('by', 'customer') == 'customer'
+            && d.items is list && d.items.size() >= 1 && d.items.size() <= 10
+            && d.schedule.kind in ['daily', 'alternate', 'weekdays', 'sundays']
+            && cutoffOpen(d.effectiveFrom);
+        }
+        allow create: if planOk(request.resource.data);
+        allow update: if planOk(request.resource.data) && resource.data.customerUid == me();
+        // Take back a plan change the customer made, before it starts.
+        allow delete: if signedIn() && resource.data.customerUid == me() && resource.data.get('by', null) == 'customer' && cutoffOpen(resource.data.effectiveFrom);
+      }
+
+      // ---------- One-time orders: id {date}_{customerId}_{itemId}_{packSizeId}, before that day's cutoff ----------
+      match /oneTimeOrders/{id} {
+        function orderOk(d) {
+          return ownChange(d) && d.keys().hasOnly(['businessId', 'date', 'customerId', 'customerUid', 'itemId', 'packSizeId', 'packs', 'createdAt'])
+            && isDay(d.date) && d.itemId is string && d.packSizeId is string
+            && id == d.date + '_' + d.customerId + '_' + d.itemId + '_' + d.packSizeId
+            && d.packs is int && d.packs >= 1 && d.packs <= 20
+            && d.createdAt == request.time
+            && cutoffOpen(d.date);
+        }
+        allow create: if orderOk(request.resource.data);
+        allow update: if orderOk(request.resource.data) && resource.data.customerUid == me();
+        allow delete: if signedIn() && resource.data.customerUid == me() && cutoffOpen(resource.data.date);
+      }
+
+      // ---------- Offers: text, colour and icon banners (no images). Owner writes; linked customers read once started ----------
+      // startsAt is checked against server time here, so a scheduled offer cannot be read early by changing a device
+      // clock. Customers must query with `startsAt <= now` (the app does). The audience (all, societies, items) is
+      // applied by the customer app; the rules only guarantee vendor isolation and the schedule.
+      match /offers/{oid} {
+        function offerOk(d) {
+          return d.businessId == bid
+            && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+            && d.message is string && d.message.size() <= 500
+            && d.get('offerText', '') is string && d.get('offerText', '').size() <= 80
+            && d.color in ['amber', 'green', 'red', 'neutral']
+            && d.icon in ['megaphone', 'tag', 'sparkles', 'milk', 'gift']
+            && d.startsAt is timestamp && isDay(d.validTill)
+            && d.audience.kind in ['all', 'areas', 'items']
+            && d.reach is int && d.reach >= 0;
+        }
+        allow create, update: if isOwner(bid) && offerOk(request.resource.data) && inBusiness(bid);
+        allow delete: if isOwner(bid);
+        allow read: if isLinked(bid) && resource.data.startsAt <= request.time;
+
+        // One small doc per customer per offer: "saw it" on first view, "ordered" once. Counted by the owner
+        // (count queries), so there is no shared counter to hot-spot.
+        match /views/{cid} {
+          allow create: if ownChange(request.resource.data)
+            && cid == request.resource.data.customerId
+            && request.resource.data.keys().hasOnly(['businessId', 'offerId', 'customerId', 'customerUid', 'ordered', 'seenAt', 'orderedAt'])
+            && request.resource.data.offerId == oid
+            && request.resource.data.seenAt == request.time
+            && request.resource.data.ordered is bool
+            && (request.resource.data.ordered == false || request.resource.data.orderedAt == request.time)
+            && get(/databases/$(database)/documents/businesses/$(bid)/offers/$(oid)).data.startsAt <= request.time;
+          allow update: if signedIn() && resource.data.customerUid == me()
+            && changed().hasOnly(['ordered', 'orderedAt'])
+            && resource.data.ordered == false && request.resource.data.ordered == true
+            && request.resource.data.orderedAt == request.time;
+        }
+      }
+
+      // ---------- "Not received" complaints: id {date}_{customerId}; customers create once, the owner resolves once ----------
+      match /complaints/{id} {
+        function deliveryAfter() { return getAfter(/databases/$(database)/documents/businesses/$(bid)/deliveries/$(id)).data; }
+        function dayStartIst(day) {
+          return timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])) - duration.value(330, 'm');
+        }
+        function complaintOk(d) {
+          return ownChange(d)
+            && d.keys().hasOnly(['businessId', 'customerId', 'customerUid', 'customerName', 'date', 'reason', 'note', 'status', 'createdAt'])
+            && isDay(d.date) && id == d.date + '_' + d.customerId
+            && d.status == 'open'
+            && d.reason in ['Not delivered', 'Less quantity', 'Wrong item', 'Other']
+            && d.customerName is string && d.customerName.size() <= 80
+            && (d.get('note', null) == null || (d.note is string && d.note.size() <= 200))
+            && d.createdAt == request.time
+            // About a day that has started (India time) and is at most 31 days old, and that has a delivery record.
+            && request.time >= dayStartIst(d.date) && request.time < dayStartIst(d.date) + duration.value(31, 'd')
+            && exists(/databases/$(database)/documents/businesses/$(bid)/deliveries/$(d.date + '_' + d.customerId));
+        }
+        allow create: if complaintOk(request.resource.data);
+        // The owner decides once: credit (with its ledger entry credit_{id} in the same batch) or close. A credit also
+        // needs the day's delivery (same id) to be marked delivered, i.e. billed, and stamped creditId in that batch,
+        // which freezes it, so a day can never be both credited and left off the bill.
+        allow update: if isOwner(bid)
+          && resource.data.status == 'open'
+          && changed().hasOnly(['status', 'resolution', 'creditedPaise', 'ledgerEntryId', 'decidedAt', 'decidedBy'])
+          && request.resource.data.status == 'resolved'
+          && request.resource.data.decidedBy == me()
+          && request.resource.data.resolution in ['credited', 'dismissed']
+          && (request.resource.data.resolution == 'dismissed'
+              || (request.resource.data.creditedPaise is int
+                  && request.resource.data.creditedPaise > 0 && request.resource.data.creditedPaise <= 100000000
+                  && request.resource.data.ledgerEntryId == 'credit_' + id
+                  && getAfter(/databases/$(database)/documents/businesses/$(bid)/ledger/$('credit_' + id)).data.amountPaise == -request.resource.data.creditedPaise
+                  && getAfter(/databases/$(database)/documents/businesses/$(bid)/ledger/$('credit_' + id)).data.get('complaintId', null) == id
+                  && deliveryAfter().status == 'delivered'
+                  && deliveryAfter().get('creditId', null) == id));
+        allow delete: if false;
+      }
+
+      // ---------- Money: append-only ledger ----------
+      // Debits are positive, credits negative, never zero. period: "before" or YYYY-MM (payments: month received).
+      // A bill entry has the deterministic id bill_{customerId}_{month} and is written in the same batch as its bill
+      // doc, so a month can be billed only once per customer (create-only: a second write is an update and fails).
+      // The customer's dues cache (customers/{id}.dues, duePaise, dueSince) is updated by the owner in the same batch.
+      function billPath(billId) { return /databases/$(database)/documents/businesses/$(bid)/bills/$(billId); }
+      function entryOk(d) {
+        return d.amountPaise is int && d.amountPaise != 0
+          && d.type in ['bill', 'payment', 'openingDue', 'adjustment', 'reversal']
+          && d.period is string && (d.period == 'before' || d.period.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$'))
+          && (d.type != 'payment' || d.amountPaise < 0)
+          && (!(d.type in ['bill', 'openingDue']) || d.amountPaise > 0)
+          && (d.get('note', null) == null || (d.note is string && d.note.size() <= 300));
+      }
+      function claimPath(cid) { return /databases/$(database)/documents/businesses/$(bid)/paymentClaims/$(cid); }
+      match /ledger/{id} {
+        // A payment from a customer's claim: id pay_{claimId}, written in the batch that confirms that claim, for the
+        // amount the owner confirmed. Create-only, so a claim reaches the ledger once even from two devices.
+        function claimEntryOk(d) {
+          return d.claimId is string && id == 'pay_' + d.claimId && d.type == 'payment'
+            && getAfter(claimPath(d.claimId)).data.status == 'confirmed'
+            && getAfter(claimPath(d.claimId)).data.customerId == d.customerId
+            && getAfter(claimPath(d.claimId)).data.confirmedPaise == -d.amountPaise;
+        }
+        // "Credit the day": id credit_{complaintId}, a negative adjustment written in the batch that resolves that complaint
+        // as credited for exactly this amount. Create-only, so a complaint is credited once even from two devices.
+        function creditEntryOk(d) {
+          let cp = getAfter(/databases/$(database)/documents/businesses/$(bid)/complaints/$(d.complaintId)).data;
+          return d.complaintId is string && id == 'credit_' + d.complaintId
+            && d.type == 'adjustment' && d.amountPaise < 0
+            && cp.status == 'resolved' && cp.resolution == 'credited'
+            && cp.customerId == d.customerId && cp.creditedPaise == -d.amountPaise;
+        }
+        allow create: if isOwner(bid) && inBusiness(bid)
+          && entryOk(request.resource.data)
+          && request.resource.data.createdBy == me()
+          && (request.resource.data.type != 'bill'
+              || (id == 'bill_' + request.resource.data.customerId + '_' + request.resource.data.period
+                  && existsAfter(billPath(request.resource.data.customerId + '_' + request.resource.data.period))))
+          && (request.resource.data.get('claimId', null) == null || claimEntryOk(request.resource.data))
+          && (request.resource.data.get('complaintId', null) == null || creditEntryOk(request.resource.data));
+        // The only change ever allowed: stamping customerUid once, when the customer links.
+        allow update: if isOwner(bid) && stampsCustomerUid();
+        allow delete: if false;
+      }
+      function stampsCustomerUid() {
+        return changed().hasOnly(['customerUid'])
+          && resource.data.get('customerUid', null) == null
+          && request.resource.data.customerUid is string;
+      }
+      // Bills: one stored snapshot per customer per closed month, written by the owner's month close (no Functions
+      // on the free plan) together with its ledger entry, whose amount must equal the bill's charges. Afterwards the
+      // owner only records when it was sent (and the one-time customerUid stamp).
+      match /bills/{id} {
+        allow create: if isOwner(bid) && inBusiness(bid)
+          && request.resource.data.month is string
+          && id == request.resource.data.customerId + '_' + request.resource.data.month
+          && request.resource.data.ledgerEntryId == 'bill_' + id
+          && request.resource.data.charges is int && request.resource.data.charges > 0
+          && getAfter(/databases/$(database)/documents/businesses/$(bid)/ledger/$('bill_' + id)).data.amountPaise == request.resource.data.charges;
+        allow update: if isOwner(bid) && (changed().hasOnly(['sentAt']) || stampsCustomerUid());
+        allow delete: if false;
+      }
+      // ---------- Payment claims ("I have paid"): customers claim, only the owner moves money ----------
+      // The id is deterministic, so a double tap or an offline replay is the same doc: {customerId}_u{UTR}, or
+      // {customerId}_{paidOn}_{amountPaise} without a UTR. Customers create (or re-send a rejected claim) and never
+      // write the ledger. The owner confirms (with the ledger entry pay_{id} in the same batch) or rejects, once.
+      match /paymentClaims/{id} {
+        function claimOk(d) {
+          return ownChange(d)
+            && d.keys().hasOnly(['businessId', 'customerId', 'customerUid', 'customerName', 'amountPaise', 'utr', 'paidOn', 'note', 'status', 'createdAt'])
+            && d.status == 'claimed'
+            && d.amountPaise is int && d.amountPaise > 0 && d.amountPaise <= 100000000
+            && isDay(d.paidOn)
+            && d.customerName is string && d.customerName.size() <= 80
+            && (d.get('note', null) == null || (d.note is string && d.note.size() <= 200))
+            && d.createdAt == request.time
+            && (d.get('utr', null) == null
+                ? id == d.customerId + '_' + d.paidOn + '_' + string(d.amountPaise)
+                : (d.utr is string && d.utr.matches('^[A-Z0-9]{6,35}$') && id == d.customerId + '_u' + d.utr));
+        }
+        allow create: if claimOk(request.resource.data);
+        // Re-send after the owner said "not received" (same id). A claimed or confirmed claim can never be re-sent.
+        allow update: if claimOk(request.resource.data)
+          && resource.data.customerUid == me() && resource.data.status == 'rejected';
+        // Confirm: together with its ledger entry (same batch), for the amount actually received.
+        allow update: if isOwner(bid)
+          && resource.data.status == 'claimed'
+          && changed().hasOnly(['status', 'decidedAt', 'decidedBy', 'confirmedPaise', 'ledgerEntryId'])
+          && request.resource.data.status == 'confirmed'
+          && request.resource.data.decidedBy == me()
+          && request.resource.data.confirmedPaise is int
+          && request.resource.data.confirmedPaise > 0 && request.resource.data.confirmedPaise <= 100000000
+          && request.resource.data.ledgerEntryId == 'pay_' + id
+          && getAfter(/databases/$(database)/documents/businesses/$(bid)/ledger/$('pay_' + id)).data.get('claimId', null) == id;
+        // Reject ("Not received"): no money moves.
+        allow update: if isOwner(bid)
+          && resource.data.status == 'claimed'
+          && changed().hasOnly(['status', 'decidedAt', 'decidedBy', 'rejectReason'])
+          && request.resource.data.status == 'rejected'
+          && request.resource.data.decidedBy == me()
+          && (request.resource.data.get('rejectReason', null) == null
+              || (request.resource.data.rejectReason is string && request.resource.data.rejectReason.size() <= 200));
+        allow delete: if false;
+      }
+      match /notifications/{id} {
+        allow update: if signedIn() && resource.data.toUid == me() && changed().hasOnly(['read']);
+      }
+
+      // dailySummaries: derived snapshots rewritten by the owner's device in Phase 1 (a function in Phase 2).
+      // changeLog, backups: function-written (Phase 2+), owner-read (above).
+    }
+  }
+}
+```

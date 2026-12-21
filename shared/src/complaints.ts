@@ -47,6 +47,39 @@ export function creditEntry(c: Pick<Complaint, "date" | "reason">, complaintIdVa
   };
 }
 
+/**
+ * "Credit the day" and the delivery record must never both take the day off the bill (LATER 36c). So:
+ * - a day can be credited only while its delivery is marked delivered (charged), and only once;
+ * - the credit batch stamps `creditId` on the delivery, and from then on its status, lines and extras are frozen
+ *   (the rules enforce the same), so marking it "not delivered" or partial later cannot credit it a second time.
+ * A correction after that is an "Extra charge" or "Discount" on the customer.
+ */
+export const CREDIT_LOCKED_FIELDS = ["status", "lines", "extras", "creditId"] as const;
+
+type DeliveryLike = { status: string; creditId?: string | null };
+
+export const isCreditLocked = (d: { creditId?: string | null } | null | undefined): boolean => typeof d?.creditId === "string" && d.creditId.length > 0;
+
+/** True when a change to a credited delivery touches a frozen field (the rules refuse it). */
+export function breaksCreditLock(before: Record<string, unknown> | null | undefined, after: Record<string, unknown>): boolean {
+  if (!before || !isCreditLocked(before as { creditId?: string })) return false;
+  return CREDIT_LOCKED_FIELDS.some((f) => JSON.stringify(before[f] ?? null) !== JSON.stringify(after[f] ?? null));
+}
+
+/**
+ * Why a complaint cannot be credited for `paise`, or null when it can. `worth` is what the day was billed (unrounded
+ * paise from deliveryAmount; 0 when unpriced). The credit can never be more than the day was billed.
+ */
+export function creditProblem(delivery: DeliveryLike | null | undefined, worth: number, paise: number): string | null {
+  if (!delivery) return "There is no delivery record for that day, so nothing was billed. Close the complaint without credit.";
+  if (isCreditLocked(delivery)) return "This day was already credited.";
+  if (delivery.status !== "delivered") return "That day is not billed (it is not marked delivered), so a credit would count twice. Close the complaint without credit.";
+  if (!Number.isSafeInteger(paise) || paise <= 0 || paise > MAX_CREDIT_PAISE) return "Enter the amount to credit, like 60";
+  const cap = Math.round(worth);
+  if (cap > 0 && paise > cap) return `At most ${formatPaise(cap)}, what that day was billed`;
+  return null;
+}
+
 /** Can the customer still complain about `day`? Not before it, and not more than COMPLAINT_WINDOW_DAYS after. */
 export function canComplain(day: string, todayKey: string): boolean {
   if (day > todayKey) return false;

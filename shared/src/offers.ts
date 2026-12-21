@@ -107,3 +107,16 @@ export interface OfferView {
 export function offerShareText(businessName: string, o: { title: string; message: string; offerText: string; validTill: string }, validLabel: string, link: string): string {
   return [`*${o.title}*`, o.offerText && o.offerText, o.message && o.message, `Valid till ${validLabel}. ${businessName}`, link].filter(Boolean).join("\n");
 }
+
+/**
+ * The customer's offers query is `startsAt <= T`, and the rules only allow it when T is at or before the server's time
+ * (request.time). T comes from the device clock, so it starts a minute back; if the query is refused (a clock that runs
+ * ahead) the app retries further back. An offer started inside the lag shows on the next refresh (hourly) instead.
+ */
+export const OFFER_QUERY_LAGS_MS = [60_000, 15 * 60_000, 12 * 3_600_000, 3 * 86_400_000] as const;
+
+/** The `startsAt <=` bound for attempt `n` (0-based), or null when every lag was refused. */
+export function offerQueryBound(nowMs: number, attempt: number): number | null {
+  const lag = OFFER_QUERY_LAGS_MS[attempt];
+  return lag == null ? null : nowMs - lag;
+}

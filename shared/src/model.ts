@@ -230,4 +230,7 @@ export interface Delivery {
   markedAt: unknown;
   /** Set once when the day sheet creates the doc; rules forbid changing it, so a second build cannot overwrite marks. */
   builtAt?: unknown;
+  /** Complaint id when the owner credited this day ("Credit the day"); status, lines and extras are then frozen. */
+  creditId?: string | null;
+  editedAt?: unknown;
 }

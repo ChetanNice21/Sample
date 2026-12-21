@@ -108,12 +108,14 @@ export function useMonthDeliveries(uid: string, from: string, to: string): { byV
   const [state, setState] = useState<{ k: string; data: Record<string, DeliveryDoc[]> } | null>(null);
   const k = `${uid}|${from}|${to}`;
   useEffect(() => {
-    const q = query(collectionGroup(db, "deliveries"), where("customerUid", "==", uid), where("date", ">=", from), where("date", "<=", to), orderBy("date"));
+    // Newest first, exactly like the composite index in firestore.indexes.json (customerUid Asc, date Desc), so the
+    // query never needs a second index; the rows are put back in date order below.
+    const q = query(collectionGroup(db, "deliveries"), where("customerUid", "==", uid), where("date", ">=", from), where("date", "<=", to), orderBy("date", "desc"));
     return onSnapshot(
       q,
       (snap) => {
         const data: Record<string, DeliveryDoc[]> = {};
-        snap.docs.forEach((d) => {
+        [...snap.docs].reverse().forEach((d) => {
           const x = { id: d.id, ...(d.data() as Delivery) };
           (data[x.businessId] ??= []).push(x);
         });

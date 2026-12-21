@@ -55,7 +55,11 @@ export interface BackupFile {
  * - no: customers' own records (claims, complaints, one-time orders) and memberships: the rules let only the
  *   customer or the join flow write them, so they are kept as they are.
  */
-export type Refresh = { kind: "full" } | { kind: "window"; field: string; days: number } | { kind: "since"; fields: string[] };
+/**
+ * since: docs whose `fields` are at or after the previous backup minus a margin (SINCE_MARGIN_DAYS, or `margins[field]`)
+ * are re-read. A shorter margin suits fields that are rarely written late (free-plan reads, docs/FREE_PLAN_BUDGET.md).
+ */
+export type Refresh = { kind: "full" } | { kind: "window"; field: string; days: number } | { kind: "since"; fields: string[]; margins?: Record<string, number> };
 export type RestoreMode = "upsert" | "createOnly" | "deliveries" | "no";
 export interface CollectionSpec {
   name: string;
@@ -77,11 +81,15 @@ export const BACKUP_COLLECTIONS: readonly CollectionSpec[] = [
   { name: "holidays", label: "Holidays", refresh: full, restore: "upsert" },
   { name: "offers", label: "Offers", refresh: full, restore: "upsert" },
   { name: "members", label: "Staff and owner", refresh: full, restore: "no" },
-  { name: "joinRequests", label: "Join requests", refresh: full, restore: "no" },
+  // Never restored and one per joiner (grows with customers): re-read only new or decided ones. A withdrawn request
+  // stays in later backups until the next full one, which is harmless because restore never writes join requests.
+  { name: "joinRequests", label: "Join requests", refresh: { kind: "since", fields: ["createdAt", "decidedAt"] }, restore: "no" },
   { name: "orderChanges", label: "Order changes", refresh: { kind: "window", field: "date", days: 3 }, restore: "upsert" },
   { name: "oneTimeOrders", label: "One-time orders", refresh: { kind: "window", field: "date", days: 3 }, restore: "no" },
   { name: "dailySummaries", label: "Daily summaries", refresh: { kind: "window", field: "date", days: 7 }, restore: "upsert" },
-  { name: "deliveries", label: "Deliveries", refresh: { kind: "since", fields: ["builtAt", "markedAt", "editedAt"] }, restore: "deliveries" },
+  // builtAt: the sheet is built by the owner's device, normally online; a late-synced build that is then marked or edited
+  // is caught by markedAt/editedAt (3-day margin). A 1-day margin on builtAt saves ~2 days of delivery reads a backup.
+  { name: "deliveries", label: "Deliveries", refresh: { kind: "since", fields: ["builtAt", "markedAt", "editedAt"], margins: { builtAt: 1 } }, restore: "deliveries" },
   { name: "ledger", label: "Ledger entries", refresh: { kind: "since", fields: ["createdAt"] }, restore: "createOnly" },
   { name: "bills", label: "Bills", refresh: { kind: "since", fields: ["createdAt", "sentAt"] }, restore: "createOnly" },
   { name: "paymentClaims", label: "Payment claims", refresh: { kind: "since", fields: ["createdAt", "decidedAt"] }, restore: "no" },
@@ -185,7 +193,7 @@ export function windowStart(today: string, days: number): string {
 }
 
 /** The time after which "since" refreshes re-read docs. */
-export const sinceStart = (prevTakenAt: string): Date => new Date(Date.parse(prevTakenAt) - SINCE_MARGIN_DAYS * 86400_000);
+export const sinceStart = (prevTakenAt: string, marginDays: number = SINCE_MARGIN_DAYS): Date => new Date(Date.parse(prevTakenAt) - marginDays * 86400_000);
 
 /** Window refresh: the previous copy of docs before `from`, plus every doc re-read from `from` on. */
 export function mergeWindow(prev: DocMap, fresh: DocMap, field: string, from: string): DocMap {
@@ -551,6 +559,13 @@ export function planRestore(src: BackupFile, cur: Snapshot, ctx: RestoreContext)
         }
         if ("builtAt" in now) data.builtAt = now.builtAt;
         else delete data.builtAt;
+        // A day credited since the backup is frozen by the rules (status, lines, extras, creditId): keep it as it is,
+        // or the whole batch would be refused and the day could be taken off the bill twice.
+        if (typeof now.creditId === "string" && now.creditId) {
+          if (same(now, data)) imp.same++;
+          else imp.kept++;
+          continue;
+        }
       }
       if (now && same(now, data)) {
         imp.same++;

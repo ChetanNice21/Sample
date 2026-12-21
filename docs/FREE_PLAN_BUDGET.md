@@ -1,7 +1,7 @@
 # Free-plan (Spark) budget
 
 DoorDelee runs on Firebase's free Spark plan. This file estimates Firestore use, names the heaviest screens and lists the guardrails every step must follow.
-Written in Phase 2 Step 1 (2026-12-21). Update it whenever a step adds a read or write pattern (Step 8 reviews it).
+Written in Phase 2 Step 1 (2026-12-21); final Phase 2 numbers in section 11 (Step 8 review). Update it whenever a step adds a read or write pattern.
 
 ## 1. Spark limits (checked 2026-12-21)
 
@@ -50,6 +50,8 @@ Assumptions: 200 customers, about 5 areas and 5 items, 1 helper with half the ro
 | Month-end sending after the close: 200 bills × 2 reads (stored bill) | + ~400 | + ~200 (sent status, Step 4) |
 
 ## 3. Estimate for 5 such vendors (one project)
+
+> Phase 2 final (backup included): see **section 11**. The table below is the Step 2 estimate without backups.
 
 | | Normal day | Month-end day | Limit |
 |---|---|---|---|
@@ -143,4 +145,46 @@ Assumptions: 200 customers, about 5 areas and 5 items, 1 helper with half the ro
 | Drive list, upload, prune | 0 (Google Drive API, not Firestore) | 0 |
 
 5 vendors backing up daily add ~7,500-12,500 reads to the ~36K-43K normal day: **~44K-55K, at or over the 50K limit.** Until reads are cut elsewhere, owners of a busy project can switch "Back up when the app opens" off and back up every 2-3 days, or backup reads move to Blaze (LATER 10b). The "Back up on open" banner is the main control: it never reads anything until the owner taps.
+
+## 11. Final Phase 2 numbers (Step 8 review, 2026-12-21)
+
+Recounted after all of Phase 2, for one vendor with 200 customers (assumptions of section 2), then for 5 vendors.
+
+**Backup recount.** Step 7's "~1,500-2,500 a day" undercounted deliveries: the daily backup queried `builtAt`, `markedAt` and `editedAt` separately, each 3 days before the last backup, so most delivery docs were read two or three times (~1,950 reads). Step 8 changes:
+- `builtAt` is re-read with a 1-day margin (the sheet is built online by the owner; a late-synced build that is then marked or edited is still caught by `markedAt`/`editedAt`, which keep the 3-day margin): ~400 instead of ~1,000.
+- Join requests (never restored, one per joiner, growing) are re-read only when created or decided, not whole: ~5 instead of ~200.
+
+| Daily backup, one vendor, built on the previous one | Reads |
+|---|---|
+| Business, public profile, items, purchase costs, areas, rates, members | ~40 |
+| Customers (whole: their dues cache has no timestamp) | ~200 |
+| Plan versions, pauses, holidays, offers (whole; they grow slowly) | ~450-550 |
+| Order changes, one-time orders (3 days), daily summaries (7 days), join requests (new or decided) | ~40 |
+| Deliveries: built in ~2 days (~400) + marked in ~4 days (~760) + edited in ~4 days (~80) | ~1,250 |
+| Ledger, bills, claims, complaints created or changed in ~4 days | ~80 (≈ +600 in the days after a month close: 200 bills, 200 `bill_` entries, sent stamps) |
+| **Total** | **~2,100 a normal day; ~2,700 just after a month close** |
+
+| One vendor, 200 customers | Reads a day | Writes a day |
+|---|---|---|
+| Normal day without backup (section 2) | ~7,200-8,500 | ~470 |
+| Daily backup (once, when the owner opens the app or taps Back up now) | ~2,100 | 1 |
+| **Normal day with backup** | **~9,300-10,600** | **~470** |
+| Month-close day: + close (~6,400) + backup after the close (~600) | **~16,300-17,600** | **~1,070** |
+| Month-end sending (stored bills) | + ~400 | + ~200 |
+
+| 5 vendors (one project) | Normal day | Month-end day | Free limit |
+|---|---|---|---|
+| Reads, backups daily | **~46,500-53,000** | ~81,000-88,000 if all 5 close the same day; **~54,000-59,000** on each day of a spread close (one vendor a day) | 50,000 |
+| Reads, backups every 2nd day | ~41,000-48,000 | as above, minus ~5,000 | 50,000 |
+| Writes | ~2,400 | ~5,400 | 20,000 |
+| Deletes | ~0 | ~0 | 20,000 |
+| Stored data | ~0.5-0.7 GiB a year | | 1 GiB |
+
+**Verdict.** Writes, deletes and egress are far inside the free plan. **Reads are the limit:**
+- **Up to 3 vendors of 200 customers** (or ~600 customers in all): comfortable, ~30K a day with daily backups, month closes on any day.
+- **4 vendors:** ~37K-42K a day: fine, but spread month closes over the first days of the month (one vendor a day: ~44K-50K on those days).
+- **5 vendors:** at the limit (~46K-53K) on normal days with daily backups. On a quota-out day Firestore stops until about 13:30 IST; offline marking still works and syncs later. Before the 5th vendor: either owners back up every second day (switch "Back up when the app opens" off and tap Back up now), or move to Blaze with a budget alert (PAID_FEATURES section A and C; LATER 10b). The largest single item is the customers' app (~4,500 a vendor a day at 100 daily users); cutting it needs a design change (fewer live listeners on the month's deliveries), not a quick fix.
+- Act at about 35,000 reads a day in console > Firestore > Usage (70%).
+
+**Cut in Step 8:** ~850 backup reads per vendor a day (~4,250 for 5 vendors). The offers listener now restarts once an hour while the customer app stays open (≤ 10 docs a vendor an hour, only for customers who keep the app open), and a refused offers query (device clock ahead) is retried at most 3 times further back (1 read each).
 

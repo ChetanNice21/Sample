@@ -91,9 +91,9 @@ export async function takeSnapshot(
       docs = mergeWindow(old, r.docs, spec.refresh.field, from);
       reads += r.reads;
     } else {
-      const since = Timestamp.fromDate(sinceStart(prev.takenAt));
       let fresh: DocMap = {};
       for (const field of spec.refresh.fields) {
+        const since = Timestamp.fromDate(sinceStart(prev.takenAt, spec.refresh.margins?.[field]));
         const r = await readPaged(query(col, where(field, ">=", since)), orderBy(field));
         fresh = { ...fresh, ...r.docs };
         reads += r.reads;

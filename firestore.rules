@@ -223,8 +223,14 @@ service cloud.firestore {
           && (request.resource.data.get('markedAt', null) == null || notFuture(request.resource.data.markedAt));
         // builtAt is stamped when the sheet creates the doc and never changes, so a second sheet build
         // (another device, or one made offline) that would overwrite the doc is rejected instead of wiping marks.
+        // A day credited from a Not received complaint (creditId, stamped in the credit batch) is frozen: its status,
+        // lines and extras never change again, so it cannot be taken off the bill a second time.
+        function creditFrozen() {
+          return resource.data.get('creditId', null) != null && changed().hasAny(['status', 'lines', 'extras', 'creditId']);
+        }
         allow update: if isOwner(bid) && inBusiness(bid)
           && !changed().hasAny(['builtAt', 'date', 'customerId'])
+          && !creditFrozen()
           && markOk(request.resource.data)
           && (request.resource.data.get('markedAt', null) == null || notFuture(request.resource.data.markedAt));
         allow delete: if false;
@@ -232,6 +238,7 @@ service cloud.firestore {
         // the delivery's own day: markedAt must fall on that IST day and be under 3 days old (late offline sync).
         allow update: if isStaff(bid)
           && resource.data.areaId in staffAreas(bid)
+          && resource.data.get('creditId', null) == null
           && changed().hasOnly(['status', 'reason', 'note', 'markedBy', 'markedAt'])
           && request.resource.data.status in ['delivered', 'notDelivered', 'pending']
           && request.resource.data.markedBy == me()
@@ -358,6 +365,7 @@ service cloud.firestore {
 
       // ---------- "Not received" complaints: id {date}_{customerId}; customers create once, the owner resolves once ----------
       match /complaints/{id} {
+        function deliveryAfter() { return getAfter(/databases/$(database)/documents/businesses/$(bid)/deliveries/$(id)).data; }
         function dayStartIst(day) {
           return timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])) - duration.value(330, 'm');
         }
@@ -375,7 +383,9 @@ service cloud.firestore {
             && exists(/databases/$(database)/documents/businesses/$(bid)/deliveries/$(d.date + '_' + d.customerId));
         }
         allow create: if complaintOk(request.resource.data);
-        // The owner decides once: credit (with its ledger entry credit_{id} in the same batch) or close.
+        // The owner decides once: credit (with its ledger entry credit_{id} in the same batch) or close. A credit also
+        // needs the day's delivery (same id) to be marked delivered, i.e. billed, and stamped creditId in that batch,
+        // which freezes it, so a day can never be both credited and left off the bill.
         allow update: if isOwner(bid)
           && resource.data.status == 'open'
           && changed().hasOnly(['status', 'resolution', 'creditedPaise', 'ledgerEntryId', 'decidedAt', 'decidedBy'])
@@ -387,7 +397,9 @@ service cloud.firestore {
                   && request.resource.data.creditedPaise > 0 && request.resource.data.creditedPaise <= 100000000
                   && request.resource.data.ledgerEntryId == 'credit_' + id
                   && getAfter(/databases/$(database)/documents/businesses/$(bid)/ledger/$('credit_' + id)).data.amountPaise == -request.resource.data.creditedPaise
-                  && getAfter(/databases/$(database)/documents/businesses/$(bid)/ledger/$('credit_' + id)).data.get('complaintId', null) == id));
+                  && getAfter(/databases/$(database)/documents/businesses/$(bid)/ledger/$('credit_' + id)).data.get('complaintId', null) == id
+                  && deliveryAfter().status == 'delivered'
+                  && deliveryAfter().get('creditId', null) == id));
         allow delete: if false;
       }
 

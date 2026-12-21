@@ -284,6 +284,12 @@ describe("staff see only their route", () => {
     await assertFails(updateDoc(doc(s, "businesses/b1/deliveries/d3"), { status: "pending", markedBy: STAFF, markedAt: now() }));
   });
 
+  it("cannot change a day the owner credited from a Not received complaint", async () => {
+    await env.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore() as unknown as Firestore, "businesses/b1/deliveries/d1"), { status: "delivered", creditId: "x" }));
+    await assertFails(updateDoc(doc(db(STAFF), "businesses/b1/deliveries/d1"), { status: "notDelivered", reason: "Door locked", markedBy: STAFF, markedAt: now() }));
+    await assertFails(updateDoc(doc(db(STAFF), "businesses/b1/deliveries/d1"), { status: "pending", markedBy: STAFF, markedAt: now() }));
+  });
+
   it("removed staff lose access", async () => {
     await assertFails(getDoc(doc(db(STAFF_OFF), "businesses/b1/deliveries/d1")));
     await assertFails(updateDoc(doc(db(STAFF_OFF), "businesses/b1/deliveries/d1"), { status: "delivered", markedBy: STAFF_OFF, markedAt: now() }));
@@ -828,10 +834,17 @@ describe("Phase 2 Step 5: plan change, one-time orders, holidays, Not received",
       await assertFails(getDoc(doc(db(CUST2), `businesses/b1/complaints/${cid}`)));
       const entry = (amountPaise: number) => ({ businessId: "b1", customerId: "c1", customerUid: CUST, type: "adjustment", amountPaise, period: TODAY.slice(0, 7), complaintId: cid, createdBy: OWNER });
       const resolved = (creditedPaise: number) => ({ status: "resolved", resolution: "credited", creditedPaise, ledgerEntryId: `credit_${cid}`, decidedBy: OWNER });
+      const lock = (b: ReturnType<typeof writeBatch>) => b.update(doc(db(OWNER), `businesses/b1/deliveries/${cid}`), { creditId: cid });
       // Wrong amounts, or a credit without its ledger entry, fail whole.
       let b = writeBatch(db(OWNER));
       b.update(doc(db(OWNER), `businesses/b1/complaints/${cid}`), resolved(6000));
       b.set(doc(db(OWNER), `businesses/b1/ledger/credit_${cid}`), entry(-5000));
+      lock(b);
+      await assertFails(b.commit());
+      // Without freezing the delivery (creditId) in the same batch, the credit is refused (LATER 36c).
+      b = writeBatch(db(OWNER));
+      b.update(doc(db(OWNER), `businesses/b1/complaints/${cid}`), resolved(6000));
+      b.set(doc(db(OWNER), `businesses/b1/ledger/credit_${cid}`), entry(-6000));
       await assertFails(b.commit());
       await assertFails(updateDoc(doc(db(OWNER), `businesses/b1/complaints/${cid}`), resolved(6000)));
       await assertFails(setDoc(doc(db(OWNER), `businesses/b1/ledger/credit_${cid}`), entry(-6000))); // complaint not resolved in the same batch
@@ -839,6 +852,7 @@ describe("Phase 2 Step 5: plan change, one-time orders, holidays, Not received",
       b = writeBatch(db(OWNER));
       b.update(doc(db(OWNER), `businesses/b1/complaints/${cid}`), resolved(6000));
       b.set(doc(db(OWNER), `businesses/b1/ledger/credit_${cid}`), entry(-6000));
+      lock(b);
       await assertSucceeds(b.commit());
       // A second credit (replay or another device) fails: the complaint is no longer open and the entry exists.
       b = writeBatch(db(OWNER));
@@ -846,6 +860,21 @@ describe("Phase 2 Step 5: plan change, one-time orders, holidays, Not received",
       b.set(doc(db(OWNER), `businesses/b1/ledger/credit_${cid}`), entry(-6000));
       await assertFails(b.commit());
       await assertFails(updateDoc(doc(db(OWNER), `businesses/b1/complaints/${cid}`), { resolution: "dismissed" }));
+      // The credited day is frozen: not delivered, partial lines or removing the stamp would credit it twice.
+      const day = doc(db(OWNER), `businesses/b1/deliveries/${cid}`);
+      await assertFails(updateDoc(day, { status: "notDelivered", reason: "Door locked" }));
+      await assertFails(updateDoc(day, { lines: [] }));
+      await assertFails(updateDoc(day, { creditId: null }));
+      await assertSucceeds(updateDoc(day, { note: "called the customer" }));
+    });
+    it("a day that is not billed (not delivered) cannot be credited", async () => {
+      await admin((s) => updateDoc(doc(s, `businesses/b1/deliveries/${cid}`), { status: "notDelivered" }));
+      await setDoc(doc(db(CUST), `businesses/b1/complaints/${cid}`), complaint());
+      const b = writeBatch(db(OWNER));
+      b.update(doc(db(OWNER), `businesses/b1/complaints/${cid}`), { status: "resolved", resolution: "credited", creditedPaise: 6000, ledgerEntryId: `credit_${cid}`, decidedBy: OWNER });
+      b.set(doc(db(OWNER), `businesses/b1/ledger/credit_${cid}`), { businessId: "b1", customerId: "c1", customerUid: CUST, type: "adjustment", amountPaise: -6000, period: TODAY.slice(0, 7), complaintId: cid, createdBy: OWNER });
+      b.update(doc(db(OWNER), `businesses/b1/deliveries/${cid}`), { creditId: cid });
+      await assertFails(b.commit());
     });
     it("the owner can close a complaint without money; another vendor cannot touch it", async () => {
       await setDoc(doc(db(CUST), `businesses/b1/complaints/${cid}`), complaint());

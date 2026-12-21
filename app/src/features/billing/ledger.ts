@@ -34,6 +34,7 @@ import {
   query,
   serverTimestamp,
   startAfter,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
@@ -162,7 +163,8 @@ export function rejectClaim(bid: string, claimIdValue: string, reason: string) {
 
 /**
  * "Credit the day" on a Not received complaint: the complaint's resolution, the ledger adjustment `credit_{complaintId}`
- * (negative, create-only) and the customer's dues-cache change go in one batch. The ids are deterministic and the
+ * (negative, create-only), the customer's dues-cache change and the delivery's `creditId` go in one batch. The complaint
+ * id equals the delivery id ({date}_{customerId}). Check `creditProblem` first. The ids are deterministic and the
  * complaint can only move from open to resolved once, so a double tap, an offline replay or a second owner device
  * fails whole instead of crediting twice. Not awaited (works offline).
  */
@@ -178,6 +180,9 @@ export function creditComplaint(bid: string, c: LedgerCustomer, complaint: Pick<
     decidedBy: me(),
     decidedAt: serverTimestamp(),
   });
+  // Freezes the day (status, lines, extras) so marking it not delivered later cannot credit it twice (LATER 36c).
+  // The rules require this stamp, and that the day was marked delivered, in the same batch. editedAt lets backups see it.
+  batch.update(doc(db, "businesses", bid, "deliveries", complaint.id), { creditId: complaint.id, editedAt: Timestamp.now() });
   track(batch.commit());
   dropDuesCaches(bid);
   return next;

@@ -1,4 +1,4 @@
-import { deliveryAmount, formatPaise, formatQty, MAX_CREDIT_PAISE, parseRupees, type Complaint, type Customer, type Delivery } from "@doordelee/shared";
+import { creditProblem, deliveryAmount, formatPaise, formatQty, parseRupees, type Complaint, type Customer, type Delivery } from "@doordelee/shared";
 import { format, parseISO } from "date-fns";
 import { collection, doc, getDoc, limit, onSnapshot, query, where } from "firebase/firestore";
 import { ArrowLeft, Check } from "lucide-react";
@@ -120,8 +120,9 @@ function ResolveSheet({ row, onClose }: { row: Row | null; onClose: () => void }
   const what = data && data !== "error" && data.delivery ? data.delivery.lines.map((l) => `${l.itemName} ${formatQty(l.delivered ?? l.qty)} ${l.unit}`).join(", ") : "";
   const credit = () => {
     if (!data || data === "error" || !data.customer) return;
-    const paise = parseRupees(amount);
-    if (paise == null || paise <= 0 || paise > MAX_CREDIT_PAISE) return setError("Enter the amount to credit, like 60");
+    const paise = parseRupees(amount) ?? 0;
+    const problem = creditProblem(data.delivery, data.worth, paise);
+    if (problem) return setError(problem);
     creditComplaint(base.bid, data.customer, row, paise, what);
     toast.success(`${formatPaise(paise)} credited to ${row.customerName}`);
     onClose();
@@ -132,6 +133,8 @@ function ResolveSheet({ row, onClose }: { row: Row | null; onClose: () => void }
     onClose();
   };
   const ready = data && data !== "error";
+  // A day that is not billed (or already credited) cannot be credited: the bill already leaves it out (LATER 36c).
+  const blocked = ready ? creditProblem(data.delivery, data.worth, 1) : null;
   return (
     <BottomSheet
       open
@@ -140,7 +143,7 @@ function ResolveSheet({ row, onClose }: { row: Row | null; onClose: () => void }
       description={`${row.reason}${row.note ? `: ${row.note}` : ""}`}
       footer={
         <>
-          <Button size="lg" block disabled={!ready || !data.customer} onClick={credit}><Check aria-hidden /> Credit the day</Button>
+          <Button size="lg" block disabled={!ready || !data.customer || !!blocked} onClick={credit}><Check aria-hidden /> Credit the day</Button>
           <Button size="lg" block variant="outline" onClick={dismiss}>Close without credit</Button>
         </>
       }
@@ -156,10 +159,11 @@ function ResolveSheet({ row, onClose }: { row: Row | null; onClose: () => void }
                 : "No delivery record for that day."}
             </p>
             {!data.customer && <p className="text-caption text-danger">This customer was removed, so a credit cannot be added. Close the complaint.</p>}
+            {blocked && <p role="alert" className="text-caption text-danger">{blocked}</p>}
             <FormField label="Credit amount" error={error}>
               <Input inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setError(""); }} placeholder="e.g. 60" />
             </FormField>
-            <p className="text-meta text-muted-foreground">Written to the ledger as a credit for {format(parseISO(row.date), "MMMM")}. It lowers what the customer owes; the delivery record stays as it is.</p>
+            <p className="text-meta text-muted-foreground">Written to the ledger as a credit for {format(parseISO(row.date), "MMMM")}. It lowers what the customer owes. The day stays marked delivered and can no longer be changed on Today.</p>
           </>
         )}
       </div>

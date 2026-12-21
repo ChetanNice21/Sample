@@ -1,4 +1,4 @@
-import { latestPlans, offerVisible, type AudienceMember, type Customer } from "@doordelee/shared";
+import { latestPlans, offerQueryBound, offerVisible, type AudienceMember, type Customer } from "@doordelee/shared";
 import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, Timestamp, updateDoc, where } from "firebase/firestore";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toOfferRow, type OfferRow } from "@/features/offers/data";
@@ -9,18 +9,19 @@ import type { VendorData } from "./context";
 export type CustomerOffer = OfferRow & { bid: string };
 
 const OFFERS_LIMIT = 10;
-/** The query allows a minute of device-clock drift: the rules compare startsAt with server time. */
-const DRIFT_MS = 60_000;
+const HOUR_MS = 3_600_000;
 
 /**
  * The customer's offers: per vendor, the latest 10 that have started (query `startsAt <= now`, which the rules
  * require), filtered here by valid-till, audience (society or plan items) and mute. One listener per vendor while the
- * customer app is open, plus one read of the customer's own doc for their society.
+ * customer app is open, plus one read of the customer's own doc for their society. The listener restarts once an hour
+ * so offers that start while the app stays open appear; a refused query (device clock ahead) retries further back.
  */
 export function useCustomerOffers(vendors: VendorData[], uid: string, now: Date, muted: Set<string>): CustomerOffer[] {
   const [raw, setRaw] = useState<Record<string, OfferRow[]>>({});
   const [area, setArea] = useState<Record<string, string | null>>({});
   const key = vendors.map((v) => `${v.bid}:${v.customerId}`).join(",");
+  const hour = Math.floor(now.getTime() / HOUR_MS);
 
   useEffect(() => {
     const unsubs: (() => void)[] = [];
@@ -29,20 +30,28 @@ export function useCustomerOffers(vendors: VendorData[], uid: string, now: Date,
       getDoc(doc(db, "businesses", v.bid, "customers", v.customerId))
         .then((s) => live && setArea((a) => ({ ...a, [v.bid]: (s.data() as Customer | undefined)?.areaId ?? null })))
         .catch(() => live && setArea((a) => ({ ...a, [v.bid]: null })));
-      unsubs.push(
-        onSnapshot(
-          query(collection(db, "businesses", v.bid, "offers"), where("startsAt", "<=", Timestamp.fromMillis(Date.now() - DRIFT_MS)), orderBy("startsAt", "desc"), limit(OFFERS_LIMIT)),
-          (snap) => setRaw((r) => ({ ...r, [v.bid]: snap.docs.map((d) => toOfferRow(d.id, d.data())) })),
-          () => setRaw((r) => ({ ...r, [v.bid]: [] })),
-        ),
-      );
+      const listen = (attempt: number) => {
+        const bound = offerQueryBound(Date.now(), attempt);
+        if (bound == null) return setRaw((r) => ({ ...r, [v.bid]: [] }));
+        unsubs.push(
+          onSnapshot(
+            query(collection(db, "businesses", v.bid, "offers"), where("startsAt", "<=", Timestamp.fromMillis(bound)), orderBy("startsAt", "desc"), limit(OFFERS_LIMIT)),
+            (snap) => setRaw((r) => ({ ...r, [v.bid]: snap.docs.map((d) => toOfferRow(d.id, d.data())) })),
+            (e: { code?: string }) => {
+              if (live && e?.code === "permission-denied") listen(attempt + 1);
+              else setRaw((r) => ({ ...r, [v.bid]: [] }));
+            },
+          ),
+        );
+      };
+      listen(0);
     }
     return () => {
       live = false;
       unsubs.forEach((u) => u());
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, uid]);
+  }, [key, uid, hour]);
 
   return useMemo(() => {
     const day = new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);

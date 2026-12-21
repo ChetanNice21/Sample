@@ -3,6 +3,7 @@ import {
   dayOutcome,
   deliveryAmount,
   HOLIDAY_NOTE,
+  isCreditLocked,
   isoWeekday,
   latestPlans,
   MAX_PACKS,
@@ -227,11 +228,33 @@ function trackMark(p: Promise<unknown>) {
   });
 }
 
+/**
+ * Days the owner credited from a Not received complaint (`creditId`): their status, lines and extras are frozen, by the
+ * rules too, so the day is never taken off the bill twice (LATER 36c). Filled from the live listeners (useDeliveries),
+ * so every mark path below skips them without a read; an offline mark of such a day would be refused on sync anyway.
+ */
+const creditLocked = new Set<string>();
+export function noteCreditLocks(rows: { id: string; creditId?: string | null }[]) {
+  for (const r of rows) {
+    if (isCreditLocked(r)) creditLocked.add(r.id);
+    else creditLocked.delete(r.id);
+  }
+}
+const LOCKED_MSG = "This day was credited from a Not received complaint, so it cannot be changed. Use Due or correction on the customer instead.";
+function unlocked(ids: string[]): string[] {
+  const ok = ids.filter((id) => !creditLocked.has(id));
+  const n = ids.length - ok.length;
+  if (n) toast.error(ok.length ? `${n} credited day${n === 1 ? " was left as it is" : "s were left as they are"}.` : LOCKED_MSG);
+  return ok;
+}
+
 export function markDelivery(bid: string, id: string, uid: string, m: Mark) {
+  if (!unlocked([id]).length) return;
   trackMark(updateDoc(doc(db, "businesses", bid, "deliveries", id), markFields(uid, m)));
 }
 
-export function markMany(bid: string, ids: string[], uid: string, m: Mark) {
+export function markMany(bid: string, all: string[], uid: string, m: Mark) {
+  const ids = unlocked(all);
   for (let i = 0; i < ids.length; i += 400) {
     const batch = writeBatch(db);
     ids.slice(i, i + 400).forEach((id) => batch.update(doc(db, "businesses", bid, "deliveries", id), markFields(uid, m)));
@@ -241,6 +264,7 @@ export function markMany(bid: string, ids: string[], uid: string, m: Mark) {
 
 /** Owner only: partial quantities and extra items change lines and extras (staff rules do not allow it). */
 export function saveException(bid: string, id: string, uid: string, p: { lines: DeliveryLine[]; extras: DeliveryExtra[]; mark?: Mark }) {
+  if (!unlocked([id]).length) return;
   const batch = writeBatch(db);
   batch.update(doc(db, "businesses", bid, "deliveries", id), { lines: p.lines, extras: p.extras, editedAt: Timestamp.now(), ...(p.mark ? markFields(uid, p.mark) : {}) });
   trackMark(batch.commit());
