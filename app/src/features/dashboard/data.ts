@@ -1,6 +1,6 @@
-import type { Customer, DailySummary } from "@doordelee/shared";
+import { overdueCutoff, type Customer, type DailySummary } from "@doordelee/shared";
 import { addDays, format, parseISO } from "date-fns";
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from "firebase/firestore";
+import { collection, getAggregateFromServer, getCountFromServer, getDocs, limit, orderBy, query, sum, where, type Query } from "firebase/firestore";
 import { MINUTE, readCache } from "@/lib/cache";
 import { db } from "@/lib/firebase";
 
@@ -15,46 +15,61 @@ export async function loadSummaries(bid: string, from: string, to: string): Prom
 export const shiftDay = (day: string, n: number) => format(addDays(parseISO(day), n), "yyyy-MM-dd");
 
 export type LedgerTotals = {
-  /** Sum of what customers owe (positive balances only), from the ledger. */
+  /** Sum of what customers owe (positive balances only), from the dues cached on customer docs. */
   dueTotal: number;
   /** Payments recorded this month. */
   collected: number;
   top: { id: string; name: string; spot: string; paise: number }[];
-  capped: boolean;
+  /** Customers whose oldest unpaid month is two or more months back. */
+  overdue: number;
 };
 
-const CAP = 2000;
-
 /**
- * Collections and dues from the ledger: one capped read (Phase 1), then names for the three biggest dues only.
- * Bills and payments are ledger entries, so a balance is never stored or overwritten.
- * Free plan: this is the heaviest read in the app (up to 2,000 docs), so it is cached for 10 minutes.
- * TODO(Phase 2 Step 2): read the stored per-customer dues totals and a monthly collections summary instead.
+ * Collections and dues without reading the ledger: a `sum` and a `count` aggregation over the cached dues on customer
+ * docs (1 read per 1,000 customers each), the 3 biggest dues (≤ 5 reads), and a `sum` of this month's payment
+ * entries. About 5 reads instead of up to 2,000. Aggregations need a connection, so each falls back to a plain query
+ * (served from the offline cache). Cached for 10 minutes; ledger writes drop it.
  */
-export function loadLedgerTotals(bid: string, monthStart: Date, spotOf: (c: Customer) => string): Promise<LedgerTotals> {
-  return readCache.get(`ledgerTotals:${bid}:${monthStart.toISOString()}`, 10 * MINUTE, () => readLedgerTotals(bid, monthStart, spotOf));
+export function loadLedgerTotals(bid: string, month: string, spotOf: (c: Customer) => string): Promise<LedgerTotals> {
+  return readCache.get(`ledgerTotals:${bid}:${month}`, 10 * MINUTE, () => readLedgerTotals(bid, month, spotOf));
 }
 
-async function readLedgerTotals(bid: string, monthStart: Date, spotOf: (c: Customer) => string): Promise<LedgerTotals> {
-  const snap = await getDocs(query(col(bid, "ledger"), limit(CAP)));
-  const balances = new Map<string, number>();
-  let collected = 0;
-  for (const d of snap.docs) {
-    const amount = d.get("amountPaise") as number;
-    balances.set(d.get("customerId"), (balances.get(d.get("customerId")) ?? 0) + amount);
-    const at = (d.get("createdAt") as { toDate?: () => Date } | null)?.toDate?.();
-    if (d.get("type") === "payment" && at && at >= monthStart) collected += -amount;
+async function sumOf(q: Query, field: string): Promise<number> {
+  try {
+    const agg = await getAggregateFromServer(q, { total: sum(field) });
+    return agg.data().total ?? 0;
+  } catch {
+    const snap = await getDocs(query(q, limit(2000)));
+    return snap.docs.reduce((n, d) => n + ((d.get(field) as number) ?? 0), 0);
   }
-  const owing = [...balances.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
-  const top = (
-    await Promise.all(
-      owing.slice(0, 3).map(async ([id, paise]) => {
-        const c = await getDoc(doc(db, "businesses", bid, "customers", id));
-        return c.exists() && c.get("status") !== "removed" ? { id, name: c.get("name") as string, spot: spotOf(c.data() as Customer), paise } : null;
-      }),
-    )
-  ).filter((x) => x !== null);
-  return { dueTotal: owing.reduce((n, [, v]) => n + v, 0), collected, top, capped: snap.size >= CAP };
+}
+
+async function countOf(q: Query): Promise<number> {
+  try {
+    return (await getCountFromServer(q)).data().count;
+  } catch {
+    return (await getDocs(query(q, limit(2000)))).size;
+  }
+}
+
+async function readLedgerTotals(bid: string, month: string, spotOf: (c: Customer) => string): Promise<LedgerTotals> {
+  const owing = query(col(bid, "customers"), where("duePaise", ">", 0));
+  const [dueTotal, top, overdue, paid] = await Promise.all([
+    sumOf(owing, "duePaise"),
+    getDocs(query(owing, orderBy("duePaise", "desc"), limit(5))),
+    countOf(query(col(bid, "customers"), where("dueSince", "<=", overdueCutoff(month)))),
+    // Equality on two fields: served by merging the single-field indexes (no composite index needed).
+    sumOf(query(col(bid, "ledger"), where("type", "==", "payment"), where("period", "==", month)), "amountPaise"),
+  ]);
+  return {
+    dueTotal,
+    collected: -paid,
+    overdue,
+    top: top.docs
+      .filter((d) => d.get("status") !== "removed")
+      .slice(0, 3)
+      .map((d) => ({ id: d.id, name: d.get("name") as string, spot: spotOf(d.data() as Customer), paise: d.get("duePaise") as number })),
+  };
 }
 
 /** Counts for "Needs your attention": customers who changed tomorrow's order, and pending join requests. */

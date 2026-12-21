@@ -1,6 +1,6 @@
 import { formatQty, type DeliveryLine } from "@doordelee/shared";
 import { addDays, format, parseISO } from "date-fns";
-import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
 import { Check, CircleX, MapPin } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AmountText } from "@/components/app/AmountText";
@@ -31,10 +31,9 @@ export function DeliveryDetailPanel({
 
   useEffect(() => {
     let live = true;
-    // Dues: this customer's ledger only. Recent: the previous five days' records by id (no index needed).
-    void getDocs(query(collection(db, "businesses", bid, "ledger"), where("customerId", "==", row.customerId))).then(
-      (s) => live && setDue(s.docs.reduce((n, d) => n + (d.get("amountPaise") as number), 0)),
-    );
+    // Dues: the total cached on the customer doc (1 read, kept in step with the ledger). Recent: the previous five
+    // days' records by id (no index needed).
+    void getDoc(doc(db, "businesses", bid, "customers", row.customerId)).then((s) => live && setDue((s.get("duePaise") as number | undefined) ?? 0));
     const days = Array.from({ length: 5 }, (_, i) => format(addDays(parseISO(row.date), -(i + 1)), "yyyy-MM-dd"));
     void Promise.all(days.map((d) => getDoc(doc(db, "businesses", bid, "deliveries", `${d}_${row.customerId}`)))).then(
       (snaps) => live && setRecent(snaps.filter((s) => s.exists()).slice(0, 3).map((s) => ({ date: s.get("date") as string, status: s.get("status") as string }))),

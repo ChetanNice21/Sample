@@ -92,11 +92,11 @@ Under `businesses/{bid}`. Every doc also stores `businessId` (for collection-gro
 | backups/{id} | at, kind daily\|monthly\|manual\|safety, counts, storagePath | function |
 
 Rules for money and records:
-- **Outstanding balance** = sum of ledger amounts for the customer. It is never stored.
+- **Outstanding balance** = sum of ledger amounts for the customer. It is never stored as the truth. (Phase 2 Step 2: a derived cache `dues`/`duePaise`/`dueSince` on the customer doc is updated with increments in the same batch as each ledger entry, for lists and the dashboard; the ledger stays the truth and the customer screen repairs a drifted cache.)
 - **Oldest-first allocation** is derived by matching debits (bills and opening dues, oldest period first) against credits. Corrections are reversal or adjustment entries.
 - **Ledger IDs are deterministic** (`bill_{cid}_{YYYY-MM}`, `pay_{claimId}`, `open_{cid}_{n}`), so retries and offline replays are idempotent.
 - **Bill** = Σ delivered qty × the rate in force on that date (weekday override first, then latest effectiveFrom ≤ date), + extras and one-time orders. Only the total is rounded, to the nearest rupee. Skipped and not-delivered days cost nothing.
-- **Month close**: a scheduled function writes the bill ledger entry on the 1st (business timezone).
+- **Month close**: a scheduled function writes the bill ledger entry on the 1st (business timezone). (Free plan, Phase 2 Step 2: the owner closes each month from the Billing tab; same deterministic ids, plus a stored `bills/{cid_month}` doc.)
 - **Past-month edits**: editing a delivery in an already-billed month triggers an adjustment entry plus a changeLog row.
 
 ### Security rules (draft, tested in the emulator in Step 2)

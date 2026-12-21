@@ -1,4 +1,5 @@
 /** Firestore shapes shared by the app, functions and rules tests. See docs/PLAN.md §4. */
+import type { DuesCache } from "./ledger";
 export type Role = "owner" | "staff" | "customer";
 export type MemberRole = "owner" | "staff";
 export type DeliveryStatus = "pending" | "delivered" | "notDelivered" | "skipped";
@@ -75,6 +76,10 @@ export interface Rate {
   packSizeId: string;
   effectiveFrom: string;
   amount: number;
+  /** Day-specific rate: ISO weekdays it applies to (7 = Sunday). Absent = the normal rate. */
+  weekdays?: number[] | null;
+  /** Ends an earlier day-specific rate for these weekdays from effectiveFrom (amount is then 0). */
+  cleared?: boolean;
   createdAt: unknown;
 }
 
@@ -146,6 +151,15 @@ export interface Customer {
   status: "active" | "new" | "removed";
   linkedUid?: string | null;
   source?: string;
+  /**
+   * Derived cache of this customer's ledger (see ledger.ts), updated in the same batch as every ledger entry with
+   * increments. Never the source of truth: the ledger is, and the customer screen repairs a cache that drifted.
+   */
+  dues?: DuesCache;
+  /** Σ of all ledger amounts (what they owe; negative = advance). Queried for "Dues pending" and the dashboard. */
+  duePaise?: number;
+  /** Oldest unpaid period after oldest-first allocation ("0000-00" = before the app), null when nothing is due. */
+  dueSince?: string | null;
 }
 
 /** businesses/{bid}/plans/{id}: the default order. A new doc starts on `effectiveFrom`. */

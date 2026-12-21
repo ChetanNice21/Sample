@@ -165,13 +165,31 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **How:** pointer-event drag with Motion's `Reorder`, keeping the buttons for keyboard users.
 
 ### 24. Day-specific rates in the wizard
-- **What:** the brief lists weekday-specific rates (Newspaper ₹6 weekdays, ₹10 Sundays); the wizard has one rate per pack size.
-- **Why skipped:** the design has no UI for it and PLAN puts it in Phase 2 Step 1.
-- **When:** Phase 2 Step 1 (rate history and day rates).
-- **How:** `rates.byWeekday` (see PLAN §4) with an editor in Settings > Rates.
+- **Done elsewhere (Phase 2 Step 2):** day-specific rates live in Settings > Items and rates (S2): `rates.weekdays` (ISO 1-7) wins over the normal rate on those days; a `cleared` doc ends one. The wizard still edits only the normal rate (it ignores day rates).
+- **Left:** nothing, unless owners ask for the Sunday price inside the wizard.
 
 ### 25. Per-helper staff codes
 - **What:** all helpers invited in a 7-day window share one staff code, and the wizard's route assignment is applied only when Step 4 approves them (matched by name or phone).
 - **Why skipped:** rules allow one business-wide staff code (`createJoinCode` replaces the previous one).
 - **When:** with Functions or a rules change.
 - **How:** personal staff codes (a `staffInviteId` on the code and request) so each helper's areas apply exactly.
+
+## Ledger and billing (Phase 2 Step 2)
+
+### 26. Past-month delivery edits after a month is closed
+- **What:** a closed month's bill is a stored doc plus one ledger entry. Editing a delivery of that month afterwards does not change the bill.
+- **Why skipped:** PLAN wants an automatic adjustment entry and a changeLog row, written by a trigger (Cloud Functions, not on the free plan).
+- **When:** with Functions, or a client hook in Today's edit path (Phase 2 Step 4 "not received" work is the natural place).
+- **How:** for now the owner adds an "Extra charge" or "Discount" on the customer (Due or correction). Later: on an edit of a delivery dated ≤ `closedThrough`, write `adj_` = new amount − old amount for that month, plus a changeLog row.
+
+### 27. Customer Bills tab (BC_m, BC_d)
+- **What:** the customer app's Bills tab is still a placeholder. The data is ready: stored bill docs (`bills/{cid_month}`, readable by the linked customer), the ledger, and the dues cache on their customer doc.
+- **Why skipped:** Step 2 was the owner-side ledger; the customer screens belong to the payments step (UPI, "I have paid").
+- **When:** Phase 2 Step 3 (UPI and claims), with C7/PQ_d.
+- **How:** read `bills` and `ledger` by `customerUid` (collection group, already allowed), show the cumulative bill with `withDues`.
+
+### 28. Month close is manual
+- **What:** the owner taps "Close <month>" on the Billing tab. Until then, the current month's bill warns that last month is missing from previous dues, and the dashboard's Outstanding lacks last month's charges.
+- **Why skipped:** a scheduled close needs Cloud Functions (PAID_FEATURES section A).
+- **When:** with Functions.
+- **How:** the same `closeMonth` logic in a scheduled function on the 1st (business timezone); keep the deterministic ids so a manual close and the job never double-bill.

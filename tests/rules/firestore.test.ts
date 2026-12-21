@@ -160,7 +160,7 @@ describe("day sheet", () => {
 });
 
 describe("money is append-only", () => {
-  const entry = { businessId: "b1", customerId: "c1", type: "payment", amountPaise: -50000, createdBy: OWNER };
+  const entry = { businessId: "b1", customerId: "c1", type: "payment", amountPaise: -50000, period: "2026-12", createdBy: OWNER };
   it("owner creates ledger entries but never edits or deletes them", async () => {
     await assertSucceeds(setDoc(doc(db(OWNER), "businesses/b1/ledger/pay_1"), entry));
     await assertFails(updateDoc(doc(db(OWNER), "businesses/b1/ledger/open_c1_1"), { amountPaise: 0 }));
@@ -169,12 +169,54 @@ describe("money is append-only", () => {
     await assertFails(setDoc(doc(db(OWNER), "businesses/b1/ledger/pay_3"), { ...entry, type: "balance" }));
     await assertFails(setDoc(doc(db(OWNER), "businesses/b1/ledger/pay_4"), { ...entry, createdBy: STAFF }));
   });
-  it("rates keep their history", async () => {
-    await assertSucceeds(setDoc(doc(db(OWNER), "businesses/b1/rates/r2"), { businessId: "b1", itemId: "milk", amount: 6200 }));
+  it("checks sign, period and amount of every entry", async () => {
+    const o = db(OWNER);
+    await assertFails(setDoc(doc(o, "businesses/b1/ledger/pay_5"), { ...entry, amountPaise: 50000 })); // payment must be a credit
+    await assertFails(setDoc(doc(o, "businesses/b1/ledger/pay_6"), { ...entry, amountPaise: 0 }));
+    await assertFails(setDoc(doc(o, "businesses/b1/ledger/pay_7"), { ...entry, period: "2026-13" }));
+    await assertFails(setDoc(doc(o, "businesses/b1/ledger/pay_8"), { ...entry, period: null }));
+    await assertFails(setDoc(doc(o, "businesses/b1/ledger/open_c1_9"), { ...entry, type: "openingDue", amountPaise: -100 }));
+    await assertSucceeds(setDoc(doc(o, "businesses/b1/ledger/open_c1_9"), { ...entry, type: "openingDue", amountPaise: 100, period: "before" }));
+    await assertSucceeds(setDoc(doc(o, "businesses/b1/ledger/adj_1"), { ...entry, type: "adjustment", amountPaise: -2500, note: "sour milk" }));
+  });
+  it("rates keep their history; day-specific rates are lists of ISO weekdays", async () => {
+    const r = { businessId: "b1", itemId: "milk", packSizeId: "p1", effectiveFrom: "2026-12-01", amount: 6200 };
+    await assertSucceeds(setDoc(doc(db(OWNER), "businesses/b1/rates/r2"), r));
+    await assertSucceeds(setDoc(doc(db(OWNER), "businesses/b1/rates/r3"), { ...r, weekdays: [7], amount: 1000 }));
+    await assertSucceeds(setDoc(doc(db(OWNER), "businesses/b1/rates/r4"), { ...r, weekdays: [7], amount: 0, cleared: true }));
+    await assertFails(setDoc(doc(db(OWNER), "businesses/b1/rates/r5"), { ...r, weekdays: [0] }));
+    await assertFails(setDoc(doc(db(OWNER), "businesses/b1/rates/r6"), { ...r, amount: -1 }));
     await assertFails(updateDoc(doc(db(OWNER), "businesses/b1/rates/r1"), { amount: 1 }));
   });
-  it("bills are function-written; owner records only sentAt", async () => {
-    await assertFails(setDoc(doc(db(OWNER), "businesses/b1/bills/c1_2026-12"), { businessId: "b1", totalPaise: 1 }));
+  it("month close writes a bill doc and its ledger entry together, once", async () => {
+    const o = db(OWNER);
+    const bill = { businessId: "b1", customerId: "c1", month: "2026-12", lines: [], skippedDays: [], unpriced: 0, charges: 240000, ledgerEntryId: "bill_c1_2026-12" };
+    const led = { businessId: "b1", customerId: "c1", type: "bill", amountPaise: 240000, period: "2026-12", refId: "c1_2026-12", createdBy: OWNER };
+    // Alone, neither may be written.
+    await assertFails(setDoc(doc(o, "businesses/b1/bills/c1_2026-12"), bill));
+    await assertFails(setDoc(doc(o, "businesses/b1/ledger/bill_c1_2026-12"), led));
+    // Amounts must match, and the ledger id must be bill_{customer}_{month}.
+    const bad = writeBatch(o);
+    bad.set(doc(o, "businesses/b1/bills/c1_2026-12"), bill);
+    bad.set(doc(o, "businesses/b1/ledger/bill_c1_2026-12"), { ...led, amountPaise: 1 });
+    await assertFails(bad.commit());
+    const wrongId = writeBatch(o);
+    wrongId.set(doc(o, "businesses/b1/bills/c1_2026-12"), bill);
+    wrongId.set(doc(o, "businesses/b1/ledger/bill_x"), led);
+    await assertFails(wrongId.commit());
+    const ok = writeBatch(o);
+    ok.set(doc(o, "businesses/b1/bills/c1_2026-12"), bill);
+    ok.set(doc(o, "businesses/b1/ledger/bill_c1_2026-12"), led);
+    ok.update(doc(o, "businesses/b1/customers/c1"), { duePaise: 240000, dueSince: "2026-12" });
+    await assertSucceeds(ok.commit());
+    // A second close of the same month fails (create-only).
+    const again = writeBatch(o);
+    again.set(doc(o, "businesses/b1/bills/c1_2026-12"), bill);
+    again.set(doc(o, "businesses/b1/ledger/bill_c1_2026-12"), led);
+    await assertFails(again.commit());
+  });
+  it("bills: the owner records only sentAt afterwards", async () => {
+    await assertFails(setDoc(doc(db(OWNER), "businesses/b1/bills/c1_2026-10"), { businessId: "b1", totalPaise: 1 }));
     await assertFails(updateDoc(doc(db(OWNER), "businesses/b1/bills/c1_2026-11"), { totalPaise: 1 }));
     await assertSucceeds(updateDoc(doc(db(OWNER), "businesses/b1/bills/c1_2026-11"), { sentAt: now() }));
   });

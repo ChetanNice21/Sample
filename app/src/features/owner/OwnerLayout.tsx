@@ -1,5 +1,5 @@
-import type { Area, Item } from "@doordelee/shared";
-import { collection, doc, getDoc, getDocs } from "firebase/firestore";
+import { dayKey, DEFAULT_TZ, monthKey, type Area, type Item } from "@doordelee/shared";
+import { collection, doc, getDoc, getDocs, type Timestamp } from "firebase/firestore";
 import { BarChart3, ListChecks, Receipt, Settings, Users, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate, useParams } from "react-router";
@@ -12,6 +12,7 @@ import { OfflineBanner } from "@/components/app/OfflineBanner";
 import { Button } from "@/components/ui/button";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import { db } from "@/lib/firebase";
+import { ensureDuesCache } from "@/features/billing/ledger";
 import { deleteDemoBusiness } from "@/features/setup/data";
 import { cn } from "@/lib/utils";
 import { OwnerContext, type OwnerBase } from "./owner-context";
@@ -24,9 +25,20 @@ const TABS: { to: string; label: string; icon: LucideIcon; desktopOnly?: boolean
   { to: "settings", label: "Settings", icon: Settings },
 ];
 
+/** Businesses whose dues cache is being filled in this session (so a refresh does not start it twice). */
+const filling = new Set<string>();
+
 async function loadBase(bid: string): Promise<OwnerBase | null> {
   const biz = await getDoc(doc(db, "businesses", bid));
   if (!biz.exists()) return null;
+  // One-time fill of the per-customer dues cache from the ledger (businesses from before Phase 2 Step 2).
+  if (biz.get("duesCacheV") !== 1 && !filling.has(bid)) {
+    filling.add(bid);
+    void ensureDuesCache(bid).catch((e) => {
+      filling.delete(bid);
+      console.error("dues cache", e);
+    });
+  }
   const [areas, items] = await Promise.all([
     getDocs(collection(db, "businesses", bid, "areas")),
     getDocs(collection(db, "businesses", bid, "items")),
@@ -41,6 +53,8 @@ async function loadBase(bid: string): Promise<OwnerBase | null> {
     tz: biz.get("tz") ?? "Asia/Kolkata",
     upiId: biz.get("upiId") ?? "",
     delivery: biz.get("delivery") ?? null,
+    closedThrough: biz.get("closedThrough") ?? null,
+    firstMonth: monthKey(dayKey((biz.get("createdAt") as Timestamp | null)?.toDate?.() ?? new Date(), biz.get("tz") ?? DEFAULT_TZ)),
     areas: areas.docs.map((a) => ({ id: a.id, ...(a.data() as Area) })).sort((a, b) => a.routeOrder - b.routeOrder),
     items: items.docs.map((i) => ({ id: i.id, ...(i.data() as Item) })),
   };

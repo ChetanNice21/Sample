@@ -1,18 +1,10 @@
+import { allocateDues, type DueRow, type LedgerEntryLike } from "./ledger";
 import { formatPaise, roundToRupee, type Paise } from "./money";
 import type { Delivery } from "./model";
 import { formatQty } from "./qty";
-import { rateOn } from "./rates";
+import { deliveredPacks, rateOn, type RateLike } from "./rates";
 
-type RateLike = { itemId: string; packSizeId: string; effectiveFrom: string; amount: number };
 type BillDelivery = Pick<Delivery, "date" | "status" | "lines" | "extras">;
-
-/** The parts of a ledger entry a bill needs. Debits are positive, credits (payments) negative. */
-export interface LedgerEntryLike {
-  type: string;
-  amountPaise: number;
-  /** YYYY-MM, or "before" for dues from before the app. */
-  period?: string | null;
-}
 
 export interface BillLine {
   name: string;
@@ -26,14 +18,8 @@ export interface BillLine {
   amount: number;
 }
 
-export interface DueRow {
-  period: string;
-  billed: Paise;
-  paid: Paise;
-  due: Paise;
-}
-
-export interface Bill {
+/** One month's charges for one customer. Stored as the bill doc when the month is closed (it never changes after). */
+export interface MonthCharges {
   month: string;
   lines: BillLine[];
   /** Day numbers of skipped days, for example [14, 15]. */
@@ -42,6 +28,11 @@ export interface Bill {
   unpriced: number;
   /** This month's charges, rounded to the rupee. */
   charges: Paise;
+}
+
+export interface Bill extends MonthCharges {
+  /** Extra charges and dues entered in the ledger for this month itself (not the month's bill entry). */
+  otherCharges: Paise;
   /** Unpaid periods before this month, oldest first, after payments are applied oldest first. */
   previous: DueRow[];
   previousTotal: Paise;
@@ -50,43 +41,26 @@ export interface Bill {
   total: Paise;
 }
 
-const periodRank = (p: string) => (p === "before" ? "0000-00" : p);
-
 /**
- * Oldest-first allocation: positive entries (opening dues, bills, adjustments) before `month` are debits by period,
- * every negative entry is a credit. A bill entry for `month` itself is ignored, because the month is computed here.
+ * Rounds a sum of unrounded line amounts to the rupee in one step. Float noise is removed first (at 1/10,000 paise),
+ * so a true 150.0 paise that adds up to 149.99999 still rounds to ₹2, and 149.5 paise is never rounded twice.
  */
-export function allocateDues(entries: LedgerEntryLike[], month: string): { rows: DueRow[]; leftoverCredit: Paise } {
-  const billed = new Map<string, number>();
-  let credit = 0;
-  for (const e of entries) {
-    if (e.amountPaise < 0) credit += -e.amountPaise;
-    else if (e.amountPaise > 0) {
-      const p = e.period || "before";
-      if (periodRank(p) >= month) continue;
-      billed.set(p, (billed.get(p) ?? 0) + e.amountPaise);
-    }
-  }
-  const rows: DueRow[] = [];
-  for (const p of [...billed.keys()].sort((a, b) => periodRank(a).localeCompare(periodRank(b)))) {
-    const b = billed.get(p)!;
-    const paid = Math.min(credit, b);
-    credit -= paid;
-    if (b - paid > 0) rows.push({ period: p, billed: b, paid, due: b - paid });
-  }
-  return { rows, leftoverCredit: credit };
+export function roundCharges(amounts: Iterable<number>): Paise {
+  let sum = 0;
+  for (const a of amounts) sum += a;
+  return roundToRupee(Math.round(sum * 1e4) / 1e4);
 }
 
 /**
- * One customer's bill for one month, from their delivery records and the ledger. Each delivery is priced with the
- * rate in force on its own date, so a mid-month price change shows as two lines. Skipped and not-delivered days cost nothing.
+ * One customer's charges for one month from their delivery records. Each delivery is priced with the rate in force on
+ * its own date (day-specific rates first), so a mid-month price change shows as two lines. Skipped and not-delivered
+ * days cost nothing.
  */
-export function buildBill(input: { month: string; deliveries: BillDelivery[]; rates: RateLike[]; ledger: LedgerEntryLike[] }): Bill {
-  const { month, rates } = input;
+export function monthCharges(month: string, deliveries: BillDelivery[], rates: RateLike[]): MonthCharges {
   const groups = new Map<string, BillLine>();
   const skipped: number[] = [];
   let unpriced = 0;
-  const add = (day: string, extra: boolean, l: { itemId: string; itemName: string; packSizeId: string; packLabel: string; packs: number }, packs: number, seen: Set<string>) => {
+  const add = (day: string, extra: boolean, l: { itemId: string; itemName: string; packSizeId: string; packLabel: string }, packs: number, seen: Set<string>) => {
     const rate = rateOn(rates, l.itemId, l.packSizeId, day);
     if (rate == null) {
       unpriced++;
@@ -102,23 +76,39 @@ export function buildBill(input: { month: string; deliveries: BillDelivery[]; ra
     }
     groups.set(key, g);
   };
-  const ordered = input.deliveries.filter((d) => d.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
+  const ordered = deliveries.filter((d) => d.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
   for (const d of ordered) {
     if (d.status === "skipped") skipped.push(Number(d.date.slice(8)));
     if (d.status !== "delivered") continue;
     const seen = new Set<string>();
-    for (const l of d.lines) {
-      const perPack = l.packs > 0 ? l.qty / l.packs : 1;
-      add(d.date, false, l, (l.delivered ?? l.qty) / perPack, seen);
-    }
+    for (const l of d.lines) add(d.date, false, l, deliveredPacks(l), seen);
     for (const e of d.extras ?? []) add(d.date, true, e, e.packs, seen);
   }
   const lines = [...groups.values()];
-  const charges = roundToRupee(Math.round(lines.reduce((n, l) => n + l.amount, 0)));
-  const { rows, leftoverCredit } = allocateDues(input.ledger, month);
+  return { month, lines, skippedDays: skipped, unpriced, charges: roundCharges(lines.map((l) => l.amount)) };
+}
+
+/**
+ * Adds the cumulative part to a month's charges: earlier unpaid dues month by month (oldest first, after payments)
+ * and any leftover credit taken off this month. `ledger` may be the real entries or the customer's dues cache.
+ */
+export function withDues(c: MonthCharges, ledger: Iterable<LedgerEntryLike>, opts: { billInLedger?: number } = {}): Bill {
+  const entries = [...ledger];
+  const { rows, leftoverCredit } = allocateDues(entries, c.month);
   const previousTotal = rows.reduce((n, r) => n + r.due, 0);
-  const creditApplied = Math.min(leftoverCredit, charges);
-  return { month, lines, skippedDays: skipped, unpriced, charges, previous: rows, previousTotal, creditApplied, total: previousTotal + charges - creditApplied };
+  // Debits dated this month are not "previous" dues. Once the month is closed, one of them is the month's own bill
+  // entry (equal to the charges shown); the rest (an extra charge, a due entered for this month) are added on top.
+  // `billInLedger` says how much of this month's debits is that bill entry; by default it is read from entry types.
+  const thisMonth = entries.filter((e) => e.amountPaise > 0 && e.period === c.month);
+  const billEntry = opts.billInLedger ?? thisMonth.filter((e) => e.type === "bill").reduce((n, e) => n + e.amountPaise, 0);
+  const otherCharges = Math.max(0, thisMonth.reduce((n, e) => n + e.amountPaise, 0) - billEntry);
+  const creditApplied = Math.min(leftoverCredit, c.charges + otherCharges);
+  return { ...c, otherCharges, previous: rows, previousTotal, creditApplied, total: previousTotal + c.charges + otherCharges - creditApplied };
+}
+
+/** One customer's full bill for one month, from their delivery records and the ledger. */
+export function buildBill(input: { month: string; deliveries: BillDelivery[]; rates: RateLike[]; ledger: LedgerEntryLike[] }): Bill {
+  return withDues(monthCharges(input.month, input.deliveries, input.rates), input.ledger);
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -162,6 +152,7 @@ export function billMessage(o: {
   for (const l of bill.lines) out.push(billLineText(l));
   if (bill.skippedDays.length) out.push(`Skipped: ${bill.skippedDays.length} day${bill.skippedDays.length === 1 ? "" : "s"} (${bill.skippedDays.join(", ")} ${MONTHS[Number(bill.month.slice(5)) - 1]})`);
   out.push(`${MONTHS_LONG[Number(bill.month.slice(5)) - 1]} total: ${formatPaise(bill.charges)}`);
+  if (bill.otherCharges > 0) out.push(`Other charges this month: ${formatPaise(bill.otherCharges)}`);
   if (bill.previous.length) {
     out.push("", "Previous unpaid dues");
     for (const r of bill.previous) out.push(`${periodLabel(r.period, false)}: ${formatPaise(r.due)}${r.paid > 0 ? ` (${formatPaise(r.billed)} − ${formatPaise(r.paid)} paid)` : ""}`);

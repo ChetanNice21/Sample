@@ -1,4 +1,4 @@
-import { type Plan } from "@doordelee/shared";
+import { monthKey, today as todayKey, type Plan } from "@doordelee/shared";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { Phone, Plus, Search, Send } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -11,7 +11,7 @@ import { StatusChip } from "@/components/app/StatusChip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useOwner } from "@/features/owner/owner-context";
-import { loadCustomers, loadFirstPage, loadPageExtras, type CustomerRow } from "./data";
+import { loadCustomers, loadDuesList, loadFirstPage, loadPageExtras, type CustomerRow, type DuesFilter } from "./data";
 import { JoinRequests } from "./JoinRequests";
 import { describePlan } from "./plan-text";
 
@@ -20,13 +20,14 @@ export default function CustomersPage() {
   const { base } = useOwner();
   const navigate = useNavigate();
   const [rows, setRows] = useState<CustomerRow[]>([]);
-  const [balances, setBalances] = useState<Record<string, number>>({});
   const [plans, setPlans] = useState<Record<string, Plan>>({});
   const [more, setMore] = useState(false);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const last = useRef<QueryDocumentSnapshot | undefined>(undefined);
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<"all" | "dues">("all");
+  const [filter, setFilter] = useState<"all" | DuesFilter>("all");
+  // "Dues pending" and "Due 2+ months" query every customer on the server (cached totals), not only loaded pages.
+  const [duesRows, setDuesRows] = useState<{ kind: DuesFilter; rows: CustomerRow[] } | "error" | null>(null);
   const [areaId, setAreaId] = useState("");
 
   const loadAll = useCallback(async (fresh = false) => {
@@ -35,7 +36,6 @@ export default function CustomersPage() {
       last.current = page.last;
       setRows(page.rows);
       setMore(page.more);
-      setBalances(page.balances);
       setPlans(page.plans);
       setState("ready");
     } catch {
@@ -50,13 +50,30 @@ export default function CustomersPage() {
 
   const loadMore = async () => {
     const page = await loadCustomers(base.bid, last.current);
-    const extras = await loadPageExtras(base.bid, page.rows.map((r) => r.id));
+    const extras = await loadPageExtras(base.bid, page.rows);
     last.current = page.last;
     setRows((r) => [...r, ...page.rows]);
-    setBalances((b) => ({ ...b, ...extras.balances }));
     setPlans((p) => ({ ...p, ...extras.plans }));
     setMore(page.more);
   };
+  useEffect(() => {
+    if (filter === "all") return;
+    let live = true;
+    loadDuesList(base.bid, filter, monthKey(todayKey(base.tz)))
+      .then(async (list) => {
+        const extras = await loadPageExtras(base.bid, list.filter((c) => !plans[c.id]));
+        if (!live) return;
+        setPlans((p) => ({ ...p, ...extras.plans }));
+        setDuesRows({ kind: filter, rows: list });
+      })
+      .catch(() => live && setDuesRows("error"));
+    return () => {
+      live = false;
+    };
+    // Plans already loaded are reused; reloading them would loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter, base.bid, base.tz]);
+
   // Searching looks through everyone, so load the remaining pages first.
   useEffect(() => {
     if (q && more) void loadMore();
@@ -70,15 +87,13 @@ export default function CustomersPage() {
     return [area?.name, spot].filter(Boolean).join(" · ");
   };
 
+  const source = filter === "all" ? rows : duesRows && duesRows !== "error" && duesRows.kind === filter ? duesRows.rows : null;
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return rows.filter(
-      (c) =>
-        (!areaId || c.areaId === areaId) &&
-        (filter === "all" || (balances[c.id] ?? 0) > 0) &&
-        (!needle || [c.name, c.flat, c.houseNo, c.phone].some((v) => v?.toLowerCase().includes(needle))),
+    return (source ?? []).filter(
+      (c) => (!areaId || c.areaId === areaId) && (!needle || [c.name, c.flat, c.houseNo, c.phone].some((v) => v?.toLowerCase().includes(needle))),
     );
-  }, [rows, q, filter, areaId, balances]);
+  }, [source, q, areaId]);
 
   return (
     <>
@@ -103,6 +118,7 @@ export default function CustomersPage() {
         <ChipGroup label="Filters">
           <Chip selected={filter === "all"} onClick={() => setFilter("all")}>All</Chip>
           <Chip selected={filter === "dues"} onClick={() => setFilter("dues")}>Dues pending</Chip>
+          <Chip selected={filter === "overdue"} onClick={() => setFilter("overdue")}>Due 2+ months</Chip>
         </ChipGroup>
         {base.areas.length > 0 && (
           <Select aria-label="Society or area" className="!h-11 !w-auto rounded-full" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
@@ -117,11 +133,13 @@ export default function CustomersPage() {
       {state === "ready" && rows.length === 0 && (
         <EmptyState title="No customers yet" body="Add your first customer, or share your join code so they can ask to join." action={<Button onClick={() => navigate("new")}><Plus aria-hidden /> Add customer</Button>} />
       )}
-      {state === "ready" && rows.length > 0 && shown.length === 0 && <p className="py-6 text-center text-muted-foreground">No customers match.</p>}
+      {filter !== "all" && duesRows === "error" && <EmptyState title="Could not load dues" body="Check your connection and try again." action={<Button onClick={() => setFilter("all")}>Show all customers</Button>} />}
+      {filter !== "all" && !source && duesRows !== "error" && <p className="text-muted-foreground" aria-busy>Loading dues…</p>}
+      {state === "ready" && rows.length > 0 && source && shown.length === 0 && <p className="py-6 text-center text-muted-foreground">No customers match.</p>}
 
       <ul className="grid gap-3 min-[1200px]:grid-cols-2">
         {shown.map((c) => {
-          const due = balances[c.id] ?? 0;
+          const due = c.duePaise ?? 0;
           const plan = plans[c.id];
           return (
             <li key={c.id} className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4">
@@ -149,7 +167,7 @@ export default function CustomersPage() {
           );
         })}
       </ul>
-      {more && !q && <Button variant="outline" onClick={() => void loadMore()}>Load more</Button>}
+      {more && !q && filter === "all" && <Button variant="outline" onClick={() => void loadMore()}>Load more</Button>}
     </>
   );
 }

@@ -33,48 +33,54 @@ Assumptions: 200 customers, about 5 areas and 5 items, 1 helper with half the ro
 | Marks (owner and helper, 1 write each) | — | ~200 |
 | Tomorrow's sheet, once a day after the cutoff: 200 customers + ~250 plan versions + changes + running pauses + existing docs | ~500–700 | ~200 creates |
 | Daily summary (30 s after marks settle, skipped when unchanged) | 0 | ~10–20 |
-| Customers / Billing tabs: 50 customers + their ledger and plan docs, cached 2 min, ~3 real loads | ~300–600 (grows with ledger history until Step 2) | 0 |
-| Dashboard: ≤ 31 summaries + ledger scan capped at 2,000, cached 10 min, ~2 loads | ~500–4,000 (**heaviest; grows with ledger size until Step 2**) | 0 |
-| One bill opened: customer + ≤ 31 deliveries by id + ledger + rates (cached) | ~45 each, ~10 a day = ~450 | 0 |
+| Customers / Billing tabs: 50 customers (dues are on the customer doc) + their plan docs, cached 2 min, ~3 real loads | ~200–400 | 0 |
+| "Dues pending" / "Due 2+ months" filters: owing customers (≤ 200) + their plans, cached 2 min | ~50–300 when used | 0 |
+| Customer detail: customer + plan versions + that customer's ledger (~2 entries a month) | ~30 each, ~5 a day = ~150 | 0–1 (cache repair only on mismatch) |
+| Payments recorded (ledger entry + customer dues cache, one batch) | 0 | ~2 each, ~10 a day = ~20 |
+| Dashboard: ≤ 31 summaries + `sum` and `count` aggregations over customers' cached dues + top 5 + `sum` of this month's payments, cached 10 min, ~2 loads | ~80 | 0 |
+| One bill opened, open month: customer + ≤ 31 deliveries by id + rates (cached); dues from the customer doc | ~33 each, ~10 a day = ~330 | 0 |
+| One bill opened, closed month: customer + the stored bill doc | 2 each | 0 |
 | Helper route: listener on assigned areas, ~100 docs × 3 cold starts | ~300 | (marks above) |
 | Customers' app: profile, items, rates, own plans, changes, pauses and the month's deliveries (~45 per cold open) × 100 | ~4,500 | ~10 (changes, pauses) |
-| **Total, normal day** | **~7,500–11,500** | **~450** |
-| Month-end, if all 200 bills are opened one by one (Step 4 bulk send) | **+ ~9,000** | + ~400 (bills, sent status) |
+| **Total, normal day** | **~7,200–8,500** | **~470** |
+| Month close, once a month: the month's delivery docs (~6,000) + existing bills + billed customers (~200) | **+ ~6,400 once** | + ~600 (bill doc, ledger entry, customer cache per customer) |
+| Month-end sending after the close: 200 bills × 2 reads (stored bill) | + ~400 | + ~200 (sent status, Step 4) |
 
 ## 3. Estimate for 5 such vendors (one project)
 
 | | Normal day | Month-end day | Limit |
 |---|---|---|---|
-| Reads | ~38,000–57,000 | ~83,000–102,000 if every bill is opened that day | 50,000 |
-| Writes | ~2,300 | ~4,300 | 20,000 |
+| Reads | ~36,000–43,000 | ~70,000–75,000 if all 5 close their month on the same day; ~50,000 if closes are spread over two days | 50,000 |
+| Writes | ~2,400 | ~5,400 | 20,000 |
 | Deletes | ~0 (demo delete is rare, a few hundred) | — | 20,000 |
 | Stored data | ~1 KB per delivery doc plus index overhead: 200 × 365 × 5 ≈ 365K docs ≈ 0.5–0.7 GiB a year | | 1 GiB |
 | Egress | ~50 MB a day at ~1 KB a read ≈ 1.5 GiB a month | | 10 GiB a month |
 
-**Verdict:** writes and egress are comfortable. **Reads are the limit:** 5 vendors of 200 customers sit at or just over 50K on a normal day until Step 2 replaces the dashboard ledger scan and the per-page ledger reads with stored dues totals (saves ~1,000–4,000 a vendor). Month-end bill sending at 31+ reads a bill would blow the quota: Step 4 must spread it or read stored bill docs (see section 5). **Storage** reaches 1 GiB in about 1.5–2 years at 5 vendors: plan an archive (backup to Drive, then delete old delivery docs, within the 20K deletes a day).
+**Verdict (after Step 2):** writes and egress are comfortable. **Reads are the limit** but now fit: 5 vendors of 200 customers use ~36K–43K on a normal day. **Month close** costs ~6,400 reads per vendor once a month (one read per delivery doc): if every vendor closes on the same day the project goes over 50K, so closes should spread over the first days of the month (each vendor's own Billing tab offers it; nothing forces the 1st). After the close, bills are read from stored bill docs (2 reads), not 31 deliveries. **Storage** reaches 1 GiB in about 1.5–2 years at 5 vendors: plan an archive (backup to Drive, then delete old delivery docs, within the 20K deletes a day).
 
 ## 4. Heaviest screens (in order)
 
-1. **Dashboard:** ledger scan up to 2,000 docs. Now cached 10 minutes; Step 2 must switch to stored per-customer dues and a monthly collections summary.
+1. **Month close** (once a month per vendor): one read per delivery doc of the month, from the server. Unavoidable without Functions; spread across days.
 2. **Customer app home (all customers together):** ~45 reads each cold open; it is the largest total because there are many customers. Listeners stay on what is on screen; the month's deliveries query is bounded by date.
-3. **Bill screen at month-end:** ~45 reads a bill × 200.
+3. **Bill screen for the open month:** ~33 reads a bill (closed months: 2).
 4. **Owner Today:** 200 docs per cold start of the listener; fine, since it is the screen's own data.
 5. **Tomorrow's sheet build:** every customer and every plan version, once a day per owner device.
 
 ## 5. What to watch
 
 - Firebase console > Firestore > Usage: reads a day. Act at about 35,000 (70%).
-- Ledger size per vendor: the per-page dues reads and the dashboard scan grow with it until Step 2.
+- Ledger size per vendor: no longer read by lists or the dashboard (dues are cached on customer docs). Only the customer screen and the one-time cache fill read a ledger.
+- Month-close day: watch reads on the day owners close (Billing tab). If several vendors close on the 1st, spread them.
 - `orderChanges` and `pauses` per customer: the customer app listens to all of a customer's own (they grow slowly, ~50 a year). If it grows, add `date >= today` with an index (customerUid + date).
 - Plan versions: every plan change adds a doc that every sheet build reads. If customers change plans often (Step 5), keep the current plan on the customer doc.
-- Month-end bill runs (Step 4): store each month's bill once as a `bill` ledger entry plus a bill doc, and send from that, instead of re-reading 31 deliveries per customer each time.
+- Month-end bill runs (Step 4, bulk send): send from the stored bill docs written by month close (Step 2), never re-read 31 deliveries per customer.
 - Several owner devices: each builds tomorrow's sheet once (reads only; the creates are rejected as duplicates).
 - Stored data against 1 GiB (console > Firestore > Usage).
 
 ## 6. Guardrails (every step)
 
 - **One record per event** (delivery, ledger entry, claim). Never a running total in a shared doc; summaries are rewritten snapshots.
-- **Summary docs instead of scans:** daily (`dailySummaries/{date}`) and, from Step 2, per-customer dues totals and monthly summaries. Dashboards read summaries, never raw history.
+- **Summary docs instead of scans:** daily (`dailySummaries/{date}`) and, from Step 2, a per-customer dues cache on the customer doc (`dues`, `duePaise`, `dueSince`) updated with increments in the same batch as every ledger entry. It is derived, never the truth: the ledger is. Dashboards use aggregations (`sum`, `count`) over it, never raw history.
 - **Pagination:** lists load 50 at a time; extra data (dues, plans) only for the loaded page (`customerId in [30 ids]`).
 - **Listeners only on visible data:** Today's day, the helper's areas, the customer's own docs. One-off reads (`getDocs`) for everything else.
 - **Caching:** `lib/cache.ts` (in memory): first customer page 2 min, rates and member names 10 min, dashboard ledger totals 10 min; writes drop the matching key. `lib/once.ts` (per device): tomorrow's sheet built once a day, same-day reconcile once, identical summaries never rewritten. Firestore's persistent cache keeps offline work.
@@ -94,3 +100,15 @@ Assumptions: 200 customers, about 5 areas and 5 items, 1 helper with half the ro
 | Pauses in the sheet build | Every pause with `from <= day` (grows forever) | Pauses with `to >= day` |
 | Daily summary | Written 4 s after every change, and on every Today open | 30 s after changes settle, skipped when identical to the last write |
 | Rates, member names | Read on every Today and bill open | Cached 10 min |
+
+## 8. Changes made in Phase 2 Step 2
+
+| Where | Before | After |
+|---|---|---|
+| Customers and Billing lists | Ledger entries for the loaded page (`customerId in [30]`) | 0 ledger reads: `duePaise` on each customer doc |
+| "Dues pending" filter | Only the loaded pages | Server query `duePaise > 0` (biggest first), plus "Due 2+ months" (`dueSince <= month − 2`), cached 2 min |
+| Dashboard collections | Ledger scan ≤ 2,000 docs | `sum(duePaise)`, `count(dueSince <= …)`, top 5 by `duePaise`, `sum(amountPaise)` of this month's payments: ~5 reads |
+| Bill screen | Customer + ≤ 31 deliveries + ≤ 500 ledger entries | Customer + ≤ 31 deliveries (open month) or + 1 stored bill doc (closed month); dues from the customer doc |
+| Today's detail panel (desktop) | That customer's whole ledger | The customer doc (1 read) |
+| Month close (new) | — | Once a month, ~1 read per delivery doc + ~3 writes per billed customer, in batches of 8 (rules lookups limit) |
+| Dues cache fill (new, once per business) | — | Reads the whole ledger once, writes each customer with entries, then sets `duesCacheV: 1` |

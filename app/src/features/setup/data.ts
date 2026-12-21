@@ -1,6 +1,7 @@
 import {
   DEFAULT_TZ,
   today,
+  latestGeneralRate,
   type Area,
   type CustomUnit,
   type DeliverySettings,
@@ -109,15 +110,14 @@ export async function loadSetup(bid: string): Promise<SetupData | null> {
     getDocs(col(bid, "areas")),
     getDocs(query(col(bid, "customers"), limit(500))),
   ]);
-  const latest: Record<string, { from: string; at: number; amount: number }> = {};
-  for (const r of rates.docs) {
-    const x = r.data() as Rate;
+  // The wizard edits the normal rate only; day-specific rates (Sunday price) are managed in Settings, Items and rates.
+  const all = rates.docs.map((r) => r.data() as Rate);
+  const latest: Record<string, { amount: number }> = {};
+  for (const x of all) {
     const key = `${x.itemId}:${x.packSizeId}`;
-    const at = (x.createdAt as { toMillis?: () => number } | null)?.toMillis?.() ?? Number.MAX_SAFE_INTEGER;
-    const cur = latest[key];
-    if (!cur || x.effectiveFrom > cur.from || (x.effectiveFrom === cur.from && at >= cur.at)) {
-      latest[key] = { from: x.effectiveFrom, at, amount: x.amount };
-    }
+    if (latest[key]) continue;
+    const best = latestGeneralRate(all, x.itemId, x.packSizeId);
+    if (best) latest[key] = { amount: best.amount };
   }
   return {
     bid,

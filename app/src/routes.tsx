@@ -16,7 +16,6 @@ const OwnerLayout = lazy(() => import("@/features/owner/OwnerLayout"));
 const BillingPage = lazy(() => import("@/features/billing/BillingPage"));
 const BillPage = lazy(() => import("@/features/billing/BillPage"));
 const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage"));
-const SectionPlaceholder = lazy(() => import("@/features/owner/SectionPlaceholder"));
 const CustomersPage = lazy(() => import("@/features/customers/CustomersPage"));
 const CustomerFormPage = lazy(() => import("@/features/customers/CustomerFormPage"));
 const CustomerLayout = lazy(() => import("@/features/customer/CustomerLayout"));
@@ -26,6 +25,9 @@ const CustomerPausePage = lazy(() => import("@/features/customer/PausePage"));
 const CustomerProfilePage = lazy(() => import("@/features/customer/ProfilePage"));
 const CustomerBillsPage = lazy(() => import("@/features/customer/BillsPage"));
 const CustomerDetailPage = lazy(() => import("@/features/customers/CustomerDetailPage"));
+const PaymentPage = lazy(() => import("@/features/billing/PaymentPage"));
+const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
+const RatesPage = lazy(() => import("@/features/settings/RatesPage"));
 
 function Root() {
   return (
@@ -68,9 +70,11 @@ export const router = createBrowserRouter([
           { path: "customers/:id", element: <CustomerDetailPage /> },
           { path: "customers/:id/edit", element: <CustomerFormPage /> },
           { path: "customers/:id/bill", element: <BillPage /> },
+          { path: "customers/:id/pay", element: <PaymentPage /> },
           { path: "billing", element: <BillingPage /> },
           { path: "dashboard", element: <DashboardPage /> },
-          { path: "settings", element: <SectionPlaceholder title="Settings" body="Settings arrive in Phase 2." /> },
+          { path: "settings", element: <SettingsPage /> },
+          { path: "settings/rates", element: <RatesPage /> },
           { path: "*", element: <Navigate to="today" replace /> },
         ],
       },

@@ -2,8 +2,8 @@ rules_version = '2';
 
 // DoorDelee security rules. See docs/PLAN.md §4.
 // - Every vendor is a separate business: all data lives under businesses/{bid} and carries businessId == bid.
-// - Owner: their own business only. Ledger and rates are create-only; changeLog, bills, backups and
-//   dailySummaries are written by functions.
+// - Owner: their own business only. Ledger, rates and bills are create-only (bills: month close on the owner's
+//   device, paired with their ledger entry); changeLog and backups are written by functions later.
 // - Staff: deliveries in their assigned areas, status fields only; no customers, rates, ledger or bills.
 // - Customer: only docs whose customerUid is theirs, plus public info of vendors they are linked to.
 // - Joining (Phase 1, no Cloud Functions): look up joinCodes/{code} by get, write a join request,
@@ -188,7 +188,14 @@ service cloud.firestore {
       // Current rates are visible to linked customers. Purchase cost (itemCosts) never is.
       match /rates/{id} {
         allow read: if isLinked(bid);
-        allow create: if isOwner(bid) && inBusiness(bid) && request.resource.data.amount is int;
+        // weekdays (ISO 1-7) makes a day-specific rate (e.g. Sunday); cleared ends one (amount 0).
+        allow create: if isOwner(bid) && inBusiness(bid)
+          && request.resource.data.amount is int && request.resource.data.amount >= 0
+          && request.resource.data.effectiveFrom is string
+          && (request.resource.data.get('weekdays', null) == null
+              || (request.resource.data.weekdays is list && request.resource.data.weekdays.size() <= 7
+                  && request.resource.data.weekdays.hasOnly([1, 2, 3, 4, 5, 6, 7])))
+          && request.resource.data.get('cleared', false) is bool;
         allow update, delete: if false;
       }
       match /customers/{id} {
@@ -271,11 +278,26 @@ service cloud.firestore {
       }
 
       // ---------- Money: append-only ledger ----------
+      // Debits are positive, credits negative, never zero. period: "before" or YYYY-MM (payments: month received).
+      // A bill entry has the deterministic id bill_{customerId}_{month} and is written in the same batch as its bill
+      // doc, so a month can be billed only once per customer (create-only: a second write is an update and fails).
+      // The customer's dues cache (customers/{id}.dues, duePaise, dueSince) is updated by the owner in the same batch.
+      function billPath(billId) { return /databases/$(database)/documents/businesses/$(bid)/bills/$(billId); }
+      function entryOk(d) {
+        return d.amountPaise is int && d.amountPaise != 0
+          && d.type in ['bill', 'payment', 'openingDue', 'adjustment', 'reversal']
+          && d.period is string && (d.period == 'before' || d.period.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$'))
+          && (d.type != 'payment' || d.amountPaise < 0)
+          && (!(d.type in ['bill', 'openingDue']) || d.amountPaise > 0)
+          && (d.get('note', null) == null || (d.note is string && d.note.size() <= 300));
+      }
       match /ledger/{id} {
         allow create: if isOwner(bid) && inBusiness(bid)
-          && request.resource.data.amountPaise is int
-          && request.resource.data.type in ['bill', 'payment', 'openingDue', 'adjustment', 'reversal']
-          && request.resource.data.createdBy == me();
+          && entryOk(request.resource.data)
+          && request.resource.data.createdBy == me()
+          && (request.resource.data.type != 'bill'
+              || (id == 'bill_' + request.resource.data.customerId + '_' + request.resource.data.period
+                  && existsAfter(billPath(request.resource.data.customerId + '_' + request.resource.data.period))));
         // The only change ever allowed: stamping customerUid once, when the customer links.
         allow update: if isOwner(bid) && stampsCustomerUid();
         allow delete: if false;
@@ -285,10 +307,18 @@ service cloud.firestore {
           && resource.data.get('customerUid', null) == null
           && request.resource.data.customerUid is string;
       }
-      // Bills are snapshots written by functions; the owner only records when they were sent.
+      // Bills: one stored snapshot per customer per closed month, written by the owner's month close (no Functions
+      // on the free plan) together with its ledger entry, whose amount must equal the bill's charges. Afterwards the
+      // owner only records when it was sent (and the one-time customerUid stamp).
       match /bills/{id} {
+        allow create: if isOwner(bid) && inBusiness(bid)
+          && request.resource.data.month is string
+          && id == request.resource.data.customerId + '_' + request.resource.data.month
+          && request.resource.data.ledgerEntryId == 'bill_' + id
+          && request.resource.data.charges is int && request.resource.data.charges > 0
+          && getAfter(/databases/$(database)/documents/businesses/$(bid)/ledger/$('bill_' + id)).data.amountPaise == request.resource.data.charges;
         allow update: if isOwner(bid) && (changed().hasOnly(['sentAt']) || stampsCustomerUid());
-        allow create, delete: if false;
+        allow delete: if false;
       }
       match /paymentClaims/{id} {
         allow create: if isLinked(bid) && inBusiness(bid)

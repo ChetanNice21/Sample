@@ -1,6 +1,6 @@
-import type { Customer, Delivery, LedgerEntryLike, Rate } from "@doordelee/shared";
+import { billDocId, monthCharges, type Customer, type Delivery, type MonthCharges, type Rate } from "@doordelee/shared";
 import { addDays, format, parseISO } from "date-fns";
-import { collection, doc, getDoc, getDocs, limit, query, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, query } from "firebase/firestore";
 import { MINUTE, readCache } from "@/lib/cache";
 import { db } from "@/lib/firebase";
 
@@ -29,30 +29,34 @@ export function daysOfMonth(month: string, until: string): string[] {
 }
 
 export type BillInputs = {
-  customer: Customer;
-  rates: Rate[];
-  ledger: LedgerEntryLike[];
-  deliveries: Delivery[];
+  customer: Customer & { id: string };
+  /** The month's charges: from the stored bill doc once the month is closed, otherwise priced from deliveries. */
+  charges: MonthCharges;
+  stored: boolean;
 };
 
 /**
- * Everything one bill needs: the customer, the rate history, this customer's ledger and their delivery records
- * for the month. Deliveries are read by id (`date_customerId`), at most 31 reads, so no all-deliveries scan and no index.
+ * Everything one bill needs. Previous dues come from the dues cache on the customer doc (no ledger read).
+ * A closed month reads its bill doc (1 read); an open month reads the customer's delivery records by id
+ * (`date_customerId`, at most 31 reads, no scan and no index) plus the cached rate history.
  */
-export async function loadBillInputs(bid: string, customerId: string, month: string, until: string): Promise<BillInputs | null> {
+export async function loadBillInputs(bid: string, customerId: string, month: string, until: string, closed: boolean): Promise<BillInputs | null> {
   const cust = await getDoc(doc(db, "businesses", bid, "customers", customerId));
   if (!cust.exists() || cust.get("status") === "removed") return null;
-  const [rates, ledger, days] = await Promise.all([
+  const customer = { id: cust.id, ...(cust.data() as Customer) };
+  if (closed) {
+    const bill = await getDoc(doc(db, "businesses", bid, "bills", billDocId(customerId, month)));
+    if (bill.exists()) {
+      const b = bill.data() as MonthCharges;
+      return { customer, stored: true, charges: { month, lines: b.lines ?? [], skippedDays: b.skippedDays ?? [], unpriced: b.unpriced ?? 0, charges: b.charges ?? 0 } };
+    }
+  }
+  const [rates, days] = await Promise.all([
     loadRates(bid),
-    getDocs(query(col(bid, "ledger"), where("customerId", "==", customerId), limit(500))),
     Promise.all(daysOfMonth(month, until).map((day) => getDoc(doc(db, "businesses", bid, "deliveries", `${day}_${customerId}`)))),
   ]);
-  return {
-    customer: cust.data() as Customer,
-    rates,
-    ledger: ledger.docs.map((d) => d.data() as LedgerEntryLike),
-    deliveries: days.filter((s) => s.exists()).map((s) => s.data() as Delivery),
-  };
+  const deliveries = days.filter((s) => s.exists()).map((s) => s.data() as Delivery);
+  return { customer, stored: false, charges: monthCharges(month, deliveries, rates) };
 }
 
 /** The month before `month` (YYYY-MM). */

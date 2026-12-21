@@ -11,6 +11,10 @@ export type OwnerBase = {
   tz: string;
   upiId: string;
   delivery: DeliverySettings | null;
+  /** Last month whose bills are closed into the ledger (YYYY-MM), or null. */
+  closedThrough: string | null;
+  /** The business's first month (from createdAt, business timezone): month close starts there. */
+  firstMonth: string;
   areas: (Area & { id: string })[];
   items: (Item & { id: string })[];
 };

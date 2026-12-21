@@ -31,8 +31,8 @@ const Card = ({ title, aside, children }: { title: string; aside?: React.ReactNo
 );
 
 /**
- * Owner dashboard. Everything on it comes from the daily summary documents (at most 31 reads) plus one capped
- * ledger read for dues; delivery records are never scanned. A day with no summary (Today never opened) counts as nothing.
+ * Owner dashboard. Everything on it comes from the daily summary documents (at most 31 reads) plus a few
+ * aggregation reads over the dues cached on customer docs; the ledger and delivery records are never scanned. A day with no summary (Today never opened) counts as nothing.
  */
 export default function DashboardPage() {
   const { base } = useOwner();
@@ -53,7 +53,7 @@ export default function DashboardPage() {
       const wing = area?.wings.find((w) => w.id === c.wingId)?.name;
       return [area?.name, c.flat ? `${wing ? `${wing}-` : ""}${c.flat}` : c.houseNo ? `House ${c.houseNo}` : ""].filter(Boolean).join(" ");
     };
-    Promise.all([loadSummaries(base.bid, from, today), loadLedgerTotals(base.bid, parseISO(`${month}-01`), spotOf), loadAttention(base.bid, tomorrowKey(base.tz))])
+    Promise.all([loadSummaries(base.bid, from, today), loadLedgerTotals(base.bid, month, spotOf), loadAttention(base.bid, tomorrowKey(base.tz))])
       .then(([s, l, a]) => {
         if (!live) return;
         setSummaries(s);
@@ -92,9 +92,11 @@ export default function DashboardPage() {
     };
   }, [summaries, tab, today, month]);
 
-  // This month's deliveries are not in the ledger until month close, so they are added to what customers already owe.
-  const outstanding = Math.max(0, (ledger?.dueTotal ?? 0) + view.billed - (ledger?.collected ?? 0));
-  const pct = view.billed + (ledger?.dueTotal ?? 0) ? Math.min(100, Math.round(((ledger?.collected ?? 0) / (view.billed + (ledger?.dueTotal ?? 0))) * 100)) : 0;
+  // This month's deliveries are not in the ledger until the month is closed, so they are added to what customers
+  // already owe. dueTotal is after payments (the ledger has them), so payments are not taken off a second time.
+  const outstanding = Math.max(0, (ledger?.dueTotal ?? 0) + view.billed);
+  const owedThisMonth = outstanding + (ledger?.collected ?? 0);
+  const pct = owedThisMonth > 0 ? Math.min(100, Math.round(((ledger?.collected ?? 0) / owedThisMonth) * 100)) : 0;
   const base0 = `/o/${base.bid}`;
   const label = { today: "Earned today", week: "Earned, last 7 days", month: `Earned in ${format(parseISO(today), "MMMM")}` }[tab];
   const rows = attention ? [attention.changes > 0 && { n: attention.changes, to: `${base0}/today`, text: `${attention.changes} customer${attention.changes === 1 ? "" : "s"} changed tomorrow's order` }, attention.joins > 0 && { n: attention.joins, to: `${base0}/customers`, text: `${attention.joins} new join request${attention.joins === 1 ? "" : "s"}` }].filter((r) => r !== false) : [];
@@ -142,7 +144,8 @@ export default function DashboardPage() {
         ))}
       </div>
       <div className="h-3 rounded-full bg-surface2" role="img" aria-label={`${pct}% collected`}><div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} /></div>
-      <p className="text-meta text-muted-foreground">Billed is this month's deliveries so far. Outstanding also counts earlier dues from the ledger{ledger.capped ? " (first 2,000 entries only)" : ""}.</p>
+      <p className="text-meta text-muted-foreground">Billed is this month's deliveries so far. Outstanding also counts earlier dues from the ledger.</p>
+      {ledger.overdue > 0 && <AttentionRow count={ledger.overdue} to={`${base0}/billing`}>{ledger.overdue} customer{ledger.overdue === 1 ? " owes" : "s owe"} for 2+ months (Billing, "Due 2+ months")</AttentionRow>}
       {ledger.top.length > 0 ? (
         <ul className="flex flex-col divide-y divide-border">
           {ledger.top.map((t) => (
