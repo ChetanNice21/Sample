@@ -78,7 +78,7 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 
 | Phase 2 Step 1: free-plan budget (docs/FREE_PLAN_BUDGET.md, Spark limits quoted), customer/billing lists read only the loaded page, cached reads, sheet build once a day, bounded pauses query, fewer summary writes, PAID_FEATURES and RULES_TO_PASTE | d5c88a1 |
 | Phase 2 Step 2: ledger billing and dues (shared `ledger.ts`, dues cache, month close with stored bills, record payment D3, due or correction, statement, "Dues pending" and "Due 2+ months" server filters, dashboard aggregations, Items and rates S2 with rate history and day rates, rules for ledger/bills/rates) | 3999030 |
-| Phase 2 Step 3: UPI payments (Android deep link, QR + Copy UPI ID, WhatsApp "Pay now" link page), customer "I have paid" claims with deterministic ids, owner confirm/reject (OC_m/OC_d) writing the ledger and dues in one batch, pending claims on Billing and the dashboard, customer Bills top card and Pay now, rules and rules tests for claims | (see git log) |
+| Phase 2 Step 3: UPI payments (Android deep link, QR + Copy UPI ID, WhatsApp "Pay now" link page), customer "I have paid" claims with deterministic ids, owner confirm/reject (OC_m/OC_d) writing the ledger and dues in one batch, pending claims on Billing and the dashboard, customer Bills top card and Pay now, rules and rules tests for claims | 664bc9a |
 Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared unit tests), `npm run test:rules` (CI only), `npm run emulators`, `npm run icons -w app` (regenerate PWA icons from assets/brand).
 
 ## 3. Next
