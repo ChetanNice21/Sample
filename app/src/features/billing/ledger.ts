@@ -4,6 +4,7 @@ import {
   billEntryId,
   chunks,
   claimPaymentEntry,
+  creditEntry,
   dueFields,
   duesDelta,
   duesFromLedger,
@@ -11,6 +12,7 @@ import {
   ledgerEntryError,
   monthCharges,
   sameDues,
+  type Complaint,
   type Customer,
   type Delivery,
   type DuesCache,
@@ -72,6 +74,8 @@ export type EntryDraft = {
   refId?: string | null;
   /** Set only on a payment confirmed from a customer's claim (id pay_{claimId}; the rules pair the two). */
   claimId?: string | null;
+  /** Set only on a "credit the day" entry (id credit_{complaintId}; the rules pair it with the resolved complaint). */
+  complaintId?: string | null;
 };
 
 export type LedgerEntry = EntryDraft & { customerId: string; customerUid?: string; createdAt?: unknown; createdBy?: string };
@@ -92,6 +96,7 @@ export function addEntry(batch: WriteBatch, bid: string, c: LedgerCustomer, e: E
     ...(e.paidOn ? { paidOn: e.paidOn } : {}),
     ...(e.refId ? { refId: e.refId } : {}),
     ...(e.claimId ? { claimId: e.claimId } : {}),
+    ...(e.complaintId ? { complaintId: e.complaintId } : {}),
     createdBy: me(),
     createdAt: serverTimestamp(),
   });
@@ -153,6 +158,34 @@ export function rejectClaim(bid: string, claimIdValue: string, reason: string) {
     decidedBy: me(),
     decidedAt: serverTimestamp(),
   }));
+}
+
+/**
+ * "Credit the day" on a Not received complaint: the complaint's resolution, the ledger adjustment `credit_{complaintId}`
+ * (negative, create-only) and the customer's dues-cache change go in one batch. The ids are deterministic and the
+ * complaint can only move from open to resolved once, so a double tap, an offline replay or a second owner device
+ * fails whole instead of crediting twice. Not awaited (works offline).
+ */
+export function creditComplaint(bid: string, c: LedgerCustomer, complaint: Pick<Complaint, "date" | "reason"> & { id: string }, paise: number, what: string): DuesCache {
+  const batch = writeBatch(db);
+  const e = creditEntry(complaint, complaint.id, paise, what);
+  const next = addEntry(batch, bid, c, e);
+  batch.update(doc(db, "businesses", bid, "complaints", complaint.id), {
+    status: "resolved",
+    resolution: "credited",
+    creditedPaise: paise,
+    ledgerEntryId: e.id,
+    decidedBy: me(),
+    decidedAt: serverTimestamp(),
+  });
+  track(batch.commit());
+  dropDuesCaches(bid);
+  return next;
+}
+
+/** Closes a complaint without money (the owner called the customer, or it was a mistake). */
+export function dismissComplaint(bid: string, complaintIdValue: string) {
+  track(updateDoc(doc(db, "businesses", bid, "complaints", complaintIdValue), { status: "resolved", resolution: "dismissed", decidedBy: me(), decidedAt: serverTimestamp() }));
 }
 
 /** A correction: positive = extra charge for a month, negative = discount or write-off. */

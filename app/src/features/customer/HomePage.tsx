@@ -7,7 +7,7 @@ import {
   today,
 } from "@doordelee/shared";
 import { format, parseISO } from "date-fns";
-import { ChevronRight, Pause, Phone } from "lucide-react";
+import { ChevronRight, Package, Pause, Phone } from "lucide-react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { AmountText } from "@/components/app/AmountText";
@@ -37,7 +37,7 @@ function TodayStrip({ vendors, docs, day }: { vendors: VendorData[]; docs: Recor
           let chip;
           if (d?.status === "delivered") chip = <StatusChip status="delivered">Delivered{at ? ` ${format(at, "h:mm a")}` : ""}</StatusChip>;
           else if (d?.status === "notDelivered") chip = <StatusChip status="notDelivered" />;
-          else if (d?.status === "skipped" || (!d && (view.paused || view.skip) && view.scheduled)) chip = <StatusChip status="skipped" />;
+          else if (d?.status === "skipped" || (!d && (view.paused || view.skip || view.closed) && view.scheduled)) chip = <StatusChip status="skipped" />;
           else if (d || view.scheduled) chip = <StatusChip status="pending" />;
           else chip = <span className="text-meta font-semibold text-muted-foreground">No delivery</span>;
           return (
@@ -72,11 +72,17 @@ function Tomorrow({ v, uid, now }: { v: VendorData; uid: string; now: Date }) {
   const open = cutoff ? isOpenForChanges(day, cutoff, now) : true;
   const until = cutoff ? `${open ? "Until" : "Closed at"} ${formatMinutes(cutoff.cutoffMin)}` : "";
   const phone = v.profile?.phone;
-  if (view.paused || !view.scheduled) {
+  if (view.paused || view.closed || !view.scheduled) {
     return (
       <section className={card}>
         <h2 className="font-display text-section">{title}</h2>
-        <p className="mt-1 text-caption text-muted-foreground">{view.paused ? "Your delivery is paused for this day. It is not billed." : `No delivery from ${v.name} tomorrow, as per your regular schedule.`}</p>
+        <p className="mt-1 text-caption text-muted-foreground">
+          {view.closed
+            ? `${v.name} has ${view.closed === "outOfStock" ? "marked your items out of stock" : "a holiday"} tomorrow. Nothing is delivered or billed.`
+            : view.paused
+              ? "Your delivery is paused for this day. It is not billed."
+              : `No delivery from ${v.name} tomorrow, as per your regular schedule.`}
+        </p>
       </section>
     );
   }
@@ -163,6 +169,13 @@ export default function HomePage() {
       <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
     </Link>
   );
+  const order = (
+    <Link to={`/c/order?v=${vendor.bid}`} className="flex h-14 items-center gap-3 rounded-[14px] border border-border bg-surface px-4 text-row font-bold">
+      <Package className="size-5" aria-hidden />
+      <span className="flex-1">Change my order or order once</span>
+      <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+    </Link>
+  );
   const today_ = <TodayStrip vendors={vendors} docs={byVendor} day={day} />;
   const tomorrow_ = <Tomorrow v={vendor} uid={uid} now={now} />;
   const month_ = <MonthSoFar v={vendor} docs={byVendor[vendor.bid] ?? []} now={now} />;
@@ -171,12 +184,13 @@ export default function HomePage() {
       {desktop ? (
         <div className="grid grid-cols-2 items-start gap-6">
           <div className="flex flex-col gap-4">{today_}{month_}</div>
-          <div className="flex flex-col gap-4">{tomorrow_}{pause}</div>
+          <div className="flex flex-col gap-4">{tomorrow_}{order}{pause}</div>
         </div>
       ) : (
         <>
           {today_}
           {tomorrow_}
+          {order}
           {pause}
           {month_}
         </>

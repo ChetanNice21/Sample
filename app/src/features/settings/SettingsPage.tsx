@@ -1,4 +1,4 @@
-import { ChevronRight, Tags } from "lucide-react";
+import { CalendarOff, ChevronRight, Tags } from "lucide-react";
 import { Link } from "react-router";
 import { useOwner } from "@/features/owner/owner-context";
 
@@ -22,8 +22,18 @@ export default function SettingsPage() {
             <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
           </Link>
         </li>
+        <li>
+          <Link to="holidays" className="flex items-center gap-3 p-4">
+            <CalendarOff className="size-5 text-primary" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block text-body font-semibold">Holidays and stock</span>
+              <span className="block text-caption text-muted-foreground">No-delivery days, out of stock today</span>
+            </span>
+            <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+          </Link>
+        </li>
       </ul>
-      <p className="text-caption text-muted-foreground">Holidays, staff, backup and the rest of settings arrive in later steps.</p>
+      <p className="text-caption text-muted-foreground">Staff, backup and the rest of settings arrive in later steps.</p>
     </>
   );
 }

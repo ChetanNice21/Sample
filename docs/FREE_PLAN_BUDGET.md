@@ -117,3 +117,17 @@ Assumptions: 200 customers, about 5 areas and 5 items, 1 helper with half the ro
 | Dues cache fill (new, once per business) | — | Reads the whole ledger once, writes each customer with entries, then sets `duesCacheV: 1` |
 | Send bills one by one (Step 4) | — | One page of 50 stored bills + their 50 customers (about 100 reads, 200 customers = 400 reads once a month), 1 write per "Mark sent"; opening a bill for the PDF adds no reads |
 | Customer Bills tab (Step 4) | — | Customer doc (live) + 1 bill doc read; no ledger or delivery reads |
+
+## 9. Changes made in Phase 2 Step 5
+
+| Screen or action | Reads | Writes |
+|---|---|---|
+| Day sheet build (once a day) | + 2 queries: the day's holidays (usually 0 docs = 1 read) and one-time orders (1 read when none) | One extra field on rows that have an order |
+| Customer app start (per vendor) | + a live `holidays` query for upcoming days only (usually 0 to 5 docs) | 0 |
+| Customer order screen (C4) | Own one-time orders (live while open, a few docs) | 1 per plan change or order |
+| Not received screen (C5) | 1 (existing complaint for that day) + the month's deliveries (already live elsewhere) | 1 per complaint |
+| Dashboard | + 1 `count` aggregation on open complaints | 0 |
+| Owner complaints list | One live listener, at most 50 open complaints, only while open | 0 |
+| Resolve a complaint | Customer, delivery, rates (cached) = 2-3 reads | 3 (complaint, ledger entry, customer dues cache) in one batch |
+| Holidays screen (S3) | Upcoming holidays (≤ 100) once; a sheet re-sync reads customers and plans for today or tomorrow only when the holiday is that near | 1 per day marked |
+

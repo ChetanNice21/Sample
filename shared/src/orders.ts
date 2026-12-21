@@ -28,6 +28,23 @@ export interface Pause {
   createdAt: unknown;
 }
 
+/**
+ * businesses/{bid}/oneTimeOrders/{date_customerId_itemId_packSizeId}: an extra pack or two of an item on one day
+ * (ghee, say). The owner's sheet adds it as an extra on that day's delivery (billed only once delivered, at the rate
+ * of that day). A customer writes it straight to Firestore before the cutoff, like an order change.
+ */
+export interface OneTimeOrder {
+  businessId: string;
+  date: string;
+  customerId: string;
+  customerUid: string;
+  itemId: string;
+  packSizeId: string;
+  packs: number;
+  createdAt: unknown;
+}
+export const oneTimeOrderId = (date: string, customerId: string, itemId: string, packSizeId: string) => `${date}_${customerId}_${itemId}_${packSizeId}`;
+
 export interface CutoffSettings {
   /** Minutes after midnight, IST. */
   cutoffMin: number;

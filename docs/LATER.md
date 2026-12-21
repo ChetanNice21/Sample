@@ -237,3 +237,10 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **Why skipped:** Partial and Paid are not stored fields, so a server query needs a new stored `payStatus` kept by every ledger write.
 - **When:** if owners have many pages of customers.
 - **How:** write `payStatus` with the dues cache in `addEntry`, then filter by query.
+
+### 36. Not received, plan change and holidays: limits (Phase 2 Step 5)
+- **What:** (a) A customer plan change keeps the current schedule (days cannot be changed from the customer app) and item and pack ids are not checked by the rules (a list cannot be walked there): the owner's sheet skips unknown items and clamps packs to 20. (b) A one-time order on a day the vendor does not deliver (weekday off) is ignored by the sheet. (c) A complaint credit is a ledger adjustment only: it does not edit the delivery, so if the owner also marks the day not delivered the customer is credited twice (the screen says so). (d) Out-of-stock and holiday marks reach customers through their calendar; a WhatsApp notice is shared by hand (no push, see PAID_FEATURES.md). (e) The owner's Holidays screen re-syncs only today's and tomorrow's rows; later days read the holidays when their sheet is built. (f) Cancelling a running pause is not allowed (only before it starts), as the brief says.
+- **Why skipped:** no Cloud Functions on the free plan; rules cannot loop over lists.
+- **When:** with Functions or if owners report double credits.
+- **How:** Functions to validate plan lines and send push; a `creditedDay` flag on the delivery so the bill skips it.
+

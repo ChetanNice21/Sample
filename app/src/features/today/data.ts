@@ -1,14 +1,19 @@
 import {
   applyOrderChange,
+  dayOutcome,
   deliveryAmount,
-  isScheduledOn,
+  HOLIDAY_NOTE,
   isoWeekday,
   latestPlans,
+  MAX_PACKS,
+  OUT_OF_STOCK_NOTE,
   type Customer,
   type Delivery,
   type DeliveryExtra,
   type DeliveryLine,
   type DeliveryStatus,
+  type Holiday,
+  type OneTimeOrder,
   type OrderChange,
   type Pause,
   type Plan,
@@ -55,16 +60,24 @@ async function getAll<T>(q: ReturnType<typeof query>, cap = 5000): Promise<{ id:
 /** What one delivery doc should hold for a day, with the customer's change or pause applied. */
 type Expected = { id: string; data: Delivery };
 
-/** Customers' changes and pauses for a day (owner reads all of them). */
+/** Customers' changes, one-time orders, pauses and the vendor's holidays for a day (owner reads all of them). */
 async function loadChanges(bid: string, date: string) {
-  const [changes, pauses] = await Promise.all([
+  const [changes, pauses, holidays, orders] = await Promise.all([
     getAll<OrderChange>(query(col(bid, "orderChanges"), where("date", "==", date))),
     // Pauses still running on or after the day (a bounded set), not every pause that ever started (grows forever).
     getAll<Pause>(query(col(bid, "pauses"), where("to", ">=", date))),
+    getAll<Holiday>(query(col(bid, "holidays"), where("date", "==", date))),
+    getAll<OneTimeOrder>(query(col(bid, "oneTimeOrders"), where("date", "==", date))),
   ]);
+  const pausesOf = new Map<string, { from: string; to: string }[]>();
+  for (const p of pauses) pausesOf.set(p.data.customerId, [...(pausesOf.get(p.data.customerId) ?? []), p.data]);
+  const ordersOf = new Map<string, (OneTimeOrder & { id: string })[]>();
+  for (const o of orders) ordersOf.set(o.data.customerId, [...(ordersOf.get(o.data.customerId) ?? []), { ...o.data, id: o.id }]);
   return {
     change: new Map(changes.map((c) => [c.data.customerId, c.data])),
-    paused: new Set(pauses.filter((p) => p.data.from <= date).map((p) => p.data.customerId)),
+    pausesOf,
+    holidays: holidays.map((h) => h.data),
+    ordersOf,
   };
 }
 
@@ -72,7 +85,7 @@ async function expectedSheet(base: OwnerBase, date: string): Promise<Expected[]>
   const bid = base.bid;
   const days = base.delivery?.days ?? [1, 2, 3, 4, 5, 6, 7];
   if (!days.includes(isoWeekday(date))) return [];
-  const [customers, plans, { change, paused }] = await Promise.all([
+  const [customers, plans, { change, pausesOf, holidays, ordersOf }] = await Promise.all([
     getAll<Customer>(query(col(bid, "customers"))),
     getAll<Plan>(query(col(bid, "plans"))),
     loadChanges(bid, date),
@@ -80,20 +93,54 @@ async function expectedSheet(base: OwnerBase, date: string): Promise<Expected[]>
   const latest = latestPlans(plans.map((p) => p.data), date);
   const out: Expected[] = [];
   for (const { id: cid, data: c } of customers) {
+    if (c.status === "removed" || !c.areaId) continue;
     const plan = latest.get(cid);
-    if (c.status === "removed" || !plan || !c.areaId || !isScheduledOn(plan.schedule, date)) continue;
     const area = base.areas.find((a) => a.id === c.areaId);
     if (!area) continue;
     const lines: DeliveryLine[] = [];
-    for (const l of plan.items) {
+    for (const l of plan?.items ?? []) {
       const item = base.items.find((i) => i.id === l.itemId);
       const pack = item?.packSizes.find((p) => p.id === l.packSizeId);
       if (!item || !pack) continue;
-      lines.push({ itemId: item.id, itemName: item.name, unit: item.unit, packSizeId: pack.id, packLabel: pack.label, packs: l.qty, qty: Math.round(l.qty * pack.qty * 1000) / 1000, delivered: null });
+      // A customer can write their own plan (C4), so packs are clamped here like in applyOrderChange.
+      const packs = Math.min(MAX_PACKS, Math.max(0, l.qty));
+      if (packs > 0) lines.push({ itemId: item.id, itemName: item.name, unit: item.unit, packSizeId: pack.id, packLabel: pack.label, packs, qty: Math.round(packs * pack.qty * 1000) / 1000, delivered: null });
     }
-    if (!lines.length) continue;
-    const ch = change.get(cid);
-    const applied = paused.has(cid) ? { status: "skipped" as const, lines } : applyOrderChange(lines, ch);
+    // One-time orders become extras (billed only once delivered, at the rate of the day).
+    const extras: DeliveryExtra[] = [];
+    for (const o of ordersOf.get(cid) ?? []) {
+      const item = base.items.find((i) => i.id === o.itemId);
+      const pack = item?.packSizes.find((p) => p.id === o.packSizeId);
+      const packs = Math.min(MAX_PACKS, Math.max(0, o.packs));
+      if (item && pack && packs > 0) extras.push({ itemId: item.id, itemName: item.name, unit: item.unit, packSizeId: pack.id, packLabel: pack.label, packs, qty: Math.round(packs * pack.qty * 1000) / 1000, orderId: o.id });
+    }
+    let status: DeliveryStatus = "pending";
+    let note: string | null = null;
+    let rowLines: DeliveryLine[] = [];
+    if (plan && lines.length) {
+      const day = dayOutcome({
+        day: date,
+        businessDays: base.delivery?.days ?? [1, 2, 3, 4, 5, 6, 7],
+        schedule: plan.schedule,
+        pauses: pausesOf.get(cid) ?? [],
+        holidays,
+        skip: false,
+        lines,
+        notes: { holiday: HOLIDAY_NOTE, paused: CUSTOMER_PAUSED, skipped: CUSTOMER_SKIPPED },
+      });
+      if (day.status === "none") {
+        if (!extras.length) continue;
+      } else {
+        const ch = change.get(cid);
+        const applied = day.status === "skipped" ? { status: "skipped" as const, lines: day.lines } : applyOrderChange(day.lines, ch);
+        status = applied.status;
+        rowLines = applied.lines;
+        note = day.status === "skipped" ? day.note : applied.status === "skipped" ? CUSTOMER_SKIPPED : null;
+      }
+    } else if (!extras.length) {
+      continue;
+    }
+    if (!rowLines.length && !extras.length) continue;
     const wing = area.wings.find((w) => w.id === c.wingId)?.name;
     out.push({
       id: deliveryId(date, cid),
@@ -107,11 +154,11 @@ async function expectedSheet(base: OwnerBase, date: string): Promise<Expected[]>
         routeOrder: area.routeOrder,
         customerName: c.name,
         spot: c.flat ? `${wing ? `${wing}-` : ""}${c.flat}` : c.houseNo ? `House ${c.houseNo}` : "",
-        lines: applied.lines,
-        extras: [],
-        status: applied.status,
+        lines: rowLines,
+        extras: status === "skipped" ? [] : extras,
+        status,
         reason: null,
-        note: applied.status === "skipped" ? (paused.has(cid) ? CUSTOMER_PAUSED : CUSTOMER_SKIPPED) : null,
+        note,
         markedBy: null,
         markedAt: null,
       },
@@ -145,10 +192,12 @@ export async function buildSheet(base: OwnerBase, date: string, opts: { reconcil
     for (const e of expected) {
       const cur = have.get(e.id);
       // Untouched by anyone: not marked, no partial quantity, no extra item, and still the sheet's own skip or plan.
-      if (!cur || cur.markedBy || cur.extras?.length || cur.lines.some((l) => l.delivered != null)) continue;
-      if (cur.status !== "pending" && !(cur.status === "skipped" && (cur.note === CUSTOMER_SKIPPED || cur.note === CUSTOMER_PAUSED))) continue;
-      const same = cur.status === e.data.status && cur.note === e.data.note && JSON.stringify(cur.lines) === JSON.stringify(e.data.lines);
-      if (!same) track(updateDoc(doc(db, "businesses", bid, "deliveries", e.id), { status: e.data.status, lines: e.data.lines, note: e.data.note }));
+      // Extras that came from a one-time order are the sheet's own; any other extra is the owner's, so hands off.
+      if (!cur || cur.markedBy || cur.extras?.some((x) => !x.orderId) || cur.lines.some((l) => l.delivered != null)) continue;
+      const own = [CUSTOMER_SKIPPED, CUSTOMER_PAUSED, HOLIDAY_NOTE, OUT_OF_STOCK_NOTE];
+      if (cur.status !== "pending" && !(cur.status === "skipped" && own.includes(cur.note ?? ""))) continue;
+      const same = cur.status === e.data.status && cur.note === e.data.note && JSON.stringify(cur.lines) === JSON.stringify(e.data.lines) && JSON.stringify(cur.extras ?? []) === JSON.stringify(e.data.extras);
+      if (!same) track(updateDoc(doc(db, "businesses", bid, "deliveries", e.id), { status: e.data.status, lines: e.data.lines, extras: e.data.extras, note: e.data.note }));
     }
   }
   // One write per doc, not awaited (works offline). If another device (or an offline build syncing late)

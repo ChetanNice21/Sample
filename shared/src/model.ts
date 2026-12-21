@@ -202,6 +202,8 @@ export interface DeliveryExtra {
   packLabel: string;
   packs: number;
   qty: number;
+  /** Set when the extra comes from a customer's one-time order (oneTimeOrders doc id). */
+  orderId?: string;
 }
 
 export const NOT_DELIVERED_REASONS = ["Door locked", "Customer said no", "Out of stock", "Other"] as const;

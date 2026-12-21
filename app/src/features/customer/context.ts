@@ -1,4 +1,4 @@
-import type { CustomerLink, CutoffSettings, Item, OrderChange, Pause, Plan, Rate } from "@doordelee/shared";
+import type { CustomerLink, CutoffSettings, Holiday, Item, OrderChange, Pause, Plan, Rate } from "@doordelee/shared";
 import { createContext, use } from "react";
 
 export type VendorProfile = { name: string; phone: string | null; upiId: string | null; cutoff: CutoffSettings; days: number[] };
@@ -17,6 +17,8 @@ export type VendorData = {
   plans: Plan[];
   changes: (OrderChange & { id: string })[];
   pauses: (Pause & { id: string })[];
+  /** Upcoming holidays and out-of-stock days (linked customers can read them). */
+  holidays: Holiday[];
 };
 
 export type CustomerState = {

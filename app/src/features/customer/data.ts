@@ -1,8 +1,11 @@
 import {
   DEFAULT_CUTOFF,
+  type Complaint,
   type CustomerLink,
   type Delivery,
+  type Holiday,
   type Item,
+  type OneTimeOrder,
   type OrderChange,
   type Pause,
   type Plan,
@@ -14,6 +17,7 @@ import {
   collectionGroup,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   orderBy,
   query,
@@ -25,8 +29,8 @@ import { useEffect, useState } from "react";
 import { db } from "@/lib/firebase";
 import type { VendorData } from "./context";
 
-type Raw = Partial<Pick<VendorData, "profile" | "items" | "rates" | "plans" | "changes" | "pauses">>;
-const KEYS = ["profile", "items", "rates", "plans", "changes", "pauses"] as const;
+type Raw = Partial<Pick<VendorData, "profile" | "items" | "rates" | "plans" | "changes" | "pauses" | "holidays">>;
+const KEYS = ["profile", "items", "rates", "plans", "changes", "pauses", "holidays"] as const;
 
 /**
  * Live data for each linked vendor, from the vendor's own paths only. Plans, changes and pauses are queried
@@ -38,6 +42,8 @@ export function useVendors(links: CustomerLink[], uid: string): VendorData[] {
   const key = links.map((l) => l.businessId).join(",");
 
   useEffect(() => {
+    // Fixed when the listeners start (the app is reopened daily); IST like the rest of the customer app.
+    const from = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
     const unsubs: (() => void)[] = [];
     for (const l of links) {
       const b = l.businessId;
@@ -67,6 +73,8 @@ export function useVendors(links: CustomerLink[], uid: string): VendorData[] {
         list<Plan>("plans", query(base("plans"), where("customerUid", "==", uid))),
         list<OrderChange>("changes", query(base("orderChanges"), where("customerUid", "==", uid)), true),
         list<Pause>("pauses", query(base("pauses"), where("customerUid", "==", uid)), true),
+        // Only upcoming days (a handful of docs): so the calendar and tomorrow's card know about holidays.
+        list<Holiday>("holidays", query(base("holidays"), where("date", ">=", from))),
       );
     }
     return () => unsubs.forEach((u) => u());
@@ -88,6 +96,7 @@ export function useVendors(links: CustomerLink[], uid: string): VendorData[] {
       plans: r.plans ?? [],
       changes: r.changes ?? [],
       pauses: r.pauses ?? [],
+      holidays: r.holidays ?? [],
     } as VendorData;
   });
 }
@@ -131,3 +140,53 @@ export function createPause(v: VendorData, uid: string, from: string, to: string
 }
 
 export const cancelPause = (bid: string, id: string) => deleteDoc(doc(db, "businesses", bid, "pauses", id));
+
+/**
+ * The customer's own plan change (C4): a plan doc `{customerId}_{from}` that starts on `from`, with the same schedule as
+ * the plan in force. The rules accept it only before the cutoff of `from`, so it goes through the same IST cutoff as
+ * a change to tomorrow's order, and the owner's sheet picks it up when it is built or reconciled. Earlier plans stay as history.
+ */
+export function savePlanChange(v: VendorData, uid: string, from: string, current: Plan, lines: PlanLine[]): Promise<void> {
+  const ref = doc(db, "businesses", v.bid, "plans", `${v.customerId}_${from}`);
+  return setDoc(ref, { businessId: v.bid, customerId: v.customerId, customerUid: uid, effectiveFrom: from, schedule: current.schedule, items: lines, by: "customer" });
+}
+
+/** Takes back a plan change that has not started yet (before its cutoff). */
+export const cancelPlanChange = (bid: string, id: string) => deleteDoc(doc(db, "businesses", bid, "plans", id));
+
+/** One-time order for a day, written before that day's cutoff. The id is deterministic: ordering again changes the packs. */
+export function placeOneTimeOrder(v: VendorData, uid: string, o: { date: string; itemId: string; packSizeId: string; packs: number }): Promise<void> {
+  const order: Omit<OneTimeOrder, "createdAt"> = { businessId: v.bid, date: o.date, customerId: v.customerId, customerUid: uid, itemId: o.itemId, packSizeId: o.packSizeId, packs: o.packs };
+  return setDoc(doc(db, "businesses", v.bid, "oneTimeOrders", `${o.date}_${v.customerId}_${o.itemId}_${o.packSizeId}`), { ...order, createdAt: serverTimestamp() });
+}
+
+export const cancelOneTimeOrder = (bid: string, id: string) => deleteDoc(doc(db, "businesses", bid, "oneTimeOrders", id));
+
+/** The customer's upcoming one-time orders with this vendor (only while the order screen is open). */
+export function useOneTimeOrders(bid: string, uid: string, from: string): (OneTimeOrder & { id: string })[] {
+  const [rows, setRows] = useState<(OneTimeOrder & { id: string })[]>([]);
+  useEffect(
+    () =>
+      onSnapshot(
+        query(collection(db, "businesses", bid, "oneTimeOrders"), where("customerUid", "==", uid)),
+        (snap) => setRows(snap.docs.map((d) => ({ ...(d.data() as OneTimeOrder), id: d.id })).filter((o) => o.date >= from).sort((a, b) => a.date.localeCompare(b.date))),
+        () => setRows([]),
+      ),
+    [bid, uid, from],
+  );
+  return rows;
+}
+
+/** "Not received": one complaint per day (create-only), sent to that vendor only. */
+export function sendComplaint(v: VendorData, uid: string, name: string, c: { date: string; reason: Complaint["reason"]; note: string }): Promise<void> {
+  const id = `${c.date}_${v.customerId}`;
+  return setDoc(doc(db, "businesses", v.bid, "complaints", id), {
+    businessId: v.bid, customerId: v.customerId, customerUid: uid, customerName: name.slice(0, 80), date: c.date, reason: c.reason, note: c.note.trim() || null, status: "open", createdAt: serverTimestamp(),
+  });
+}
+
+/** The complaint already sent for a day, if any (one read, on the complaint screen only). */
+export async function loadComplaint(bid: string, customerId: string, date: string): Promise<(Complaint & { id: string }) | null> {
+  const s = await getDoc(doc(db, "businesses", bid, "complaints", `${date}_${customerId}`));
+  return s.exists() ? { ...(s.data() as Complaint), id: s.id } : null;
+}

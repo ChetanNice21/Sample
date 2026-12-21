@@ -31,6 +31,7 @@ export default function PausePage() {
   const valid = isDay(from) && isDay(to) && from <= to;
   const days = valid ? pauseLength(from, to) : 0;
   const tooLong = days > MAX_PAUSE_DAYS;
+  const overlap = valid ? vendor.pauses.some((p) => p.from <= to && from <= p.to) : false;
   const targets = all ? vendors : [vendor];
   const late = targets.filter((v) => valid && !isOpenForChanges(from, v.profile?.cutoff ?? DEFAULT_CUTOFF, now));
   const ok = targets.filter((v) => !late.includes(v));
@@ -85,6 +86,7 @@ export default function PausePage() {
               : `${days} day${days === 1 ? "" : "s"} skipped. Delivery resumes ${short(plusDays(to, 1))}. These days are not billed.`}
           </p>
         )}
+        {overlap && !tooLong && <p className="text-caption text-muted-foreground">This overlaps a pause you already have. Overlapping days are skipped once and not billed.</p>}
         {late.length > 0 && (
           <p role="alert" className="text-caption text-danger">
             {late.map((v) => v.name).join(", ")}: changes for {short(from)} closed at {formatMinutes((late[0]!.profile?.cutoff ?? DEFAULT_CUTOFF).cutoffMin)}. Pick a later start date or contact the vendor.

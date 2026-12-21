@@ -96,6 +96,8 @@ service cloud.firestore {
     match /{path=**}/ledger/{id} { allow read: if ownRecord(); }
     match /{path=**}/bills/{id} { allow read: if ownRecord(); }
     match /{path=**}/paymentClaims/{id} { allow read: if ownRecord(); }
+    match /{path=**}/complaints/{id} { allow read: if ownRecord(); }
+    match /{path=**}/oneTimeOrders/{id} { allow read: if ownRecord(); }
     match /{path=**}/notifications/{id} { allow read: if signedIn() && resource.data.toUid == me(); }
     // Lets a signed-in user find the businesses they own or work for.
     match /{path=**}/members/{mid} { allow read: if signedIn() && resource.data.uid == me(); }
@@ -184,6 +186,8 @@ service cloud.firestore {
       }
 
       match /items/{id} { allow read: if isStaff(bid) || isLinked(bid); }
+      // Upcoming holidays and out-of-stock days: linked customers see them in their calendar (no secrets in them).
+      match /holidays/{id} { allow read: if isLinked(bid); }
       match /areas/{id} { allow read: if isStaff(bid); }
       // Current rates are visible to linked customers. Purchase cost (itemCosts) never is.
       match /rates/{id} {
@@ -271,10 +275,82 @@ service cloud.firestore {
           && request.resource.data.by == 'customer'
           && isDay(request.resource.data.from) && isDay(request.resource.data.to)
           && request.resource.data.from <= request.resource.data.to
+          // At most 90 days, from and to included (app/shared MAX_PAUSE_DAYS): to - from <= 89 days.
+          && (timestamp.date(int(request.resource.data.to[0:4]), int(request.resource.data.to[5:7]), int(request.resource.data.to[8:10]))
+              - timestamp.date(int(request.resource.data.from[0:4]), int(request.resource.data.from[5:7]), int(request.resource.data.from[8:10]))).seconds() <= 89 * 86400
           && cutoffOpen(request.resource.data.from);
         // Cancel a pause that has not started yet.
         allow delete: if signedIn() && resource.data.customerUid == me() && resource.data.by == 'customer'
           && cutoffOpen(resource.data.from);
+      }
+
+      // ---------- Customer plan change (C4): a plan doc {customerId}_{from} starting on a day that is still open ----------
+      // The same cutoff as an order change. The owner's own plan writes (collection rule above) are unaffected. Item and
+      // pack ids are not checked here (a list cannot be walked in rules); the sheet skips unknown items and clamps packs.
+      match /plans/{id} {
+        function planOk(d) {
+          return ownChange(d)
+            && d.keys().hasOnly(['businessId', 'customerId', 'customerUid', 'effectiveFrom', 'schedule', 'items', 'by'])
+            && isDay(d.effectiveFrom) && id == d.customerId + '_' + d.effectiveFrom
+            && d.get('by', 'customer') == 'customer'
+            && d.items is list && d.items.size() >= 1 && d.items.size() <= 10
+            && d.schedule.kind in ['daily', 'alternate', 'weekdays', 'sundays']
+            && cutoffOpen(d.effectiveFrom);
+        }
+        allow create: if planOk(request.resource.data);
+        allow update: if planOk(request.resource.data) && resource.data.customerUid == me();
+        // Take back a plan change the customer made, before it starts.
+        allow delete: if signedIn() && resource.data.customerUid == me() && resource.data.get('by', null) == 'customer' && cutoffOpen(resource.data.effectiveFrom);
+      }
+
+      // ---------- One-time orders: id {date}_{customerId}_{itemId}_{packSizeId}, before that day's cutoff ----------
+      match /oneTimeOrders/{id} {
+        function orderOk(d) {
+          return ownChange(d) && d.keys().hasOnly(['businessId', 'date', 'customerId', 'customerUid', 'itemId', 'packSizeId', 'packs', 'createdAt'])
+            && isDay(d.date) && d.itemId is string && d.packSizeId is string
+            && id == d.date + '_' + d.customerId + '_' + d.itemId + '_' + d.packSizeId
+            && d.packs is int && d.packs >= 1 && d.packs <= 20
+            && d.createdAt == request.time
+            && cutoffOpen(d.date);
+        }
+        allow create: if orderOk(request.resource.data);
+        allow update: if orderOk(request.resource.data) && resource.data.customerUid == me();
+        allow delete: if signedIn() && resource.data.customerUid == me() && cutoffOpen(resource.data.date);
+      }
+
+      // ---------- "Not received" complaints: id {date}_{customerId}; customers create once, the owner resolves once ----------
+      match /complaints/{id} {
+        function dayStartIst(day) {
+          return timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10])) - duration.value(330, 'm');
+        }
+        function complaintOk(d) {
+          return ownChange(d)
+            && d.keys().hasOnly(['businessId', 'customerId', 'customerUid', 'customerName', 'date', 'reason', 'note', 'status', 'createdAt'])
+            && isDay(d.date) && id == d.date + '_' + d.customerId
+            && d.status == 'open'
+            && d.reason in ['Not delivered', 'Less quantity', 'Wrong item', 'Other']
+            && d.customerName is string && d.customerName.size() <= 80
+            && (d.get('note', null) == null || (d.note is string && d.note.size() <= 200))
+            && d.createdAt == request.time
+            // About a day that has started (India time) and is at most 31 days old, and that has a delivery record.
+            && request.time >= dayStartIst(d.date) && request.time < dayStartIst(d.date) + duration.value(31, 'd')
+            && exists(/databases/$(database)/documents/businesses/$(bid)/deliveries/$(d.date + '_' + d.customerId));
+        }
+        allow create: if complaintOk(request.resource.data);
+        // The owner decides once: credit (with its ledger entry credit_{id} in the same batch) or close.
+        allow update: if isOwner(bid)
+          && resource.data.status == 'open'
+          && changed().hasOnly(['status', 'resolution', 'creditedPaise', 'ledgerEntryId', 'decidedAt', 'decidedBy'])
+          && request.resource.data.status == 'resolved'
+          && request.resource.data.decidedBy == me()
+          && request.resource.data.resolution in ['credited', 'dismissed']
+          && (request.resource.data.resolution == 'dismissed'
+              || (request.resource.data.creditedPaise is int
+                  && request.resource.data.creditedPaise > 0 && request.resource.data.creditedPaise <= 100000000
+                  && request.resource.data.ledgerEntryId == 'credit_' + id
+                  && getAfter(/databases/$(database)/documents/businesses/$(bid)/ledger/$('credit_' + id)).data.amountPaise == -request.resource.data.creditedPaise
+                  && getAfter(/databases/$(database)/documents/businesses/$(bid)/ledger/$('credit_' + id)).data.get('complaintId', null) == id));
+        allow delete: if false;
       }
 
       // ---------- Money: append-only ledger ----------
@@ -301,13 +377,23 @@ service cloud.firestore {
             && getAfter(claimPath(d.claimId)).data.customerId == d.customerId
             && getAfter(claimPath(d.claimId)).data.confirmedPaise == -d.amountPaise;
         }
+        // "Credit the day": id credit_{complaintId}, a negative adjustment written in the batch that resolves that complaint
+        // as credited for exactly this amount. Create-only, so a complaint is credited once even from two devices.
+        function creditEntryOk(d) {
+          let cp = getAfter(/databases/$(database)/documents/businesses/$(bid)/complaints/$(d.complaintId)).data;
+          return d.complaintId is string && id == 'credit_' + d.complaintId
+            && d.type == 'adjustment' && d.amountPaise < 0
+            && cp.status == 'resolved' && cp.resolution == 'credited'
+            && cp.customerId == d.customerId && cp.creditedPaise == -d.amountPaise;
+        }
         allow create: if isOwner(bid) && inBusiness(bid)
           && entryOk(request.resource.data)
           && request.resource.data.createdBy == me()
           && (request.resource.data.type != 'bill'
               || (id == 'bill_' + request.resource.data.customerId + '_' + request.resource.data.period
                   && existsAfter(billPath(request.resource.data.customerId + '_' + request.resource.data.period))))
-          && (request.resource.data.get('claimId', null) == null || claimEntryOk(request.resource.data));
+          && (request.resource.data.get('claimId', null) == null || claimEntryOk(request.resource.data))
+          && (request.resource.data.get('complaintId', null) == null || creditEntryOk(request.resource.data));
         // The only change ever allowed: stamping customerUid once, when the customer links.
         allow update: if isOwner(bid) && stampsCustomerUid();
         allow delete: if false;

@@ -680,4 +680,124 @@ describe("customer changes: cutoff in the rules (IST)", () => {
     await assertFails(setDoc(doc(db(CUST2), "businesses/b1/pauses/p5"), p(plusDays(2), plusDays(5)))); // not CUST2's record
     await assertSucceeds(deleteDoc(doc(db(CUST), "businesses/b1/pauses/p1")));
   });
+  it("pauses: 90 days at most (from and to included), cancelled only before they start", async () => {
+    await profile({ cutoffMin: 23 * 60 + 59, cutoffApplies: "nightBefore" });
+    const p = (from: string, to: string) => ({ businessId: "b1", customerId: "c1", customerUid: CUST, from, to, by: "customer", createdAt: serverTimestamp() });
+    await assertSucceeds(setDoc(doc(db(CUST), "businesses/b1/pauses/long90"), p(plusDays(2), plusDays(2 + 89))));
+    await assertFails(setDoc(doc(db(CUST), "businesses/b1/pauses/long91"), p(plusDays(2), plusDays(2 + 90))));
+    await assertSucceeds(setDoc(doc(db(CUST), "businesses/b1/pauses/one"), p(plusDays(2), plusDays(2))));
+    await profile({ cutoffMin: 0, cutoffApplies: "nightBefore" });
+    await assertFails(deleteDoc(doc(db(CUST), "businesses/b1/pauses/long90"))); // already started or past its cutoff
+  });
+});
+
+describe("Phase 2 Step 5: plan change, one-time orders, holidays, Not received", () => {
+  const plusDays = (n: number) => istDay(Date.now() + n * 24 * HOUR);
+  const profile = (data: Record<string, unknown>) =>
+    env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore() as unknown as Firestore, "businesses/b1/public/profile"), { businessId: "b1", name: "Vendor b1", ...data });
+    });
+  const admin = (fn: (s: Firestore) => Promise<unknown>) => env.withSecurityRulesDisabled(async (ctx) => { await fn(ctx.firestore() as unknown as Firestore); });
+  beforeEach(() => profile({ cutoffMin: 23 * 60 + 59, cutoffApplies: "nightBefore" }));
+
+  const plan = (from: string, extra: Record<string, unknown> = {}) => ({
+    businessId: "b1", customerId: "c1", customerUid: CUST, effectiveFrom: from, schedule: { kind: "daily" }, items: [{ itemId: "milk", packSizeId: "p", qty: 2 }], by: "customer", ...extra,
+  });
+  it("a customer starts a new plan on an open day, not on a closed one, and can take it back before it starts", async () => {
+    const d = plusDays(3);
+    await assertSucceeds(setDoc(doc(db(CUST), `businesses/b1/plans/c1_${d}`), plan(d)));
+    await assertSucceeds(setDoc(doc(db(CUST), `businesses/b1/plans/c1_${d}`), plan(d, { items: [{ itemId: "milk", packSizeId: "p", qty: 3 }] })));
+    await assertFails(setDoc(doc(db(CUST), `businesses/b1/plans/c1_${TODAY}`), plan(TODAY))); // cutoff passed
+    await assertFails(setDoc(doc(db(CUST), `businesses/b1/plans/c1_${d}x`), plan(d))); // wrong id
+    await assertFails(setDoc(doc(db(CUST2), `businesses/b1/plans/c1_${plusDays(4)}`), plan(plusDays(4)))); // not CUST2's record
+    await assertFails(setDoc(doc(db(CUST), `businesses/b1/plans/c1_${plusDays(5)}`), plan(plusDays(5), { items: [] })));
+    await assertFails(setDoc(doc(db(CUST), `businesses/b1/plans/c1_${plusDays(5)}`), plan(plusDays(5), { schedule: { kind: "hourly" } })));
+    await assertFails(setDoc(doc(db(CUST), `businesses/b1/plans/c1_${plusDays(5)}`), plan(plusDays(5), { price: 1 })));
+    await assertSucceeds(deleteDoc(doc(db(CUST), `businesses/b1/plans/c1_${d}`)));
+    // History: a plan the owner wrote is never deleted by the customer.
+    await admin((s) => setDoc(doc(s, `businesses/b1/plans/c1_${plusDays(6)}`), plan(plusDays(6), { by: "owner" })));
+    await assertFails(deleteDoc(doc(db(CUST), `businesses/b1/plans/c1_${plusDays(6)}`)));
+    await profile({ cutoffMin: 0, cutoffApplies: "nightBefore" });
+    await assertFails(setDoc(doc(db(CUST), `businesses/b1/plans/c1_${plusDays(1)}`), plan(plusDays(1))));
+  });
+
+  const order = (date: string, extra: Record<string, unknown> = {}) => ({
+    businessId: "b1", date, customerId: "c1", customerUid: CUST, itemId: "ghee", packSizeId: "g500", packs: 1, createdAt: serverTimestamp(), ...extra,
+  });
+  it("one-time orders: own record, deterministic id, 1-20 packs, before the cutoff", async () => {
+    const d = plusDays(4);
+    const path = `businesses/b1/oneTimeOrders/${d}_c1_ghee_g500`;
+    await assertSucceeds(setDoc(doc(db(CUST), path), order(d)));
+    await assertSucceeds(setDoc(doc(db(CUST), path), order(d, { packs: 2 })));
+    await assertFails(setDoc(doc(db(CUST), path), order(d, { packs: 21 })));
+    await assertFails(setDoc(doc(db(CUST), path), order(d, { packs: 0 })));
+    await assertFails(setDoc(doc(db(CUST), `businesses/b1/oneTimeOrders/${TODAY}_c1_ghee_g500`), order(TODAY))); // closed
+    await assertFails(setDoc(doc(db(CUST2), path), order(d, { customerUid: CUST2 }))); // c1 is not CUST2's customer
+    await assertFails(getDoc(doc(db(CUST2), path)));
+    await assertSucceeds(getDoc(doc(db(OWNER), path)));
+    await assertSucceeds(deleteDoc(doc(db(CUST), path)));
+  });
+
+  it("holidays: the owner manages them, a linked customer reads them, other vendors cannot", async () => {
+    const h = { businessId: "b1", date: plusDays(5), itemId: null, kind: "holiday" };
+    await assertSucceeds(setDoc(doc(db(OWNER), `businesses/b1/holidays/${plusDays(5)}_all`), h));
+    await assertSucceeds(getDocs(query(collection(db(CUST), "businesses/b1/holidays"), where("date", ">=", TODAY))));
+    await assertFails(setDoc(doc(db(CUST), `businesses/b1/holidays/${plusDays(6)}_all`), { ...h, date: plusDays(6) }));
+    await assertFails(getDocs(collection(db(OWNER2), "businesses/b1/holidays")));
+    await assertFails(setDoc(doc(db(OWNER), `businesses/b2/holidays/x`), { ...h, businessId: "b2" }));
+  });
+
+  describe("Not received", () => {
+    const cid = `${TODAY}_c1`;
+    const complaint = (extra: Record<string, unknown> = {}) => ({
+      businessId: "b1", customerId: "c1", customerUid: CUST, customerName: "Mr. Patil", date: TODAY, reason: "Not delivered", note: null, status: "open", createdAt: serverTimestamp(), ...extra,
+    });
+    beforeEach(() => admin((s) => setDoc(doc(s, `businesses/b1/deliveries/${cid}`), { businessId: "b1", customerId: "c1", customerUid: CUST, areaId: "a1", date: TODAY, status: "delivered" })));
+
+    it("a customer sends one per delivery day for their own record, never for another day or the future", async () => {
+      await assertSucceeds(setDoc(doc(db(CUST), `businesses/b1/complaints/${cid}`), complaint()));
+      await assertFails(setDoc(doc(db(CUST), `businesses/b1/complaints/${cid}`), complaint({ note: "again" }))); // create-only
+      await assertFails(setDoc(doc(db(CUST), `businesses/b1/complaints/${plusDays(1)}_c1`), complaint({ date: plusDays(1) }))); // future, no delivery
+      await assertFails(setDoc(doc(db(CUST), `businesses/b1/complaints/${istDay(Date.now() - 40 * 24 * HOUR)}_c1`), complaint({ date: istDay(Date.now() - 40 * 24 * HOUR) }))); // too old
+      await assertFails(setDoc(doc(db(CUST2), `businesses/b1/complaints/${cid}x`), complaint({ customerUid: CUST2 })));
+      await assertFails(updateDoc(doc(db(CUST), `businesses/b1/complaints/${cid}`), { status: "resolved" }));
+    });
+    it("validates reason, status and size", async () => {
+      await assertFails(setDoc(doc(db(CUST), `businesses/b1/complaints/${cid}`), complaint({ reason: "Rude driver" })));
+      await assertFails(setDoc(doc(db(CUST), `businesses/b1/complaints/${cid}`), complaint({ status: "resolved" })));
+      await assertFails(setDoc(doc(db(CUST), `businesses/b1/complaints/${cid}`), complaint({ note: "x".repeat(201) })));
+      await assertFails(setDoc(doc(db(CUST), `businesses/b1/complaints/${cid}`), complaint({ businessId: "b2" })));
+    });
+    it("the owner credits the day once: complaint, ledger entry credit_{id} and amounts agree in one batch", async () => {
+      await setDoc(doc(db(CUST), `businesses/b1/complaints/${cid}`), complaint());
+      await assertSucceeds(getDoc(doc(db(OWNER), `businesses/b1/complaints/${cid}`)));
+      await assertFails(getDoc(doc(db(CUST2), `businesses/b1/complaints/${cid}`)));
+      const entry = (amountPaise: number) => ({ businessId: "b1", customerId: "c1", customerUid: CUST, type: "adjustment", amountPaise, period: TODAY.slice(0, 7), complaintId: cid, createdBy: OWNER });
+      const resolved = (creditedPaise: number) => ({ status: "resolved", resolution: "credited", creditedPaise, ledgerEntryId: `credit_${cid}`, decidedBy: OWNER });
+      // Wrong amounts, or a credit without its ledger entry, fail whole.
+      let b = writeBatch(db(OWNER));
+      b.update(doc(db(OWNER), `businesses/b1/complaints/${cid}`), resolved(6000));
+      b.set(doc(db(OWNER), `businesses/b1/ledger/credit_${cid}`), entry(-5000));
+      await assertFails(b.commit());
+      await assertFails(updateDoc(doc(db(OWNER), `businesses/b1/complaints/${cid}`), resolved(6000)));
+      await assertFails(setDoc(doc(db(OWNER), `businesses/b1/ledger/credit_${cid}`), entry(-6000))); // complaint not resolved in the same batch
+      await assertFails(setDoc(doc(db(OWNER), `businesses/b1/ledger/credit_${cid}`), entry(6000))); // not a credit
+      b = writeBatch(db(OWNER));
+      b.update(doc(db(OWNER), `businesses/b1/complaints/${cid}`), resolved(6000));
+      b.set(doc(db(OWNER), `businesses/b1/ledger/credit_${cid}`), entry(-6000));
+      await assertSucceeds(b.commit());
+      // A second credit (replay or another device) fails: the complaint is no longer open and the entry exists.
+      b = writeBatch(db(OWNER));
+      b.update(doc(db(OWNER), `businesses/b1/complaints/${cid}`), resolved(6000));
+      b.set(doc(db(OWNER), `businesses/b1/ledger/credit_${cid}`), entry(-6000));
+      await assertFails(b.commit());
+      await assertFails(updateDoc(doc(db(OWNER), `businesses/b1/complaints/${cid}`), { resolution: "dismissed" }));
+    });
+    it("the owner can close a complaint without money; another vendor cannot touch it", async () => {
+      await setDoc(doc(db(CUST), `businesses/b1/complaints/${cid}`), complaint());
+      await assertFails(updateDoc(doc(db(OWNER2), `businesses/b1/complaints/${cid}`), { status: "resolved", resolution: "dismissed", decidedBy: OWNER2 }));
+      await assertFails(updateDoc(doc(db(OWNER), `businesses/b1/complaints/${cid}`), { status: "resolved", resolution: "credited", decidedBy: OWNER })); // credit needs an amount and entry
+      await assertSucceeds(updateDoc(doc(db(OWNER), `businesses/b1/complaints/${cid}`), { status: "resolved", resolution: "dismissed", decidedBy: OWNER }));
+    });
+  });
 });

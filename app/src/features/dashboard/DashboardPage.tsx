@@ -43,7 +43,7 @@ export default function DashboardPage() {
   const from = useMemo(() => (shiftDay(today, -6) < `${month}-01` ? shiftDay(today, -6) : `${month}-01`), [today, month]);
   const [summaries, setSummaries] = useState<DailySummary[] | null>(null);
   const [ledger, setLedger] = useState<LedgerTotals | null>(null);
-  const [attention, setAttention] = useState<{ changes: number; joins: number; claims: number } | null>(null);
+  const [attention, setAttention] = useState<{ changes: number; joins: number; claims: number; complaints: number } | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -99,7 +99,7 @@ export default function DashboardPage() {
   const pct = owedThisMonth > 0 ? Math.min(100, Math.round(((ledger?.collected ?? 0) / owedThisMonth) * 100)) : 0;
   const base0 = `/o/${base.bid}`;
   const label = { today: "Earned today", week: "Earned, last 7 days", month: `Earned in ${format(parseISO(today), "MMMM")}` }[tab];
-  const rows = attention ? [attention.claims > 0 && { n: attention.claims, to: `${base0}/billing`, text: `${attention.claims} payment${attention.claims === 1 ? "" : "s"} to confirm ("I have paid")` }, attention.changes > 0 && { n: attention.changes, to: `${base0}/today`, text: `${attention.changes} customer${attention.changes === 1 ? "" : "s"} changed tomorrow's order` }, attention.joins > 0 && { n: attention.joins, to: `${base0}/customers`, text: `${attention.joins} new join request${attention.joins === 1 ? "" : "s"}` }].filter((r) => r !== false) : [];
+  const rows = attention ? [attention.complaints > 0 && { n: attention.complaints, to: `${base0}/complaints`, text: `${attention.complaints} "Not received" complaint${attention.complaints === 1 ? "" : "s"}` }, attention.claims > 0 && { n: attention.claims, to: `${base0}/billing`, text: `${attention.claims} payment${attention.claims === 1 ? "" : "s"} to confirm ("I have paid")` }, attention.changes > 0 && { n: attention.changes, to: `${base0}/today`, text: `${attention.changes} customer${attention.changes === 1 ? "" : "s"} changed tomorrow's order` }, attention.joins > 0 && { n: attention.joins, to: `${base0}/customers`, text: `${attention.joins} new join request${attention.joins === 1 ? "" : "s"}` }].filter((r) => r !== false) : [];
 
   const header = (
     <header className="flex flex-col gap-1">
@@ -162,7 +162,7 @@ export default function DashboardPage() {
   );
   const attentionCard = (
     <Card title="Needs your attention">
-      {rows.length ? <div>{rows.map((r, i) => <AttentionRow key={i} count={r.n} to={r.to}>{r.text}</AttentionRow>)}</div> : <p className="text-caption text-muted-foreground">All clear. "Not received" complaints will show here once customers can send them.</p>}
+      {rows.length ? <div>{rows.map((r, i) => <AttentionRow key={i} count={r.n} to={r.to}>{r.text}</AttentionRow>)}</div> : <p className="text-caption text-muted-foreground">All clear. Payment claims, "Not received" complaints, changed orders and join requests show here.</p>}
     </Card>
   );
 

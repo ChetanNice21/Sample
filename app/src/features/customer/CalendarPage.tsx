@@ -1,6 +1,7 @@
-import { formatQty, today } from "@doordelee/shared";
+import { canComplain, formatQty, today } from "@doordelee/shared";
 import { format, parseISO } from "date-fns";
 import { useState } from "react";
+import { Link } from "react-router";
 import { CalendarMonth, type DayState } from "@/components/app/CalendarMonth";
 import { StatusChip } from "@/components/app/StatusChip";
 import { useCustomer } from "./context";
@@ -27,7 +28,7 @@ export default function CalendarPage() {
     } else if (key >= day) {
       // No sheet yet: show what the customer already set up (a skip or a pause).
       const v = dayView(vendor, key);
-      if (v.scheduled && (v.skip || v.paused)) states[key] = "skipped";
+      if (v.scheduled && (v.skip || v.paused || v.closed)) states[key] = "skipped";
     }
   }
 
@@ -48,15 +49,19 @@ export default function CalendarPage() {
         {doc.status === "notDelivered" && (
           <p className="text-label">Reason from vendor: {(doc.reason ?? "not given").toLowerCase()}. You were not charged.</p>
         )}
-        {doc.status === "skipped" && <p className="text-label">{doc.note?.includes("Paused") ? "Your delivery was paused." : "You skipped this day."} You were not charged.</p>}
+        {doc.status === "skipped" && (
+          <p className="text-label">
+            {doc.note === "Holiday" ? `${vendor.name} had a holiday.` : doc.note === "Out of stock" ? "The items were out of stock." : doc.note?.includes("Paused") ? "Your delivery was paused." : "You skipped this day."} You were not charged.
+          </p>
+        )}
         {doc.extras.length > 0 && <p className="text-label">Extra: {doc.extras.map((e) => `${e.itemName} ${formatQty(e.qty)} ${e.unit}`).join(", ")}</p>}
       </>
     );
   } else if (view.scheduled && selected >= day) {
-    chip = view.skip || view.paused ? <StatusChip status="skipped" /> : <StatusChip status="pending" />;
+    chip = view.skip || view.paused || view.closed ? <StatusChip status="skipped" /> : <StatusChip status="pending" />;
     body = (
       <p className="text-caption text-muted-foreground">
-        {view.paused ? "Paused. You will not be charged." : view.skip ? "You skipped this day. You will not be charged." : view.lines.map((l) => `${l.name} ${formatQty(l.packs * l.step)} ${l.unit}`).join(", ")}
+        {view.closed ? (view.closed === "outOfStock" ? "Out of stock. You will not be charged." : "Holiday. You will not be charged.") : view.paused ? "Paused. You will not be charged." : view.skip ? "You skipped this day. You will not be charged." : view.lines.map((l) => `${l.name} ${formatQty(l.packs * l.step)} ${l.unit}`).join(", ")}
       </p>
     );
   }
@@ -71,6 +76,11 @@ export default function CalendarPage() {
             {chip}
           </div>
           {body}
+          {doc && doc.status !== "skipped" && canComplain(selected, day) && (
+            <Link to={`/c/not-received?v=${vendor.bid}&d=${selected}`} className="mt-1 flex h-11 w-fit items-center rounded-[12px] border-[1.5px] border-border px-3.5 text-label font-bold text-foreground">
+              Not received?
+            </Link>
+          )}
         </section>
       </div>
     </CustomerPage>
