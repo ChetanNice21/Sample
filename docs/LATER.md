@@ -1,0 +1,146 @@
+# Skipped or switched off (do later)
+
+Everything deliberately left out, switched off or simplified so far. Each item: **What**, **Why skipped**, **When**, **How**.
+Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
+
+## Must do before real users
+
+### 1. Run the security rules tests
+- **What:** tests/rules (Firestore and Storage rules) have never run.
+- **Why skipped:** the Firestore emulator needs Java, and Java will not be installed on the dev Mac.
+- **When:** as soon as the repo has a GitHub remote; at the latest before Step 5 (Today).
+- **How:** push to GitHub; `.github/workflows/rules-tests.yml` runs `npm run test:rules`. Check the staff `where("areaId", "in", …)` query first, then the join-flow tests. Fix the rules, then say clearly that `firestore.rules` changed so it is pasted into the console again.
+
+### 2. Separate production Firebase project
+- **What:** only one project (`doordelee`) exists, used for development.
+- **Why skipped:** not needed until launch.
+- **When:** before the first real vendor.
+- **How:** create a second project (Firestore in asia-south1, Google sign-in), paste the same rules, add the `members.uid` collection-group index, and use a separate `.env.production`. Add a `prod` alias to `.firebaserc`.
+
+### 3. Rate limit or App Check on join codes
+- **What:** without Cloud Functions, any signed-in user can try `joinCodes/{code}` lookups as often as they like. Six-digit codes can be guessed.
+- **Why skipped:** Phase 1 runs without Functions (no service-account key, no CLI login).
+- **When:** Phase 2 (when Functions return), at the latest before wider launch.
+- **How:** turn on Firebase App Check (reCAPTCHA Enterprise) for Firestore, and/or move lookups back to the `checkJoinCode` callable, which already rate-limits per uid and IP. Owner approval still blocks a guessed code from leaking any data beyond the vendor name and area list.
+
+## Switched off by a flag
+
+### 4. Cloud Functions (`VITE_ENABLE_FUNCTIONS=false`)
+- **What:** `functions/` (`syncProfile`, `createJoinCode`, `checkJoinCode`, `redeemJoinCode`, rate limits) exists but is not called.
+- **Why skipped:** the user chose no service-account key and no Firebase CLI login, so the local emulator cannot reach the real Firestore, and deploying needs the CLI and the Blaze plan.
+- **When:** Phase 2 (month-close bills, backups and push need a server).
+- **How:** decide on credentials and deploys (CI with a deploy key in GitHub secrets is one option). Reconcile `functions/src/join.ts` with `app/src/lib/join.ts` first: the functions write an older joinCodes shape (no `businessName`, no `areas`, and no join requests). Bundle functions (or publish `shared`) before they import `@doordelee/shared`, because Cloud Build installs the functions folder alone. Then set the flag to true.
+
+### 5. Phone OTP sign-in (`VITE_ENABLE_PHONE_AUTH=false`)
+- **What:** the phone buttons and sheets on Welcome and Join are hidden. The OTP code is kept.
+- **Why skipped:** SMS costs, and phone auth beyond the free tier needs the Blaze plan.
+- **When:** before wider launch.
+- **How:** check SMS pricing and Blaze, enable the Phone provider, add test numbers, set the flag to true, and test sign-in on a real phone.
+
+### 6. Auto-link customers by verified phone
+- **What:** an owner adds a customer's phone, and the customer is linked automatically when they sign in with that phone by OTP.
+- **Why skipped:** it needs both phone OTP (item 5) and `syncProfile` (item 4), because only a server can trust `phoneVerified`.
+- **When:** together with items 4 and 5.
+- **How:** turn both flags on. The rules already block clients from setting `phoneVerified`. Add the `customers.phone` collection-group exemption from `firestore.indexes.json` in the console. Never link by an unverified phone.
+
+## Functions work done another way in Phase 1
+
+### 7. Daily summaries (`dailySummaries/{date}`)
+- **What:** per-vendor daily totals, meant to be written by a function trigger.
+- **Why skipped:** no Functions in Phase 1.
+- **When:** Phase 2 with Functions.
+- **How:** Phase 1 Today totals come from listening to today's deliveries only (one record per delivery, never a shared running total). In Phase 2 a trigger writes one summary doc per vendor per day for the dashboard and history.
+
+### 8. Server-enforced cutoff for customer changes
+- **What:** the plan said customer tomorrow changes and skips go through a callable that checks the cutoff with server time.
+- **Why skipped:** no Functions in Phase 1.
+- **When:** design it at Step 6 (customer app).
+- **How:** enforce it in rules instead. For example, a customer may write `orderChanges/{date_cid}` only if `request.time < cutoffAt`, where `cutoffAt` is a timestamp stored on the day's doc and written by the owner. Add rule tests. Move it to a callable again in Phase 2 if needed.
+
+### 9. Tomorrow's day sheet at cutoff
+- **What:** a scheduled function was to build tomorrow's deliveries at cutoff.
+- **Why skipped:** no Functions in Phase 1.
+- **When:** Step 5 builds the client version; Phase 2 adds the scheduled one.
+- **How:** the owner's device builds the sheet from cached plans with deterministic IDs (`{date}_{customerId}`), so replays are idempotent.
+
+### 10. Deleting the demo vendor
+- **What:** "Try with sample data" makes a demo business that must be deletable with one tap.
+- **Why skipped:** the plan assumed a function would delete the whole business tree.
+- **When:** Step 3.
+- **How:** in Phase 1 the owner client deletes the demo tree page by page. Rules must allow deletes only when the business has `demo: true`. Dashboards, bills and backups skip `demo: true`. Use a function in Phase 2.
+
+## Hidden in the UI
+
+### 11. Vendor name before sign-in on X1
+- **What:** the design shows "Join Sharma Dairy" before the sign-in buttons. The app shows it only after sign-in.
+- **Why skipped:** a code lookup needs sign-in (rules allow `get` for signed-in users only).
+- **When:** with Functions (item 4), if wanted.
+- **How:** use the rate-limited `checkJoinCode` callable, which works before sign-in.
+
+### 12. Full attention inbox (D5)
+- **What:** D5 (payments, not received, changes, join requests).
+- **Why skipped:** a small pending-requests list in Step 4 covers joining until then.
+- **When:** Step 7 (with the dashboard); payment and not-received tabs in Phase 2.
+- **How:** D5 replaces the Step 4 list and reuses `approveJoinRequest` / `rejectJoinRequest`.
+
+### 13. Languages (Hindi, Marathi) and the Welcome language buttons
+- **What:** language buttons on Welcome and S6, and translated UI.
+- **Why skipped:** Phase 3 in the brief.
+- **When:** Phase 3.
+- **How:** i18next (pinned) with `en`, `hi`, `mr`. Show the Welcome buttons only once translations exist. The fonts already include Devanagari.
+
+### 14. Offers tab
+- **What:** the 5th owner tab.
+- **Why skipped:** offers are Phase 2.
+- **When:** Phase 2, Step 6.
+- **How:** unhide the tab when OFC/OFL/OFD are built.
+
+### 15. "Add custom field" on items
+- **What:** the design's custom field button.
+- **Why skipped:** not in the brief (user decision).
+- **When:** Phase 3, as "optional extra fields per item (for example brand or fat %)".
+- **How:** see PLAN.md §7 item 9.
+
+## Platform and setup
+
+### 16. Cloud Storage (backups, offer images, logos)
+- **What:** `storage.rules` exists; no bucket is in use.
+- **Why skipped:** new Storage buckets need the Blaze plan, and nothing in Phase 1 uses Storage.
+- **When:** Phase 2 (backup and restore, offers).
+- **How:** upgrade to Blaze with a budget alert, create the bucket in asia-south1, paste `storage.rules` in the console.
+
+### 17. Push notifications (FCM)
+- **What:** web push and the VAPID key.
+- **Why skipped:** Phase 2.
+- **When:** Phase 2, Step 6.
+- **How:** add `firebase/messaging/sw` to `app/src/sw.ts`. Check the current API (`getToken` vs `register()`/`onRegistered`). Fill `VITE_FIREBASE_VAPID_KEY`. Test on iOS 16.4+ as an installed PWA.
+
+### 18. Hosting and production sign-in
+- **What:** the app is not deployed. Google sign-in uses a popup.
+- **Why skipped:** dev runs locally.
+- **When:** before launch.
+- **How:** deploy to Firebase Hosting (CI or console). Set `authDomain` to the app's own domain and use redirect sign-in on mobile (needed for iOS Safari).
+
+### 19. Firebase Analytics
+- **What:** the console snippet included Analytics (`measurementId`).
+- **Why skipped:** not part of the fixed stack.
+- **When:** only if the user asks for it.
+- **How:** add `firebase/analytics` with consent; keep it out of offline-critical paths.
+
+### 20. Libraries not installed yet
+- **What:** recharts, @tanstack/react-table (v9 is a new major), qrcode, xlsx, i18next.
+- **Why skipped:** not needed by Steps 1–2.
+- **When:** the step that first uses each one.
+- **How:** install with an exact version (`.npmrc` has `save-exact`), then check that typescript-eslint and React 19 support it.
+
+### 21. Bundle size
+- **What:** the PWA precache is about 1.9 MB, mostly the Firebase SDK.
+- **Why skipped:** optimising early is premature.
+- **When:** Step 8 (Lighthouse pass).
+- **How:** split by route, lazy-load Storage and Functions, and check the Firestore lite build where a screen does not need it.
+
+### 22. Real iPhone test
+- **What:** sign-in, Firestore persistence and push on iOS.
+- **Why skipped:** needs a device and a deployed HTTPS build.
+- **When:** after Hosting (item 18).
+- **How:** install the PWA on iOS 16.4+, test offline marking, eviction (X3 prompt) and push.

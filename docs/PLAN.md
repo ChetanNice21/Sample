@@ -151,7 +151,7 @@ Rules for money and records:
   1. Foundation, tokens, wrappers, PWA.
   2. Auth, roles, join, rules with tests.
   3. Wizard W1 to W7 plus desktop.
-  4. Customers, add customer, detail, opening dues (ledger openingDue entries).
+  4. Customers, add customer, detail, opening dues (ledger openingDue entries), and a small pending join requests list (approve or decline) until D5 arrives in Step 7.
   5. Today for owner and staff, offline.
   6. Customer app: home, tomorrow change and skip through a callable function, calendar, vendor switcher.
   7. Dashboard plus the Billing tab with the computed monthly bill and the wa.me message.

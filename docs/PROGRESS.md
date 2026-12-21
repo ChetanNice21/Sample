@@ -1,5 +1,7 @@
 # DoorDelee progress
 
+> **Skipped or switched off:** see [docs/LATER.md](LATER.md) (what, why, when, how for each item).
+
 > **BLOCKER: security rules tests have never run. They must pass before any real users.**
 > They run in GitHub Actions (`.github/workflows/rules-tests.yml`) once the repo has a GitHub remote. Check first, in this order:
 > 1. **Staff route query:** `where("areaId", "in", areaIds)` against the rule `resource.data.areaId in staffAreas(bid)` (tests/rules/firestore.test.ts, "reads deliveries in assigned areas only"). If the rules engine rejects the `in` query, Today must query one area at a time with `==`.
@@ -16,7 +18,7 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 | Owner nav uses the design's 5 tabs: Today · Customers · Billing · Offers · Settings. On mobile, Dashboard is behind a header icon; on desktop it has its own sidebar entry. Offers stays hidden until Phase 2. | The newest design (TD_m) shows it. The user chose it over the brief's 4 tabs. |
 | Extra non-UI deps allowed: react-router, qrcode, SheetJS xlsx, i18next (all pinned). | The fixed stack has no routing, QR, Excel or translation support. |
 | Bill PDFs use print CSS, with no PDF library. | User choice; it keeps the bundle small. |
-| Phase 1 runs on the Firebase Emulator Suite only, with a demo- project ID. | No real Firebase project yet. Connect one at deploy time. |
+| ~~Phase 1 runs on the emulators only~~ Replaced: dev uses the real project `doordelee` (see below). | Superseded 2026-12-21. |
 | The broken PNGs (TD_m, Dashboard, LogoM, AR_d) were re-rendered from their HTML with headless Chrome. | Their exports were blank. The originals are in design/_incoming (gitignored). |
 | "Add custom field" on items is hidden in Phases 1 and 2. Phase 3 adds "optional extra fields per item (for example brand or fat %)". | It was a design idea that is not in the brief (user answer). |
 | A customer is auto-linked by phone only when the phone is OTP-verified. Otherwise the owner approves a join request, or the customer uses the invite link or 6-digit code. Never link by an unverified phone. | With Google sign-in, an unverified phone could expose someone else's bills (user answer). |
@@ -33,6 +35,7 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 | Join: `checkJoinCode` works before sign-in (rate-limited per IP) so X1 can show the vendor name; `redeemJoinCode` needs sign-in (per uid). Business-wide codes replace the previous one; staff codes expire in 7 days. | X1 shows the vendor before the sign-in buttons. |
 | Staff marks store client `markedAt` (rules allow past, not > 10 min future), so offline marks keep the real time. | "Who and when" must survive late sync. |
 | **Phase 1 has no Cloud Functions.** Flag `VITE_ENABLE_FUNCTIONS` (default false) keeps `functions/` and the `syncProfile` call off. Profile: the client creates `users/{uid}` after sign-in (own record only, `phoneVerified` always false). Joining: any signed-in user can `get` `joinCodes/{code}` (never list); they write `businesses/{bid}/joinRequests/{uid}`; the owner approves in one batch (customer + request + `users/{uid}/links/{bid}`, or request + staff `members/{uid}`). On linking an existing customer, the owner client stamps `customerUid` on their history (ledger and bills allow only that one-time stamp). | User decision 2026-12-21 (no service-account key, no CLI login). |
+| Step 4 adds a small **pending join requests** list for owners (approve or decline), on the Customers screen. D5 replaces it in Step 7. | Nobody can join until an owner can approve (user decision 2026-12-21). |
 | A join code doc carries `businessName` and an `areas` snapshot for the join form; the business doc points at its current codes in `joinCodes.customer` / `joinCodes.staff`. | Joiners cannot read areas or the business doc. |
 | No Java on the dev Mac, ever (do not ask). Dev uses a real Firebase **dev project** for Auth, Firestore (and Storage later); emulators only for Functions and Hosting. Rules tests run only in GitHub Actions. | User decision 2026-12-21. Auth is real too because a real Firestore rejects Auth-emulator tokens (user chose this). |
 | Phone OTP sign-in is off behind `VITE_ENABLE_PHONE_AUTH` (default false): the phone buttons and sheets are hidden on Welcome and Join. The OTP code, `syncProfile` and the verified-phone auto-link rules stay in place, unused. Google is the only sign-in for now. | User decision 2026-12-21. |
@@ -55,28 +58,22 @@ Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared
 1. **You:** finish the dev project `doordelee` (§5 steps 2–3), paste `firestore.rules` into the console and publish it, and add the single-field exemption under Firestore > Indexes > Single field: collection group `members`, field `uid`, ascending, collection group scope (sign-in needs it). The `customers.phone` exemption in `firestore.indexes.json` is only for the Phase 2 phone auto-link: skip it for now. The composite indexes can wait until the first query asks for them (the error message links to the console).
 2. **You:** push the repo to GitHub so the rules-tests workflow runs (see BLOCKER). Fix any failures before Step 5 (Today) at the latest.
 3. `/clear`, `/model sonnet`, then: **Execute Prompt 2, Step 3** (including "Try with sample data"). The wizard must write `businesses/{bid}` + `members/{uid}` (role owner) in one batch, and `public/profile` with name, upiId, tz, cutoff. Continue one step per session (PLAN.md §8).
+4. **Step 4 scope addition:** on Customers, a "Join requests" section (count badge, one row per pending request: name, flat or house, Approve / Decline). Use `approveJoinRequest` / `rejectJoinRequest` from `app/src/lib/join.ts`; listen only to `joinRequests` where `status == "pending"` (limit 50). Approving a customer whose flat matches an existing customer should offer "Link to existing" (set the request's `customerId`) instead of creating a duplicate. Add an index only if Firestore asks, and say so when you do.
 
 ## 4. Unfinished, known issues, check later
 - **Rules tests not run** (see BLOCKER). X1 with a real code has not been tried end to end; do it once the dev project exists.
 - **shadcn CLI:** `init` hangs on an interactive prompt; components.json was written by hand. `shadcn add` (run with stdin closed) resolved `cn` to an npm package called `cn`: after any `add`, check imports use `@/lib/utils` and remove stray deps.
-- **Not installed yet** (pin when first needed): recharts, @tanstack/react-table (v9 is a new major), qrcode, xlsx, i18next.
 - **Design vs brief (Step 2):** Welcome's language chips are hidden until Phase 3. "Try with sample data" is hidden until Step 3 builds it. "I deliver" = owner; staff arrive only by staff invite.
 - **Join flow follow-ups:**
   - Step 3 must call `refreshJoinCodeAreas` whenever areas change, and create the first customer code (`createJoinCode`) on W7.
-  - The owner needs an approval list before anyone can join. D5 is planned for Step 7; add a small pending-requests list earlier (Step 3/4) or joining stalls. `approveJoinRequest` / `rejectJoinRequest` live in `app/src/lib/join.ts`. A Firestore index for `joinRequests` (status, createdAt) may be needed then: say so when it is added.
-  - X1 shows the vendor name only after sign-in (lookup needs sign-in). The design shows it before; that difference is deliberate.
-  - No rate limit on code lookups without functions: 6-digit codes can be guessed. Revisit with App Check or functions in Phase 2/3.
-  - When functions return (Phase 2), `functions/src/join.ts` writes an older joinCodes shape (no `businessName`/`areas`): reconcile it with `app/src/lib/join.ts` first.
-- **Demo vendor (Step 3):** mark the business `demo: true`; dashboards, bill runs and backup jobs must skip demo businesses; delete = function that removes the whole business tree.
-- **Functions deploy:** functions import nothing from `shared` yet. Before using shared code there, bundle functions (or publish shared) because Cloud Build installs the functions folder alone.
-- **Precache** is ~1.9 MB (Firebase SDK). Check route-level splitting at Step 8 / Lighthouse.
-- **Firebase Messaging:** `getToken` is deprecated in favour of `register()`/`onRegistered`. Check the current API at Phase 2 Step 6.
-- **iOS:** test sign-in (popup or redirect), Firestore persistence and web push on a real iPhone, as an installed PWA on iOS 16.4 or later.
+  - Owner approval list: Step 4 (see Next 4).
+- **Demo vendor (Step 3):** mark the business `demo: true`; dashboards, bill runs and backups skip it; Phase 1 deletes it from the client (LATER.md item 10).
+- **Without Functions in Phase 1:** daily totals, the customer cutoff and tomorrow's sheet need client/rules versions (LATER.md items 7–9). Step 6 must design the cutoff rule.
 - **Bad mock data:** the design has inconsistent numbers (C2 vs BC_m, 29 billed days on 21 Dec). Use the layout only, never as logic.
 - **Missing design:** wing dropdown on X1. No board exists for desktop staff reason, dashboard desktop or wizard desktop steps other than IT_d, AR_d and AC_d; use the desktop shell.
 - **Git:** this is a new local repo with no remote yet, and commits so far are on the default branch.
-- **Later hardening:** add App Check and rate limits on join codes (Phase 3).
-- **Phone OTP:** re-enable before wider launch (needs SMS costs and the Blaze plan check). Set `VITE_ENABLE_PHONE_AUTH=true`, enable the Phone provider, add test numbers, then test sign-in and verified-phone auto-link end to end.
+- **Phone OTP:** re-enable before wider launch (needs SMS costs and the Blaze plan check). Details: LATER.md item 5.
+- Everything else skipped (functions, rate limits, storage, push, hosting, languages, bundle size, iOS test…): LATER.md.
 
 ## 5. Setup outside the code
 - **Firebase dev project: `doordelee`** (created 2026-12-21; web config in `.env`, alias `dev` in `.firebaserc`). Analytics config was left out on purpose. Before launch, create a separate production project so dev data never mixes with real users.
