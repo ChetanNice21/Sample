@@ -11,7 +11,7 @@ import { StatusChip } from "@/components/app/StatusChip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useOwner } from "@/features/owner/owner-context";
-import { loadBalances, loadCustomers, loadPlans, type CustomerRow } from "./data";
+import { loadCustomers, loadFirstPage, loadPageExtras, type CustomerRow } from "./data";
 import { JoinRequests } from "./JoinRequests";
 import { describePlan } from "./plan-text";
 
@@ -29,14 +29,14 @@ export default function CustomersPage() {
   const [filter, setFilter] = useState<"all" | "dues">("all");
   const [areaId, setAreaId] = useState("");
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async (fresh = false) => {
     try {
-      const [page, bal, pl] = await Promise.all([loadCustomers(base.bid), loadBalances(base.bid), loadPlans(base.bid)]);
+      const page = await loadFirstPage(base.bid, fresh);
       last.current = page.last;
       setRows(page.rows);
       setMore(page.more);
-      setBalances(bal);
-      setPlans(pl);
+      setBalances(page.balances);
+      setPlans(page.plans);
       setState("ready");
     } catch {
       setState("error");
@@ -50,8 +50,11 @@ export default function CustomersPage() {
 
   const loadMore = async () => {
     const page = await loadCustomers(base.bid, last.current);
+    const extras = await loadPageExtras(base.bid, page.rows.map((r) => r.id));
     last.current = page.last;
     setRows((r) => [...r, ...page.rows]);
+    setBalances((b) => ({ ...b, ...extras.balances }));
+    setPlans((p) => ({ ...p, ...extras.plans }));
     setMore(page.more);
   };
   // Searching looks through everyone, so load the remaining pages first.
@@ -90,7 +93,7 @@ export default function CustomersPage() {
         <Button size="icon" aria-label="Add customer" onClick={() => navigate("new")}><Plus /></Button>
       </header>
 
-      <JoinRequests onChanged={() => void loadAll()} />
+      <JoinRequests onChanged={() => void loadAll(true)} />
 
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
@@ -110,7 +113,7 @@ export default function CustomersPage() {
       </div>
 
       {state === "loading" && <p className="text-muted-foreground" aria-busy>Loading customers…</p>}
-      {state === "error" && <EmptyState title="Could not load customers" body="Check your connection and try again." action={<Button onClick={() => void loadAll()}>Try again</Button>} />}
+      {state === "error" && <EmptyState title="Could not load customers" body="Check your connection and try again." action={<Button onClick={() => void loadAll(true)}>Try again</Button>} />}
       {state === "ready" && rows.length === 0 && (
         <EmptyState title="No customers yet" body="Add your first customer, or share your join code so they can ask to join." action={<Button onClick={() => navigate("new")}><Plus aria-hidden /> Add customer</Button>} />
       )}

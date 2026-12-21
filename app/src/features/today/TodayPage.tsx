@@ -24,7 +24,9 @@ import { Button } from "@/components/ui/button";
 import { useOwner } from "@/features/owner/owner-context";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import { useToday } from "@/hooks/useToday";
+import { MINUTE, readCache } from "@/lib/cache";
 import { auth, db } from "@/lib/firebase";
+import { lastDone, markDone } from "@/lib/once";
 import { loadRates } from "@/features/billing/data";
 import { buildSheet, markDelivery, markMany, saveException, writeSummary, type DeliveryRow } from "./data";
 import { DeliveryDetailPanel } from "./DeliveryDetailPanel";
@@ -60,24 +62,30 @@ export default function TodayPage() {
 
   const places = useMemo(() => Object.fromEntries(base.areas.map((a) => [a.id, a.name])), [base.areas]);
 
-  // Who marked what: member names (owner only).
+  // Who marked what: member names (owner only). Cached for 10 minutes: members rarely change.
   useEffect(() => {
-    void getDocs(collection(db, "businesses", base.bid, "members")).then((s) =>
-      setNames(Object.fromEntries(s.docs.map((d) => [d.id, d.id === uid ? "You" : (d.get("name") as string) || "Helper"]))),
-    );
+    void readCache
+      .get(`members:${base.bid}`, 10 * MINUTE, () => getDocs(collection(db, "businesses", base.bid, "members")))
+      .then((s) => setNames(Object.fromEntries(s.docs.map((d) => [d.id, d.id === uid ? "You" : (d.get("name") as string) || "Helper"]))))
+      .catch(() => undefined);
   }, [base.bid, uid]);
 
   // Create-missing-only. Writes are not awaited, so this finishes offline too; rules reject any overwrite.
+  // Today's rows from the live listener are passed in, so the build does not read the day's deliveries again.
+  const rowsRef = useRef<DeliveryRow[]>([]);
+  useEffect(() => {
+    rowsRef.current = capped ? [] : rows;
+  }, [rows, capped]);
   const build = useCallback(async (day: string) => {
     setBuilding(true);
     try {
-      await buildSheet(base, day);
+      await buildSheet(base, day, day === date && rowsRef.current.length ? { existing: rowsRef.current } : {});
     } catch {
       /* reads failed offline with nothing cached: the sheet is built when the connection is back */
     } finally {
       setBuilding(false);
     }
-  }, [base]);
+  }, [base, date]);
 
   // Build today's sheet once per day when it has no docs (also after midnight while the app stays open).
   useEffect(() => {
@@ -88,29 +96,34 @@ export default function TodayPage() {
   }, [ready, rows.length, build, date]);
 
   // After the customer cutoff (IST), build tomorrow's sheet once, so it is on the phone overnight.
+  // Once per day per device (remembered across app opens): after the cutoff, customers can no longer change it.
   const cutoff = base.delivery?.cutoffMin ?? 21 * 60;
   useEffect(() => {
     if (!ready || minutes < cutoff) return;
     const next = tomorrowKey(base.tz);
-    if (builtTomorrow.current === next) return;
+    if (builtTomorrow.current === next || lastDone(base.bid, "tomorrowBuilt") === next) return;
     builtTomorrow.current = next;
-    void buildSheet(base, next, { reconcile: true }).catch(() => (builtTomorrow.current = null));
+    void buildSheet(base, next, { reconcile: true })
+      .then(() => markDone(base.bid, "tomorrowBuilt", next))
+      .catch(() => (builtTomorrow.current = null));
   }, [ready, minutes, cutoff, base]);
 
   // Same-day cutoffs: today's sheet may have been built before customers finished changing their order.
   // Once the cutoff passes, bring unmarked docs in line with the final changes, once per day.
   const reconciled = useRef<string | null>(null);
   useEffect(() => {
-    if (!ready || base.delivery?.cutoffApplies !== "sameDay" || minutes < cutoff || reconciled.current === date) return;
+    if (!ready || base.delivery?.cutoffApplies !== "sameDay" || minutes < cutoff || reconciled.current === date || lastDone(base.bid, "reconciled") === date) return;
     reconciled.current = date;
-    void buildSheet(base, date, { reconcile: true }).catch(() => (reconciled.current = null));
+    void buildSheet(base, date, { reconcile: true, ...(rowsRef.current.length ? { existing: rowsRef.current } : {}) })
+      .then(() => markDone(base.bid, "reconciled", date))
+      .catch(() => (reconciled.current = null));
   }, [ready, minutes, cutoff, base, date]);
 
   // Daily summary snapshot, rewritten from the rows (never incremented) a few seconds after changes settle.
   const [rates, setRates] = useState<Rate[] | null>(null);
   useEffect(() => {
     let live = true;
-    void loadRates(base.bid).then((r) => live && setRates(r)).catch(() => undefined);
+    void loadRates(base.bid).then((r) => live && setRates(r)).catch(() => undefined); // cached (billing/data)
     return () => {
       live = false;
     };
@@ -120,7 +133,8 @@ export default function TodayPage() {
   useEffect(() => {
     // Never from a partial view: not offline, and not when the listener hit its cap. Needs the rates to price the day.
     if (!ready || !rows.length || capped || sync.kind === "offline" || !rates) return;
-    const t = setTimeout(() => writeSummary(base.bid, date, rows, rates), 4000);
+    // 30 s after the last change: one summary write per burst of marks, not one per tap (free-plan writes).
+    const t = setTimeout(() => writeSummary(base.bid, date, rows, rates), 30_000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig, ready, capped, sync.kind, rates]);

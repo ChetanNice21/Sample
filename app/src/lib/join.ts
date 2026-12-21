@@ -23,6 +23,7 @@ import {
   writeBatch,
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
+import { readCache } from "./cache";
 import { auth, db } from "./firebase";
 
 // Joining in Phase 1 runs on Firestore only (no Cloud Functions):
@@ -161,6 +162,7 @@ export async function approveJoinRequest(req: JoinRequest, businessName: string,
       joinedAt: serverTimestamp(),
     });
     await batch.commit();
+    readCache.drop(`members:${bid}`);
     return;
   }
 

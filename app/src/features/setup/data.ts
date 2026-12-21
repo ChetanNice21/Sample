@@ -23,6 +23,7 @@ import {
 } from "firebase/firestore";
 import { toast } from "sonner";
 import { rememberRole } from "@/lib/auth-actions";
+import { readCache } from "@/lib/cache";
 import { auth, db } from "@/lib/firebase";
 
 export const DEFAULT_DELIVERY: DeliverySettings = {
@@ -275,6 +276,7 @@ export function saveItems(data: SetupData, drafts: ItemDraft[]): Pick<SetupData,
     }
   }
   track(batch.commit());
+  readCache.drop(`rates:${bid}`);
   const rates: Record<string, number> = {};
   const items = drafts.map((d) => {
     d.packs.forEach((p) => (rates[`${d.id}:${p.id}`] = p.amount));

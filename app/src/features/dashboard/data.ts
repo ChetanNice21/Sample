@@ -1,6 +1,7 @@
 import type { Customer, DailySummary } from "@doordelee/shared";
 import { addDays, format, parseISO } from "date-fns";
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from "firebase/firestore";
+import { MINUTE, readCache } from "@/lib/cache";
 import { db } from "@/lib/firebase";
 
 const col = (bid: string, name: string) => collection(db, "businesses", bid, name);
@@ -27,8 +28,14 @@ const CAP = 2000;
 /**
  * Collections and dues from the ledger: one capped read (Phase 1), then names for the three biggest dues only.
  * Bills and payments are ledger entries, so a balance is never stored or overwritten.
+ * Free plan: this is the heaviest read in the app (up to 2,000 docs), so it is cached for 10 minutes.
+ * TODO(Phase 2 Step 2): read the stored per-customer dues totals and a monthly collections summary instead.
  */
-export async function loadLedgerTotals(bid: string, monthStart: Date, spotOf: (c: Customer) => string): Promise<LedgerTotals> {
+export function loadLedgerTotals(bid: string, monthStart: Date, spotOf: (c: Customer) => string): Promise<LedgerTotals> {
+  return readCache.get(`ledgerTotals:${bid}:${monthStart.toISOString()}`, 10 * MINUTE, () => readLedgerTotals(bid, monthStart, spotOf));
+}
+
+async function readLedgerTotals(bid: string, monthStart: Date, spotOf: (c: Customer) => string): Promise<LedgerTotals> {
   const snap = await getDocs(query(col(bid, "ledger"), limit(CAP)));
   const balances = new Map<string, number>();
   let collected = 0;

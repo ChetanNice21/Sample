@@ -7,7 +7,7 @@ import { AmountText } from "@/components/app/AmountText";
 import { Chip, ChipGroup } from "@/components/app/ChipGroup";
 import { EmptyState } from "@/components/app/EmptyState";
 import { Button } from "@/components/ui/button";
-import { loadBalances, loadCustomers, type CustomerRow } from "@/features/customers/data";
+import { loadCustomers, loadFirstPage, loadPageExtras, type CustomerRow } from "@/features/customers/data";
 import { useOwner } from "@/features/owner/owner-context";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 
@@ -23,13 +23,13 @@ export default function BillingPage() {
   const [filter, setFilter] = useState<"all" | "dues">("all");
   const last = useRef<QueryDocumentSnapshot | undefined>(undefined);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = false) => {
     try {
-      const [page, bal] = await Promise.all([loadCustomers(base.bid), loadBalances(base.bid)]);
+      const page = await loadFirstPage(base.bid, fresh);
       last.current = page.last;
       setRows(page.rows);
       setMore(page.more);
-      setBalances(bal);
+      setBalances(page.balances);
       setState("ready");
     } catch {
       setState("error");
@@ -43,8 +43,10 @@ export default function BillingPage() {
 
   const loadMore = async () => {
     const page = await loadCustomers(base.bid, last.current);
+    const extras = await loadPageExtras(base.bid, page.rows.map((r) => r.id));
     last.current = page.last;
     setRows((r) => [...r, ...page.rows]);
+    setBalances((b) => ({ ...b, ...extras.balances }));
     setMore(page.more);
   };
 
@@ -70,7 +72,7 @@ export default function BillingPage() {
         <Chip selected={filter === "dues"} onClick={() => setFilter("dues")}>Dues pending</Chip>
       </ChipGroup>
       {state === "loading" && <p className="text-muted-foreground" aria-busy>Loading customers…</p>}
-      {state === "error" && <EmptyState title="Could not load customers" body="Check your connection and try again." action={<Button onClick={() => void load()}>Try again</Button>} />}
+      {state === "error" && <EmptyState title="Could not load customers" body="Check your connection and try again." action={<Button onClick={() => void load(true)}>Try again</Button>} />}
       {state === "ready" && rows.length === 0 && <EmptyState title="No customers yet" body="Bills appear here once you have customers." />}
       {state === "ready" && rows.length > 0 && shown.length === 0 && <p className="py-6 text-center text-muted-foreground">Nobody has dues pending.</p>}
       <ul className="grid gap-3 min-[1200px]:grid-cols-2">

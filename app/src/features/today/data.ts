@@ -3,6 +3,7 @@ import {
   deliveryAmount,
   isScheduledOn,
   isoWeekday,
+  latestPlans,
   type Customer,
   type Delivery,
   type DeliveryExtra,
@@ -31,6 +32,7 @@ import { toast } from "sonner";
 import { track } from "@/features/setup/data";
 import type { OwnerBase } from "@/features/owner/owner-context";
 import { db } from "@/lib/firebase";
+import { lastDone, markDone } from "@/lib/once";
 
 export type DeliveryRow = Delivery & { id: string; pendingSync: boolean };
 
@@ -57,11 +59,12 @@ type Expected = { id: string; data: Delivery };
 async function loadChanges(bid: string, date: string) {
   const [changes, pauses] = await Promise.all([
     getAll<OrderChange>(query(col(bid, "orderChanges"), where("date", "==", date))),
-    getAll<Pause>(query(col(bid, "pauses"), where("from", "<=", date))),
+    // Pauses still running on or after the day (a bounded set), not every pause that ever started (grows forever).
+    getAll<Pause>(query(col(bid, "pauses"), where("to", ">=", date))),
   ]);
   return {
     change: new Map(changes.map((c) => [c.data.customerId, c.data])),
-    paused: new Set(pauses.filter((p) => p.data.to >= date).map((p) => p.data.customerId)),
+    paused: new Set(pauses.filter((p) => p.data.from <= date).map((p) => p.data.customerId)),
   };
 }
 
@@ -74,12 +77,7 @@ async function expectedSheet(base: OwnerBase, date: string): Promise<Expected[]>
     getAll<Plan>(query(col(bid, "plans"))),
     loadChanges(bid, date),
   ]);
-  const latest = new Map<string, Plan>();
-  for (const { data: p } of plans) {
-    if (p.effectiveFrom > date) continue;
-    const cur = latest.get(p.customerId);
-    if (!cur || p.effectiveFrom >= cur.effectiveFrom) latest.set(p.customerId, p);
-  }
+  const latest = latestPlans(plans.map((p) => p.data), date);
   const out: Expected[] = [];
   for (const { id: cid, data: c } of customers) {
     const plan = latest.get(cid);
@@ -130,11 +128,14 @@ export const CUSTOMER_PAUSED = "Paused by customer";
  * with deterministic ids and the customers' changes and pauses applied. Only missing docs are created, so
  * marks already made are never overwritten. With `reconcile` (once the customer cutoff has passed) unmarked
  * docs built earlier are also brought in line with the final changes.
+ * Reads (free plan): every customer and plan version of the vendor, the day's changes and running pauses, and the
+ * day's deliveries unless the caller already has them from its live listener (`existing`). Callers run it at most
+ * once per day per device (see lib/once.ts), plus the owner's "Refresh sheet".
  */
-export async function buildSheet(base: OwnerBase, date: string, opts: { reconcile?: boolean } = {}): Promise<number> {
+export async function buildSheet(base: OwnerBase, date: string, opts: { reconcile?: boolean; existing?: (Delivery & { id: string })[] } = {}): Promise<number> {
   const bid = base.bid;
   const [existing, expected] = await Promise.all([
-    getAll<Delivery>(query(col(bid, "deliveries"), where("date", "==", date))),
+    opts.existing ? Promise.resolve(opts.existing.map((d) => ({ id: d.id, data: d as Delivery }))) : getAll<Delivery>(query(col(bid, "deliveries"), where("date", "==", date))),
     expectedSheet(base, date),
   ]);
   const have = new Map(existing.map((e) => [e.id, e.data]));
@@ -223,17 +224,9 @@ export function writeSummary(bid: string, date: string, rows: DeliveryRow[], rat
     if (r.status === "skipped") continue;
     for (const l of r.lines) load[`${l.itemName} (${l.unit})`] = Math.round(((load[`${l.itemName} (${l.unit})`] ?? 0) + l.qty) * 1000) / 1000;
   }
-  track(
-    setDoc(doc(db, "businesses", bid, "dailySummaries", date), {
-      businessId: bid,
-      date,
-      counts,
-      load,
-      total: rows.length,
-      delivered: [...delivered.values()],
-      earnedPaise: Math.round(earned),
-      unpriced,
-      updatedAt: Timestamp.now(),
-    }),
-  );
+  const summary = { businessId: bid, date, counts, load, total: rows.length, delivered: [...delivered.values()], earnedPaise: Math.round(earned), unpriced };
+  // Free plan: never rewrite an identical snapshot (each open of Today used to write one).
+  const sig = `${date}|${JSON.stringify(summary)}`;
+  if (lastDone(bid, "summary") === sig) return;
+  track(setDoc(doc(db, "businesses", bid, "dailySummaries", date), { ...summary, updatedAt: Timestamp.now() }).then(() => markDone(bid, "summary", sig)));
 }

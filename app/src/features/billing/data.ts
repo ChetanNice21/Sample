@@ -1,14 +1,20 @@
 import type { Customer, Delivery, LedgerEntryLike, Rate } from "@doordelee/shared";
 import { addDays, format, parseISO } from "date-fns";
 import { collection, doc, getDoc, getDocs, limit, query, where } from "firebase/firestore";
+import { MINUTE, readCache } from "@/lib/cache";
 import { db } from "@/lib/firebase";
 
 const col = (bid: string, name: string) => collection(db, "businesses", bid, name);
 
-/** Rate history is small (a few docs per item and pack size), so it is read whole. */
-export async function loadRates(bid: string): Promise<Rate[]> {
-  const snap = await getDocs(query(col(bid, "rates"), limit(2000)));
-  return snap.docs.map((d) => d.data() as Rate);
+/**
+ * Rate history is small (a few docs per item and pack size), so it is read whole, then cached for 10 minutes
+ * (Today, every bill and the dashboard need it). Saving rates drops the cache (setup/data `saveItems`).
+ */
+export function loadRates(bid: string): Promise<Rate[]> {
+  return readCache.get(`rates:${bid}`, 10 * MINUTE, async () => {
+    const snap = await getDocs(query(col(bid, "rates"), limit(2000)));
+    return snap.docs.map((d) => d.data() as Rate);
+  });
 }
 
 /** Every day of a month as YYYY-MM-DD, up to and including `until` (usually today). */

@@ -3,6 +3,8 @@
 Everything deliberately left out, switched off or simplified so far. Each item: **What**, **Why skipped**, **When**, **How**.
 Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 
+> **Paid plans:** every feature that needs a paid plan or service, with its free alternative, REQUIRED/OPTIONAL and status: [docs/PAID_FEATURES.md](PAID_FEATURES.md). Free-plan read and write budget: [docs/FREE_PLAN_BUDGET.md](FREE_PLAN_BUDGET.md).
+
 ## Must do before real users
 
 ### 1. Run the security rules tests
@@ -105,6 +107,12 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **Why skipped:** not in the brief (user decision).
 - **When:** Phase 3, as "optional extra fields per item (for example brand or fat %)".
 - **How:** see PLAN.md §7 item 9.
+
+### 10b. Firestore beyond the free daily quotas (Blaze)
+- **What:** the app stays inside Spark's 50K reads, 20K writes and 20K deletes a day for the whole project (all vendors together); past that, Firestore stops until the quota resets (about 12:30 or 13:30 IST). Phase 2 Step 1 cut whole-vendor reads (customer list, sheet build, dashboard cache, summary writes).
+- **Why skipped:** free resources only (user decision, Phase 2).
+- **When:** when docs/FREE_PLAN_BUDGET.md's estimate passes about 70% of a limit, or the console shows quota errors. Roughly more than 4 vendors of 200 customers each until Step 2 removes the dashboard ledger scan.
+- **How:** Blaze with a budget alert (reads are billed per 100K beyond the free allowance); or move derived work (tomorrow's sheet, summaries, dues totals) to Cloud Functions so one server pass replaces per-device reads.
 
 ## Platform and setup
 

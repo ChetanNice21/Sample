@@ -13,3 +13,5 @@ Hard constraints: free Firebase Spark plan and free libraries only. No Cloud Fun
 Rules and indexes: do not stop for them. Append every firestore.rules or firestore.indexes.json change to docs/RULES_TO_PASTE.md (what changed and why).
 
 Finish: run lint, typecheck, tests and the build (quiet, failures only); for screens compare with the PNGs at 390 and 1440 px (two fix rounds at most, list what is still off); commit with a clear message; update docs/PROGRESS.md (it must always show the last finished Phase 2 step); reply to the coordinator in five lines.
+
+Paid features: docs/PAID_FEATURES.md lists every feature that needs a paid plan, with the free alternative, REQUIRED or OPTIONAL, and a status. Maintain it: whenever you build a free alternative or defer something that would need a paid plan, update that row status and what the free version gives up. Link it from docs/LATER.md (once) and commit it with your step.
