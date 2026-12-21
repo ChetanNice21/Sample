@@ -141,7 +141,7 @@ export async function refreshJoinCodeAreas(businessId: string, areas: JoinArea[]
 }
 
 /** Approves a pending request in one batch, then stamps customerUid on the customer's history. */
-export async function approveJoinRequest(req: JoinRequest, businessName: string): Promise<void> {
+export async function approveJoinRequest(req: JoinRequest, businessName: string, opts: { areaIds?: string[] } = {}): Promise<void> {
   const me = uid();
   const bid = req.businessId;
   const reqRef = doc(db, "businesses", bid, "joinRequests", req.uid);
@@ -156,7 +156,7 @@ export async function approveJoinRequest(req: JoinRequest, businessName: string)
       uid: req.uid,
       role: "staff",
       status: "active",
-      areaIds: [],
+      areaIds: opts.areaIds ?? [],
       name: req.name,
       joinedAt: serverTimestamp(),
     });
@@ -179,7 +179,8 @@ export async function approveJoinRequest(req: JoinRequest, businessName: string)
       wingId: req.wingId,
       flat: req.flat,
       houseNo: req.houseNo,
-      status: "new",
+      status: "active",
+      address: null,
       source: "joinRequest",
       linkedUid: req.uid,
       createdAt: serverTimestamp(),

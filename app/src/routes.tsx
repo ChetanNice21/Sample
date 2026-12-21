@@ -11,7 +11,11 @@ const WelcomePage = lazy(() => import("@/features/auth/WelcomePage"));
 const JoinPage = lazy(() => import("@/features/join/JoinPage"));
 const SwitchPage = lazy(() => import("@/features/shell/SwitchPage"));
 const SetupPage = lazy(() => import("@/features/setup/SetupPage"));
-const OwnerPlaceholder = lazy(() => import("@/features/setup/OwnerPlaceholder"));
+const OwnerLayout = lazy(() => import("@/features/owner/OwnerLayout"));
+const SectionPlaceholder = lazy(() => import("@/features/owner/SectionPlaceholder"));
+const CustomersPage = lazy(() => import("@/features/customers/CustomersPage"));
+const CustomerFormPage = lazy(() => import("@/features/customers/CustomerFormPage"));
+const CustomerDetailPage = lazy(() => import("@/features/customers/CustomerDetailPage"));
 
 function Root() {
   return (
@@ -43,7 +47,22 @@ export const router = createBrowserRouter([
       { path: "/o/setup", element: authed(<SetupPage />) },
       { path: "/o/:bid/setup", element: authed(<SetupPage />) },
       { path: "/o/:bid/setup/:step", element: authed(<SetupPage />) },
-      { path: "/o/:bid/*", element: authed(<OwnerPlaceholder />) },
+      {
+        path: "/o/:bid",
+        element: authed(<OwnerLayout />),
+        children: [
+          { index: true, element: <Navigate to="today" replace /> },
+          { path: "today", element: <SectionPlaceholder title="Today" body="The owner's Today screen arrives in Step 5." /> },
+          { path: "customers", element: <CustomersPage /> },
+          { path: "customers/new", element: <CustomerFormPage /> },
+          { path: "customers/:id", element: <CustomerDetailPage /> },
+          { path: "customers/:id/edit", element: <CustomerFormPage /> },
+          { path: "billing", element: <SectionPlaceholder title="Billing" body="Bills arrive in Step 7." /> },
+          { path: "dashboard", element: <SectionPlaceholder title="Dashboard" body="The dashboard arrives in Step 7." /> },
+          { path: "settings", element: <SectionPlaceholder title="Settings" body="Settings arrive in Phase 2." /> },
+          { path: "*", element: <Navigate to="today" replace /> },
+        ],
+      },
       { path: "/s/:bid/*", element: authed(<Placeholder title="Your route" body="The staff route arrives in Step 5." />) },
       { path: "/c/*", element: authed(<Placeholder title="My deliveries" body="The customer app arrives in Step 6." />) },
       { path: "/design-system", element: <DesignSystemPage /> },

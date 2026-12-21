@@ -109,3 +109,51 @@ export interface StaffInvite {
   areaIds: string[];
   invitedAt: number;
 }
+
+// ---------- Customers and plans ----------
+export type ScheduleKind = "daily" | "alternate" | "weekdays" | "sundays";
+
+/** `anchor` (YYYY-MM-DD) is the first delivery day of an alternate-day schedule. */
+export interface Schedule {
+  kind: ScheduleKind;
+  anchor?: string;
+}
+
+export interface PlanLine {
+  itemId: string;
+  packSizeId: string;
+  /** Number of packs per delivery. */
+  qty: number;
+}
+
+/** businesses/{bid}/customers/{id}. Staff never read this; names and flats are copied onto delivery docs. */
+export interface Customer {
+  businessId: string;
+  name: string;
+  phone: string | null;
+  areaId: string | null;
+  wingId: string | null;
+  flat: string | null;
+  houseNo: string | null;
+  address: string | null;
+  status: "active" | "new" | "removed";
+  linkedUid?: string | null;
+  source?: string;
+}
+
+/** businesses/{bid}/plans/{id}: the default order. A new doc starts on `effectiveFrom`. */
+export interface Plan {
+  businessId: string;
+  customerId: string;
+  customerUid?: string | null;
+  effectiveFrom: string;
+  schedule: Schedule;
+  items: PlanLine[];
+}
+
+export const SCHEDULE_LABEL: Record<ScheduleKind, string> = {
+  daily: "Daily",
+  alternate: "Alternate days",
+  weekdays: "Weekdays",
+  sundays: "Sundays only",
+};

@@ -10,7 +10,7 @@
 
 > **Rules publishing:** the user publishes `firestore.rules` by pasting it into the Firebase console (Firestore > Rules). No Firebase CLI login, ever: never ask for `firebase login` or `npm run deploy:rules`. `firestore.rules` in git stays the source of truth. **Whenever firestore.rules changes, say so clearly in the reply** so the user can paste and publish it again. The same goes for indexes (created by hand under Firestore > Indexes, from `firestore.indexes.json`).
 
-Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Last updated 2026-12-21 (after Prompt 2 Steps 1–3).
+Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Last updated 2026-12-21 (after Prompt 2 Steps 1–4).
 
 ## 1. Decisions so far
 | Decision | Why |
@@ -58,24 +58,22 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 | P2 Step 1: workspaces, tokens, shadcn (Base UI) restyled, components/app wrappers, /design-system, brand config, PWA (injectManifest), Firebase client with persistent cache + emulators | 3c9e408 |
 | P2 Step 2: Welcome, Google + phone OTP, join by code/link (X1), switch role/business, functions (join codes, syncProfile auto-link by verified phone), Firestore + Storage rules, rules tests | f8d0f92 |
 | P2 Step 3: setup wizard W1–W7 (mobile + desktop), custom unit sheet, sample data (create + delete), owner Today placeholder with demo banner, rules change for demo delete | 16ab115 |
+| P2 Step 4: owner shell (tabs/sidebar), Customers list, add/edit customer (flat + house), customer detail, plan + opening dues, join requests (customer and staff) | (this commit) |
 
 Commands: `npm run dev`, `npm run lint`, `npm run typecheck`, `npm test` (shared unit tests), `npm run test:rules` (CI only), `npm run emulators`, `npm run icons -w app` (regenerate PWA icons from assets/brand).
 
 ## 3. Next
-1. **You, now:** paste the updated `firestore.rules` into the console and publish it (changed in Step 3: sample businesses can be deleted). Also still open: the `members.uid` collection-group exemption, finishing the dev project (§5), and pushing to GitHub so the rules tests run (see BLOCKER).
-2. `/clear`, `/model sonnet`, then: **Execute Prompt 2, Step 4 (customers)**. Continue one step per session (PLAN.md §8).
-3. **Step 4 scope additions:**
-   - On Customers, a "Join requests" section (count badge, one row per pending request: name, flat or house, Approve / Decline). Use `approveJoinRequest` / `rejectJoinRequest` from `app/src/lib/join.ts`; listen only to `joinRequests` where `status == "pending"` (limit 50). Approving a customer whose flat matches an existing customer should offer "Link to existing" (set the request's `customerId`) instead of creating a duplicate. Add an index only if Firestore asks, and say so when you do.
-   - Approving a **staff** request: set `areaIds` from the matching entry in `businesses/{bid}.staffInvites` (match by name or phone; otherwise leave empty and let the owner pick areas).
-   - Wizard step 5 only shows the join code. The "Add a customer" form (W5 / AC_h_m / AC_d) is built here; reuse `areas` (wings) from Firestore and the Customer/Plan shapes used by the sample data (`customers`, `plans` with `schedule: {kind:"daily"}`).
-   - Customer docs must carry `businessId`, `areaId`, `wingId?`, `flat?` or `houseNo?`, `status`, `name`, `phone?`; opening dues become `openingDue` ledger entries.
+1. **You:** no new rules or indexes in Step 4. Still open from before: publish the Step 3 `firestore.rules` (demo delete), the `members.uid` index exemption, finish the dev project (§5), push to GitHub so rules tests run (BLOCKER).
+2. `/clear`, `/model sonnet`, then: **Execute Prompt 2, Step 5 (Today for owner and staff, offline)**. One step per session.
+3. **Step 5 notes:** the owner shell exists (`features/owner/OwnerLayout.tsx`, context `useOwner()` with areas, items, tz); replace the Today placeholder route in `routes.tsx`. Build tomorrow's sheet from `plans` (latest `effectiveFrom` <= date per customer; schedule kinds daily/alternate(anchor)/weekdays/sundays) and `customers`, with ids `{date}_{customerId}`. Customer detail needs the delivery calendar (D2) once deliveries exist. Skip customers with `status: "removed"`.
 
 ## 4. Unfinished, known issues, check later
 - **Rules tests not run** (see BLOCKER). X1 with a real code has not been tried end to end; do it once the dev project exists.
 - **shadcn CLI:** `init` hangs on an interactive prompt; components.json was written by hand. `shadcn add` (run with stdin closed) resolved `cn` to an npm package called `cn`: after any `add`, check imports use `@/lib/utils` and remove stray deps.
 - **Design vs brief (Steps 2–3):** Welcome's language chips are hidden until Phase 3. "I deliver" = owner; staff arrive only by staff invite. W1 shows Hindi and Marathi chips; the choice is saved but the UI stays English (hint shown). "Add custom field" is hidden on items. Day-specific rates (newspaper Sunday price) are in the brief but not in the wizard design: they belong to Phase 2 Step 1 (PLAN §6). Wizard step 5 (Customers) has no PNG: it shows the join code and a note.
 - **Step 3 not tried end to end:** the wizard and sample data were checked only as screens (mobile 390 and desktop 1440, with sample data in a throwaway preview). A real run needs a signed-in session against the dev project; try: create business, pick items, add areas, finish, then "Try with sample data" and "Delete sample data".
-- **Owner Today is a placeholder** (`features/setup/OwnerPlaceholder.tsx`): it shows the sample-data banner and "Continue setup" when the wizard is unfinished. Step 5 must keep both (move `DemoBanner` and the setup banner into the real shell).
+- **Step 4 not tried end to end** (needs a signed-in session on the dev project; only the add-customer form was checked as a screen, mobile and desktop). Try: add flat and house customers, duplicate warning, change plan, add due, join a second account with the code and approve it (customer and staff).
+- **Step 4 limits:** the list reads up to 2000 ledger and plan docs to show dues and plans (Phase 1 only; replace with dailySummaries/functions later). The customer list has no WhatsApp bill button (Step 7), no Paused chip or Pause action (Phase 2), no delivery calendar (Step 5), no Import tab (Phase 3). "Remove" hides a customer (`status: "removed"`) and keeps the ledger. Mobile has no Dashboard icon yet (desktop sidebar only). Staff join requests are matched to wizard invites by name; no match = no routes assigned.
 - **Join flow follow-ups:**
   - Step 3 must call `refreshJoinCodeAreas` whenever areas change, and create the first customer code (`createJoinCode`) on W7.
   - Owner approval list: Step 4 (see Next 4).

@@ -1,0 +1,152 @@
+import { type Plan } from "@doordelee/shared";
+import type { QueryDocumentSnapshot } from "firebase/firestore";
+import { MoreHorizontal, Phone, Plus, Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { AmountText } from "@/components/app/AmountText";
+import { Chip, ChipGroup } from "@/components/app/ChipGroup";
+import { EmptyState } from "@/components/app/EmptyState";
+import { Select } from "@/components/app/SelectField";
+import { StatusChip } from "@/components/app/StatusChip";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { useOwner } from "@/features/owner/owner-context";
+import { loadBalances, loadCustomers, loadPlans, type CustomerRow } from "./data";
+import { JoinRequests } from "./JoinRequests";
+import { describePlan } from "./plan-text";
+
+/** Customers (owner): search, filters, cards, pending join requests. */
+export default function CustomersPage() {
+  const { base } = useOwner();
+  const navigate = useNavigate();
+  const [rows, setRows] = useState<CustomerRow[]>([]);
+  const [balances, setBalances] = useState<Record<string, number>>({});
+  const [plans, setPlans] = useState<Record<string, Plan>>({});
+  const [more, setMore] = useState(false);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const last = useRef<QueryDocumentSnapshot | undefined>(undefined);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<"all" | "dues">("all");
+  const [areaId, setAreaId] = useState("");
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [page, bal, pl] = await Promise.all([loadCustomers(base.bid), loadBalances(base.bid), loadPlans(base.bid)]);
+      last.current = page.last;
+      setRows(page.rows);
+      setMore(page.more);
+      setBalances(bal);
+      setPlans(pl);
+      setState("ready");
+    } catch {
+      setState("error");
+    }
+  }, [base.bid]);
+  useEffect(() => {
+    // One-off fetch on mount; state is set after the await.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadAll();
+  }, [loadAll]);
+
+  const loadMore = async () => {
+    const page = await loadCustomers(base.bid, last.current);
+    last.current = page.last;
+    setRows((r) => [...r, ...page.rows]);
+    setMore(page.more);
+  };
+  // Searching looks through everyone, so load the remaining pages first.
+  useEffect(() => {
+    if (q && more) void loadMore();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, more]);
+
+  const where = (c: CustomerRow) => {
+    const area = base.areas.find((a) => a.id === c.areaId);
+    const wing = area?.wings.find((w) => w.id === c.wingId)?.name;
+    const spot = c.flat ? `${wing ? `${wing}-` : ""}${c.flat}` : c.houseNo ? `House ${c.houseNo}` : "";
+    return [area?.name, spot].filter(Boolean).join(" · ");
+  };
+
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return rows.filter(
+      (c) =>
+        (!areaId || c.areaId === areaId) &&
+        (filter === "all" || (balances[c.id] ?? 0) > 0) &&
+        (!needle || [c.name, c.flat, c.houseNo, c.phone].some((v) => v?.toLowerCase().includes(needle))),
+    );
+  }, [rows, q, filter, areaId, balances]);
+
+  return (
+    <>
+      <header className="flex items-end justify-between gap-3">
+        <div>
+          <p className="text-label font-semibold text-muted-foreground">
+            {base.name}
+            {state === "ready" && ` · ${rows.length}${more ? "+" : ""} customer${rows.length === 1 ? "" : "s"}`}
+          </p>
+          <h1 className="font-display text-heading">Customers</h1>
+        </div>
+        <Button size="icon" aria-label="Add customer" onClick={() => navigate("new")}><Plus /></Button>
+      </header>
+
+      <JoinRequests onChanged={() => void loadAll()} />
+
+      <div className="relative">
+        <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Input aria-label="Search customers" placeholder="Search name or flat" className="pl-11" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <ChipGroup label="Filters">
+          <Chip selected={filter === "all"} onClick={() => setFilter("all")}>All</Chip>
+          <Chip selected={filter === "dues"} onClick={() => setFilter("dues")}>Dues pending</Chip>
+        </ChipGroup>
+        {base.areas.length > 0 && (
+          <Select aria-label="Society or area" className="!h-11 !w-auto rounded-full" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+            <option value="">All societies</option>
+            {base.areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </Select>
+        )}
+      </div>
+
+      {state === "loading" && <p className="text-muted-foreground" aria-busy>Loading customers…</p>}
+      {state === "error" && <EmptyState title="Could not load customers" body="Check your connection and try again." action={<Button onClick={() => void loadAll()}>Try again</Button>} />}
+      {state === "ready" && rows.length === 0 && (
+        <EmptyState title="No customers yet" body="Add your first customer, or share your join code so they can ask to join." action={<Button onClick={() => navigate("new")}><Plus aria-hidden /> Add customer</Button>} />
+      )}
+      {state === "ready" && rows.length > 0 && shown.length === 0 && <p className="py-6 text-center text-muted-foreground">No customers match.</p>}
+
+      <ul className="grid gap-3 min-[1200px]:grid-cols-2">
+        {shown.map((c) => {
+          const due = balances[c.id] ?? 0;
+          const plan = plans[c.id];
+          return (
+            <li key={c.id} className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4">
+              <div className="flex items-start justify-between gap-3">
+                <Link to={c.id} className="min-w-0">
+                  <h2 className="font-display text-row font-bold break-words">{c.name}</h2>
+                  <p className="text-caption text-muted-foreground">{where(c)}</p>
+                </Link>
+                {due > 0 ? <StatusChip tone="pending">Due</StatusChip> : c.linkedUid ? <StatusChip tone="success">Linked</StatusChip> : null}
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <p className="min-w-0 text-body">{plan ? describePlan(base.items, plan.items, plan.schedule) : <span className="text-muted-foreground">No default order</span>}</p>
+                {due > 0 && <AmountText paise={due} className="text-row" />}
+              </div>
+              <div className="flex gap-2">
+                {c.phone ? (
+                  <Button size="icon" variant="outline" aria-label={`Call ${c.name}`} nativeButton={false} render={<a href={`tel:+91${c.phone}`} />}><Phone /></Button>
+                ) : (
+                  <Button size="icon" variant="outline" aria-label="No phone number" disabled><Phone /></Button>
+                )}
+                <Button variant="outline" className="flex-1" nativeButton={false} render={<Link to={c.id} />}>View customer</Button>
+                <Button size="icon" variant="outline" aria-label={`More for ${c.name}`} nativeButton={false} render={<Link to={c.id} />}><MoreHorizontal /></Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {more && !q && <Button variant="outline" onClick={() => void loadMore()}>Load more</Button>}
+    </>
+  );
+}
