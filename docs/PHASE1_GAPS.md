@@ -29,3 +29,6 @@ Written at the end of Prompt 2 (2026-12-21). Items already explained in `docs/LA
 
 ## Fixed in Phase 3 Step 4 (2026-12-22)
 - Add customer now has the design's tabs (Add manually, Import) and an Import screen; Settings has Export data. "Import and export (CSV, Excel)" from the brief is built. Still off: the third tab, Invite, is not on the tab bar (the join code is in Settings); no board exists for the import and export screens, they use the shell styles.
+
+## Fixed in Phase 3 Step 6 (2026-12-22)
+- Welcome language chips work (English, Hindi, Marathi) and the hint "stays in English" is gone; W1 chips set the bill language. Hindi and Marathi screens exist for every owner, staff and customer screen. Still not checked in hi/mr: Today, Customers, Billing and customer screens at 390 and 1440 (need a signed-in session).

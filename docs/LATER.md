@@ -281,3 +281,9 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **Why skipped:** a server import job would allow bigger files and exact write-once rules (Cloud Functions, Blaze); see PAID_FEATURES.md.
 - **When:** if vendors have lists over 1,000 customers or share one login on two devices while importing.
 - **How:** an import function with a server-side `create` check per row (the rules part is done: Step 5).
+
+## Hindi and Marathi (Phase 3 Step 6)
+- **What (42):** (a) AI-written translations need a native review: docs/TRANSLATION_REVIEW.md (regenerate with `node app/scripts/gen-translation-review.mjs`). (b) Still English: messages returned by shared helpers (`creditProblem`, `offerProblem`, `validateBackup`, import row problems, `claimError` source text) and the design-system dev page. (c) Marathi dates use Hindi's patterns with Marathi month and day names (date-fns 4 has no Marathi locale). (d) Hi/mr screens for Today, Customers, Billing and the customer app were not screenshot-compared (need a signed-in session). (e) English text is in the main bundle (24 KB gzip); lazy-load per route if the first screen is slow (Step 8). (f) Devanagari digits are not offered.
+- **Why skipped:** needs a native speaker and a signed-in test run; (b) needs changing shared function results to keys.
+- **When:** before launch to Hindi or Marathi vendors.
+- **How:** have a speaker edit the JSON files and regenerate the table; return error codes from shared helpers and translate them in the app.

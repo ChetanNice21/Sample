@@ -227,3 +227,9 @@ deterministic id, so retries add no writes. Totals in section 11 are unchanged.
 - **Re-runs of a long file:** each run reads the named societies' customers again (about 1 read per existing customer). A 1,000-row file at 200 rows a run into a society of 1,000 customers is 5 runs: about 5,000 reads in total, 10% of a day's 50,000.
 - **Exports** were checked: every export is a count query first, then pages of 500, stopped at 10,000 documents (deliveries at most 93 days); bills and payments read the customer list once more for names (cached 5 minutes). Largest single export: about 10,000 + customers reads.
 
+
+## 17. Phase 3 Step 6 (Hindi and Marathi)
+
+- **Writes:** `users/{uid}.lang` is written once at first sign-in (or when a profile has none) and once per language change in Settings. About 1 write per user in total. The write shares the existing merge write path (no new document).
+- **Reads:** none added (the language comes from the profile document already being listened to).
+- **Hosting transfer:** English 24 KB gzip in the main bundle; Hindi or Marathi about 65 KB gzip of text plus Devanagari fonts (about 220 KB, only if used), downloaded once per device then cached by the service worker. Hosting free plan allows 10 GB a month transfer: 1,000 Hindi users on first visit is about 0.3 GB.

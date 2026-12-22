@@ -77,3 +77,5 @@ Every Phase 2 feature runs on the free Spark plan. Summary of the rows below:
 
 Each time a feature is built with a free alternative, update its Status and add what the free version gives up.
 If a REQUIRED item is still DEFERRED when you reach its milestone, decide: upgrade, accept the free alternative, or drop the feature.
+
+- **Step 6 (Hindi and Marathi, 2026-12-22):** no paid feature involved, no row changed. i18next is free and the language files are ordinary static files on Hosting (a paid translation service or API is not used). What the free version gives up: translations are written by an AI and need a native review (OPTIONAL to polish, REQUIRED before marketing in Hindi or Marathi); a customer's language is not pushed to the vendor's device, so the vendor's bill language is their own setting.
