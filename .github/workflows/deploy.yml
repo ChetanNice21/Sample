@@ -1,0 +1,61 @@
+# Manual deploy to the PRODUCTION Firebase project (free Spark plan: Hosting only; rules and indexes are pasted by hand).
+# Run it from GitHub > Actions > "Deploy to production" > Run workflow. It never runs by itself.
+# Needs these repository secrets (Settings > Secrets and variables > Actions). Steps: docs/DEPLOY.md.
+#   FIREBASE_SERVICE_ACCOUNT_PROD  the whole service account JSON key (Firebase Hosting Admin role only)
+#   PROD_PROJECT_ID                the production Firebase project id
+#   VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_STORAGE_BUCKET,
+#   VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID   the production web app config
+name: Deploy to production
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type DEPLOY to confirm (rules tests must be green and the release checklist done)'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency: deploy-production
+
+jobs:
+  deploy:
+    if: ${{ inputs.confirm == 'DEPLOY' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Checks
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+      - name: Build the web app with the production Firebase config
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
+          VITE_ENABLE_FUNCTIONS: "false"
+          VITE_ENABLE_PHONE_AUTH: "false"
+        run: npm run build -w app
+      - name: Deploy Hosting only
+        env:
+          SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROD }}
+          PROJECT_ID: ${{ secrets.PROD_PROJECT_ID }}
+        run: |
+          KEY_FILE="$RUNNER_TEMP/sa.json"
+          umask 077
+          printf '%s' "$SA_KEY" > "$KEY_FILE"
+          export GOOGLE_APPLICATION_CREDENTIALS="$KEY_FILE"
+          npx --no-install firebase deploy --only hosting --project "$PROJECT_ID" --non-interactive
+          rm -f "$KEY_FILE"
