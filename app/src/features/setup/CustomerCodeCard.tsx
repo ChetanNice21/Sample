@@ -45,7 +45,7 @@ export function CustomerCodeCard({ data, patch, title }: { data: SetupData; patc
   return (
     <div className="flex flex-col gap-3">
       <CodeCard code={code} label={title ?? t("joinCode")} />
-      <Button variant="secondary" className="bg-success-bg text-primary" onClick={() => window.open(whatsappUrl(customerInviteText(data.business.name, code, data.business.lang)), "_blank", "noopener")}>
+      <Button variant="secondary" className="bg-primary-soft text-primary" onClick={() => window.open(whatsappUrl(customerInviteText(data.business.name, code, data.business.lang)), "_blank", "noopener")}>
         <Send aria-hidden /> {t("shareWhatsapp")}
       </Button>
       <p className="text-caption text-muted-foreground break-all">{t("orSendLink", { link: joinLink(code) })}</p>

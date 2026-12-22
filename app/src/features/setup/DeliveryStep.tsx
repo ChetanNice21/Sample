@@ -54,7 +54,7 @@ export default function DeliveryStep({ data, patch, register: registerNext }: St
                 onClick={() => { setError(""); setS((x) => ({ ...x, days: on ? x.days.filter((n) => n !== d.n) : [...x.days, d.n].sort() })); }}
                 className={cn(
                   "grid size-11 place-items-center rounded-[12px] border-[1.5px] text-label font-bold outline-none focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-offset-2",
-                  on ? "border-2 border-primary bg-success-bg text-primary" : "border-border bg-surface text-muted-foreground",
+                  on ? "border-2 border-primary bg-primary-soft text-primary" : "border-border bg-surface text-muted-foreground",
                 )}
               >
                 {dayLetter(d.n)}

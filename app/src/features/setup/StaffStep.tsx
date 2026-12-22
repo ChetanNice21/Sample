@@ -72,7 +72,7 @@ export default function StaffStep({ data, patch, register }: StepProps) {
           {invites.map((inv) => (
             <div key={inv.id} className="flex flex-col gap-3 border-b border-border pb-4 last:border-b-0 last:pb-0">
               <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-full bg-success-bg font-bold text-primary" aria-hidden>{inv.name[0]?.toUpperCase()}</span>
+                <span className="grid size-10 place-items-center rounded-full bg-primary-soft font-bold text-primary" aria-hidden>{inv.name[0]?.toUpperCase()}</span>
                 <div className="min-w-0 flex-1">
                   <p className="text-body font-semibold">{inv.name}</p>
                   <p className="text-caption text-muted-foreground">{t("inviteSent")}</p>

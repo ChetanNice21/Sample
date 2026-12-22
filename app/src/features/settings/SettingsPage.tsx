@@ -1,5 +1,5 @@
 import { format } from "@/i18n/date";
-import { AlertTriangle, CalendarOff, ChevronRight, CloudUpload, FileSpreadsheet, History, Tags, TrendingUp, Truck, type LucideIcon } from "lucide-react";
+import { AlertTriangle, CalendarOff, ChevronRight, CloudUpload, FileSpreadsheet, History, Palette, Tags, TrendingUp, Truck, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -34,6 +34,7 @@ export default function SettingsPage() {
         <p className="text-caption text-muted-foreground">{t("languageHint")}</p>
       </section>
       <SettingsGroup>
+        <SettingsRow to="/appearance" icon={Palette} title={t("appearanceTitle")} body={t("appearanceBody")} />
         <SettingsRow to="rates" icon={Tags} title={t("ratesTitle")} body={t("ratesBody")} />
         <SettingsRow to="profit" icon={TrendingUp} title={t("profitTitle")} body={t("profitBody")} />
         <SettingsRow to="holidays" icon={CalendarOff} title={t("holidaysTitle")} body={t("holidaysBody")} />
@@ -58,7 +59,7 @@ function SettingsRow({ to, icon: Icon, title, body, warn }: { to: string; icon: 
   return (
     <li>
       <Link to={to} className="flex items-center gap-3 px-3 py-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-success-bg text-primary"><Icon className="size-5" aria-hidden /></span>
+        <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-primary-soft text-primary"><Icon className="size-5" aria-hidden /></span>
         <span className="min-w-0 flex-1">
           <span className="block text-body font-semibold">{title}</span>
           <span className={warn ? "flex items-center gap-1 text-caption font-semibold text-warn" : "block text-caption text-muted-foreground"}>

@@ -23,7 +23,7 @@ export function EmptyState({
         className,
       )}
     >
-      <span className="mb-1 grid size-14 place-items-center rounded-full bg-success-bg text-success">
+      <span className="mb-1 grid size-14 place-items-center rounded-full bg-primary-soft text-primary">
         <Icon className="size-7" strokeWidth={2.5} aria-hidden />
       </span>
       <h3 className="font-display text-section">{title}</h3>

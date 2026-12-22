@@ -134,7 +134,7 @@ export default function OwnerLayout() {
                   key={tab.to}
                   to={`/o/${bid}/${tab.to}`}
                   className={({ isActive }) =>
-                    cn("flex min-h-12 items-center gap-3 rounded-[12px] px-3 text-body font-semibold", isActive ? "bg-success-bg text-primary" : "text-muted-foreground hover:bg-surface2")
+                    cn("flex min-h-12 items-center gap-3 rounded-[12px] px-3 text-body font-semibold", isActive ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-surface2")
                   }
                 >
                   <tab.icon className="size-5" aria-hidden />
@@ -158,7 +158,7 @@ export default function OwnerLayout() {
                   key={tab.to}
                   to={`/o/${bid}/${tab.to}`}
                   className={({ isActive }) =>
-                    cn("flex flex-1 flex-col items-center gap-1 rounded-[14px] py-2 text-center text-meta font-semibold", isActive ? "bg-success-bg text-primary" : "text-muted-foreground")
+                    cn("flex flex-1 flex-col items-center gap-1 rounded-[14px] py-2 text-center text-meta font-semibold", isActive ? "bg-primary-soft text-primary" : "text-muted-foreground")
                   }
                 >
                   <tab.icon className="size-5" aria-hidden />

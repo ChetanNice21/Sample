@@ -225,7 +225,7 @@ function RowActions({ row, update, onDelete }: { row: Row; update: (id: string, 
   const { t } = useTranslation("setup");
   return (
     <div className="grid grid-cols-[1fr_120px] gap-3">
-      <Button variant="secondary" className="bg-success-bg text-primary" onClick={() => update(row.id, (r) => ({ ...r, packs: [...r.packs, emptyPack()] }))}>
+      <Button variant="secondary" className="bg-primary-soft text-primary" onClick={() => update(row.id, (r) => ({ ...r, packs: [...r.packs, emptyPack()] }))}>
         <Plus aria-hidden /> {t("addPackSize")}
       </Button>
       <Button variant="destructive" onClick={onDelete}>

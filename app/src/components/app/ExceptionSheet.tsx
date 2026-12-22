@@ -82,7 +82,7 @@ function Body({ lines, extras, items, onPartial, onNotDelivered, onExtra, onAsPl
             <QuantityStepper label={l.itemName} value={qs[i]!} unit={l.unit} step={l.qty >= 1 ? 0.5 : 0.25} onChange={(v) => setQs((a) => a.map((x, j) => (j === i ? v : x)))} />
           </div>
         ))}
-        <Button variant="secondary" className="bg-success-bg text-primary" onClick={() => onPartial(lines.map((l, i) => ({ ...l, delivered: qs[i] === l.qty ? null : qs[i]! })))}>
+        <Button variant="secondary" className="bg-primary-soft text-primary" onClick={() => onPartial(lines.map((l, i) => ({ ...l, delivered: qs[i] === l.qty ? null : qs[i]! })))}>
           {t("exception.savePartial")}
         </Button>
       </Card>
@@ -102,7 +102,7 @@ function Body({ lines, extras, items, onPartial, onNotDelivered, onExtra, onAsPl
           <QuantityStepper label={t("exception.extraPacks")} value={packs} step={1} min={1} onChange={setPacks} />
           <Button
             variant="secondary"
-            className="bg-success-bg text-primary"
+            className="bg-primary-soft text-primary"
             onClick={() => onExtra([...extras, { itemId: item.id, itemName: item.name, unit: item.unit, packSizeId: pack.id, packLabel: pack.label, packs, qty: Math.round(packs * pack.qty * 1000) / 1000 }])}
           >
             <Plus aria-hidden /> {t("exception.addToBill")}

@@ -141,7 +141,7 @@ export function DeliveryCard({
         <span
           className={cn(
             "grid size-9 shrink-0 place-items-center rounded-full",
-            status === "delivered" ? "bg-primary text-primary-foreground" : CIRCLE_CLS[CIRCLE[status]],
+            status === "delivered" ? "bg-success text-success-bg" : CIRCLE_CLS[CIRCLE[status]],
           )}
         >
           <Icon className="size-5" strokeWidth={2.5} aria-hidden />

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="DoorDelee">
-  <rect width="512" height="512" rx="112" fill="#0F5E3E"/>
+  <rect width="512" height="512" rx="112" fill="#4338CA"/>
   <path d="M154 404V194a104 104 0 0 1 208 0v210z" fill="#FFFFFF"/>
-  <path d="M202 304l52 54 70-104" fill="none" stroke="#0F5E3E" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M202 304l52 54 70-104" fill="none" stroke="#4338CA" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="104" y="398" width="304" height="40" rx="20" fill="#E39A1E"/>
   <circle cx="384" cy="120" r="40" fill="#E39A1E"/>
 </svg>

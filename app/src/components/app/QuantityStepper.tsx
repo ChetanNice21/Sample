@@ -32,7 +32,7 @@ export function QuantityStepper({
   const lbl = label ?? t("qty.quantity");
   const set = (v: number) => onChange(Math.min(max, Math.max(min, Math.round(v * 1000) / 1000)));
   const btn =
-    "grid size-12 place-items-center rounded-[12px] border-[1.5px] border-border bg-surface text-foreground transition-colors hover:bg-surface2 disabled:opacity-45";
+    "grid size-12 place-items-center rounded-[12px] border-[1.5px] border-input bg-surface text-foreground transition-colors hover:bg-surface2 disabled:opacity-45";
   return (
     <div role="group" aria-label={lbl} className={cn("inline-flex items-center gap-3", className)}>
       <button type="button" className={btn} onClick={() => set(value - step)} disabled={disabled || value <= min} aria-label={t("qty.decrease", { label: lbl })}>

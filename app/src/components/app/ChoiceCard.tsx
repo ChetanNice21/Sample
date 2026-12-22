@@ -21,7 +21,7 @@ export function ChoiceCard({
     <label
       className={cn(
         "flex min-h-[132px] cursor-pointer flex-col gap-1 rounded-[14px] border-[1.5px] bg-surface p-4 transition-colors has-focus-visible:outline-3 has-focus-visible:outline-ring has-focus-visible:outline-offset-2",
-        selected ? "border-2 border-primary bg-success-bg" : "border-border",
+        selected ? "border-2 border-primary bg-primary-soft" : "border-border",
       )}
     >
       <input type="radio" name={name} checked={selected} onChange={onSelect} className="sr-only" />

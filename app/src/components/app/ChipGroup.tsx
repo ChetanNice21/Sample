@@ -39,8 +39,8 @@ export function Chip({
           : selected
             ? solid
               ? "border-primary bg-primary font-bold text-primary-foreground"
-              : "border-2 border-primary bg-success-bg font-bold text-primary"
-            : "border-border bg-surface text-foreground",
+              : "border-2 border-primary bg-primary-soft font-bold text-primary"
+            : "border-input bg-surface text-foreground",
       )}
     >
       {dashed && <Plus className="size-4" strokeWidth={2.5} aria-hidden />}

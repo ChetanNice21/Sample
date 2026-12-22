@@ -87,7 +87,7 @@ export function DeliveryTable({
                     onActive(r.id);
                   }
                 }}
-                className={cn("cursor-pointer border-b border-border last:border-b-0 hover:bg-surface2/60", (activeId === r.id || selection[r.id]) && "bg-success-bg/70")}
+                className={cn("cursor-pointer border-b border-border last:border-b-0 hover:bg-surface2/60", (activeId === r.id || selection[r.id]) && "bg-primary-soft/70")}
               >
                 <td className="py-3 pl-4" onClick={(e) => e.stopPropagation()}>
                   <input type="checkbox" aria-label={t("table.select", { name: r.customerName })} className="size-5 accent-primary" checked={!!selection[r.id]} onChange={row.getToggleSelectedHandler()} />

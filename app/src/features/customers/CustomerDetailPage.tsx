@@ -119,7 +119,7 @@ export default function CustomerDetailPage() {
           )}
           <div className="grid grid-cols-2 gap-2">
             <Button onClick={() => navigate(`/o/${base.bid}/customers/${id}/pay`)}><Receipt aria-hidden /> {t("recordPayment")}</Button>
-            <Button variant="secondary" className="bg-success-bg text-primary" onClick={() => setSheet("due")}><Plus aria-hidden /> {t("dueOrCorrection")}</Button>
+            <Button variant="secondary" className="bg-primary-soft text-primary" onClick={() => setSheet("due")}><Plus aria-hidden /> {t("dueOrCorrection")}</Button>
           </div>
         </StepCard>
       </div>

@@ -10,7 +10,7 @@ const buttonVariants = cva(
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
         secondary: "bg-surface2 text-foreground hover:bg-[color-mix(in_oklab,var(--dd-surface2),var(--dd-text)_6%)]",
-        outline: "border-[1.5px] border-border bg-transparent text-foreground hover:bg-surface2",
+        outline: "border-[1.5px] border-input bg-transparent text-foreground hover:bg-surface2",
         ghost: "bg-transparent text-primary hover:bg-surface2",
         destructive: "border-[1.5px] border-danger bg-danger-bg text-danger hover:bg-[color-mix(in_oklab,var(--dd-danger-bg),var(--dd-danger)_8%)]",
         link: "h-auto px-0 text-primary underline-offset-4 hover:underline",

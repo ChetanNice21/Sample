@@ -168,7 +168,7 @@ export default function OrderPage() {
               <span className="text-row font-bold">{t("addsToBill", { month: format(parseISO(on), "MMMM") })}</span>
               <span data-num className="text-row font-bold">{rate != null ? formatPaise(rate * qty) : "-"}</span>
             </div>
-            <Button size="lg" block variant="secondary" className="bg-success-bg text-primary hover:bg-success-bg/80" disabled={busy || !orderOpen} onClick={() => void place()}><Plus aria-hidden /> {t("placeOrder")}</Button>
+            <Button size="lg" block variant="secondary" className="bg-primary-soft text-primary hover:bg-primary-soft/80" disabled={busy || !orderOpen} onClick={() => void place()}><Plus aria-hidden /> {t("placeOrder")}</Button>
           </>
         )}
         {orders.length > 0 && (

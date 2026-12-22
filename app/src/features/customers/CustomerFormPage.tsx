@@ -208,7 +208,7 @@ export default function CustomerFormPage() {
                 </p>
                 <div className="grid grid-cols-2 gap-3">
                   <Button variant="outline" onClick={() => navigate(`/o/${base.bid}/customers/${dup.id}`)}>{t("viewFirst", { name: dup.name.split(" ")[0]! })}</Button>
-                  <Button variant="secondary" className="bg-success-bg text-primary" onClick={() => setDupOk(true)} aria-pressed={dupOk}>
+                  <Button variant="secondary" className="bg-primary-soft text-primary" onClick={() => setDupOk(true)} aria-pressed={dupOk}>
                     {dupOk ? <><Check aria-hidden /> {t("okay")}</> : t("addAnyway")}
                   </Button>
                 </div>

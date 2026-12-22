@@ -4,17 +4,28 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="Track daily milk, newspaper and other doorstep deliveries, bills and dues." />
-    <meta name="theme-color" content="#F6F1E7" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0C1812" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#F6F7FB" />
     <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/brand/apple-touch-icon.png" />
     <title>%BRAND_NAME%</title>
     <script>
-      // Apply the saved theme before first paint to avoid a flash.
+      // Apply the saved colour theme and light/dark mode before first paint (no flash). Keys match src/lib/theme.ts.
       (function () {
-        var t = localStorage.getItem("dd-theme");
-        var dark = t ? t === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-        if (dark) document.documentElement.classList.add("dark");
+        try {
+          var T = ["indigo", "ocean", "violet", "rose", "amber", "slate", "green"];
+          var t = localStorage.getItem("dd-color-theme");
+          var m = localStorage.getItem("dd-theme");
+          var el = document.documentElement;
+          el.setAttribute("data-theme", T.indexOf(t) > -1 ? t : "indigo");
+          var dark = m === "dark" || (m !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) el.classList.add("dark");
+          // The browser bar colour = the theme's page colour; read it once the stylesheet has loaded.
+          document.addEventListener("DOMContentLoaded", function () {
+            var bg = getComputedStyle(el).getPropertyValue("--dd-bg").trim();
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (bg && meta) meta.setAttribute("content", bg);
+          });
+        } catch (e) {}
       })();
     </script>
   </head>

@@ -1,6 +1,7 @@
 import { lazy as reactLazy, Suspense, type ComponentType } from "react";
 import { createBrowserRouter, Navigate, Outlet } from "react-router";
 import { RequireAuth } from "@/components/app/RequireAuth";
+import { AppearanceSync } from "@/components/app/AppearanceSync";
 import { LanguageSync } from "@/components/app/LanguageSync";
 import { AuthProvider } from "@/lib/auth";
 import { wasSignedIn } from "@/lib/auth-hint";
@@ -60,6 +61,7 @@ const ClaimPage = lazy(() => import("@/features/billing/ClaimPage"));
 const PublicPayPage = lazy(() => import("@/features/pay/PublicPayPage"));
 const CustomerDetailPage = lazy(() => import("@/features/customers/CustomerDetailPage"));
 const PaymentPage = lazy(() => import("@/features/billing/PaymentPage"));
+const AppearancePage = lazy(() => import("@/features/appearance/AppearancePage"));
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const RatesPage = lazy(() => import("@/features/settings/RatesPage"));
 const HolidaysPage = lazy(() => import("@/features/settings/HolidaysPage"));
@@ -79,6 +81,7 @@ function Root() {
   return (
     <AuthProvider>
       <LanguageSync />
+      <AppearanceSync />
       <Suspense fallback={null}>
         <Outlet />
       </Suspense>
@@ -105,6 +108,7 @@ export const router = createBrowserRouter([
       { path: "/pay", element: <PublicPayPage /> },
       { path: "/join/:code", element: <JoinPage /> },
       { path: "/switch", element: authed(<SwitchPage />) },
+      { path: "/appearance", element: authed(<AppearancePage />) },
       { path: "/o/setup", element: authed(<SetupPage />) },
       { path: "/o/:bid/setup", element: authed(<SetupPage />) },
       { path: "/o/:bid/setup/:step", element: authed(<SetupPage />) },

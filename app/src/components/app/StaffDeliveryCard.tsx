@@ -40,7 +40,7 @@ export function StaffDeliveryCard({
       className={cn(
         "flex flex-col gap-3 rounded-[14px] border-[1.5px] p-4",
         status === "pending" && "border-border bg-surface",
-        status === "delivered" && "border-primary bg-success-bg",
+        status === "delivered" && "border-success bg-success-bg",
         status === "notDelivered" && "border-danger bg-danger-bg",
       )}
     >
@@ -56,7 +56,7 @@ export function StaffDeliveryCard({
         ) : status === "pending" ? (
           <button type="button" onClick={onDeliver} aria-label={t("staffCard.markDelivered", { name })} className="size-12 shrink-0 rounded-full border-2 border-muted-foreground outline-none focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-offset-2" />
         ) : (
-          <span className={cn("grid size-12 shrink-0 place-items-center rounded-full text-white", status === "delivered" ? "bg-primary" : "bg-danger")}>
+          <span className={cn("grid size-12 shrink-0 place-items-center rounded-full", status === "delivered" ? "bg-success text-success-bg" : "bg-danger text-danger-bg")}>
             {status === "delivered" ? <Check className="size-6" strokeWidth={3} aria-hidden /> : <X className="size-6" strokeWidth={3} aria-hidden />}
           </span>
         )}

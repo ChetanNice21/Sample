@@ -21,7 +21,7 @@ export function Toggle({
       onClick={() => onChange(!checked)}
       className={cn(
         "relative h-8 w-[52px] shrink-0 rounded-full transition-colors after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-[''] outline-none focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-offset-2",
-        checked ? "bg-primary" : "bg-muted-foreground",
+        checked ? "bg-primary" : "bg-input-border",
         className,
       )}
     >

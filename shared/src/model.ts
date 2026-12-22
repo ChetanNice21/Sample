@@ -14,6 +14,9 @@ export interface UserProfile {
   lastBusinessId: string | null;
   /** The user's own screen language ("en", "hi", "mr"); saved from Welcome or Settings. */
   lang?: "en" | "hi" | "mr";
+  /** The user's own colour theme and light/dark choice (Appearance); each user chooses for themselves. */
+  theme?: string;
+  themeMode?: "light" | "dark" | "system";
 }
 
 export interface Member {

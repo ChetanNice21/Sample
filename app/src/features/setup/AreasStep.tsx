@@ -78,7 +78,7 @@ export default function AreasStep({ data, patch, register: registerNext }: StepP
             onKeyDown={(e) => e.key === "Enter" && addArea()}
           />
         </FormField>
-        <Button variant="secondary" className="bg-success-bg text-primary" onClick={addArea}>
+        <Button variant="secondary" className="bg-primary-soft text-primary" onClick={addArea}>
           <Plus aria-hidden /> {t("addArea")}
         </Button>
       </StepCard>
@@ -155,7 +155,7 @@ export default function AreasStep({ data, patch, register: registerNext }: StepP
                   </div>
                 </div>
               ) : (
-                <Button variant="secondary" className="bg-success-bg text-primary" onClick={() => { setWingFor(a.key); setWing(""); }}>
+                <Button variant="secondary" className="bg-primary-soft text-primary" onClick={() => { setWingFor(a.key); setWing(""); }}>
                   <Plus aria-hidden /> {t("addWing")}
                 </Button>
               )}

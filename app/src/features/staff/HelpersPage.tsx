@@ -145,7 +145,7 @@ export default function HelpersPage() {
           return (
             <section key={h.uid} aria-label={h.name ?? t("helper")} className={card}>
               <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-full bg-success-bg font-bold text-primary" aria-hidden>{(h.name ?? t("helper"))[0]?.toUpperCase()}</span>
+                <span className="grid size-10 place-items-center rounded-full bg-primary-soft font-bold text-primary" aria-hidden>{(h.name ?? t("helper"))[0]?.toUpperCase()}</span>
                 <div className="min-w-0 flex-1">
                   <h2 className="font-display text-group">{h.name ?? t("helper")}</h2>
                   <p className="text-caption text-muted-foreground">{h.areaIds.length ? t("areasOnRoute", { count: h.areaIds.length }) : t("noRoute")}</p>

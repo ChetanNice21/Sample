@@ -3,7 +3,7 @@ import { OfflineBanner } from "@/components/app/OfflineBanner";
 import type { Area, NotDeliveredReason } from "@doordelee/shared";
 import { parseISO } from "date-fns";
 import { format } from "@/i18n/date";
-import { ListChecks, Lock, Repeat, UserCheck } from "lucide-react";
+import { ListChecks, Lock, Palette, Repeat, UserCheck } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { BrandLockup } from "@/components/app/BrandLockup";
@@ -115,6 +115,9 @@ export function StaffRouteView({
           <p className="text-caption text-muted-foreground">{format(parseISO(date), "EEEE, d MMM")}</p>
         </div>
         <SyncIndicator state={sync} className="rounded-full bg-success-bg px-3 py-1 md:hidden" />
+        {!owner && (
+          <Link to="/appearance" aria-label={t("appearanceTitle", { ns: "common" })} className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-surface2"><Palette className="size-5" aria-hidden /></Link>
+        )}
       </header>
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:gap-8">
         <LoadSummaryHero title={t("helper.loadFor")} items={loadTotals(rows)} className="md:w-[546px] md:max-w-full" />
@@ -174,7 +177,7 @@ export function StaffRouteView({
       <aside className="hidden w-[248px] shrink-0 flex-col gap-6 border-r border-border bg-surface p-4 md:flex">
         <BrandLockup />
         <nav aria-label={t("helper.navAria")}>
-          <span aria-current="page" className="flex h-12 items-center gap-3 rounded-[12px] bg-success-bg px-4 text-body font-bold text-primary">
+          <span aria-current="page" className="flex h-12 items-center gap-3 rounded-[12px] bg-primary-soft px-4 text-body font-bold text-primary">
             <ListChecks className="size-5" aria-hidden /> {t("helper.navToday")}
           </span>
         </nav>

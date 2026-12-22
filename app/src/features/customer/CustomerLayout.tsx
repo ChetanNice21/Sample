@@ -68,7 +68,7 @@ export function CustomerFrame({ state }: { state: CustomerState }) {
             <BrandLockup />
             <nav aria-label={t("navMain")} className="flex flex-col gap-1">
               {TABS.map((tab) => (
-                <NavLink key={tab.to} to={`/c/${tab.to}${qs}`} className={({ isActive }) => cn("flex h-12 items-center gap-3 rounded-[12px] px-3 text-body font-semibold", isActive ? "bg-success-bg text-primary" : "text-muted-foreground hover:bg-surface2")}>
+                <NavLink key={tab.to} to={`/c/${tab.to}${qs}`} className={({ isActive }) => cn("flex h-12 items-center gap-3 rounded-[12px] px-3 text-body font-semibold", isActive ? "bg-primary-soft text-primary" : "text-muted-foreground hover:bg-surface2")}>
                   <tab.icon className="size-5" aria-hidden />
                   {tabLabel[tab.to]}
                 </NavLink>
@@ -86,7 +86,7 @@ export function CustomerFrame({ state }: { state: CustomerState }) {
         {!desktop && (
           <nav aria-label={t("navMain")} className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-background px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]">
             {TABS.filter((tab) => !tab.desktopOnly).map((tab) => (
-              <NavLink key={tab.to} to={`/c/${tab.to}${qs}`} className={({ isActive }) => cn("flex flex-1 flex-col items-center gap-1 rounded-[14px] py-2 text-meta font-semibold", isActive ? "bg-success-bg text-primary" : "text-muted-foreground")}>
+              <NavLink key={tab.to} to={`/c/${tab.to}${qs}`} className={({ isActive }) => cn("flex flex-1 flex-col items-center gap-1 rounded-[14px] py-2 text-meta font-semibold", isActive ? "bg-primary-soft text-primary" : "text-muted-foreground")}>
                 <tab.icon className="size-5" aria-hidden />
                 {tabLabel[tab.to]}
               </NavLink>

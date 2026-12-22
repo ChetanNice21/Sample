@@ -3,16 +3,21 @@
 @custom-variant dark (&:is(.dark *));
 
 :root, .light {
-  --dd-bg: #F6F1E7; --dd-surface: #FFFFFF; --dd-surface2: #EEE7D8; --dd-text: #17251D;
-  --dd-muted: #546055; --dd-border: #E0D7C4; --dd-primary: #0F5E3E; --dd-on-primary: #FFFFFF;
-  --dd-accent: #E39A1E; --dd-on-accent: #2B1B00; --dd-hero: #0F4A33; --dd-on-hero: #F6F1E7;
-  --dd-hero-muted: #B9D3C3; --dd-ring: #0F5E3E;
+  /* Shared neutrals and semantic status colours: the same in every theme. Per-theme values are in the blocks below. */
+  --dd-surface: #FFFFFF; --dd-text: #1B1F2B; --dd-muted: #596073; --dd-border: #E2E5EC;
+  /* Field, select, switch and outline-button edges: at least 3:1 on page, card and tint (WCAG 1.4.11). Card and divider borders stay subtle. */
+  --dd-input-border: #797F91;
+  --dd-accent: #E39A1E; --dd-on-accent: #2B1B00;
+  /* Default theme = Indigo (data-theme="indigo" repeats these values). */
+  --dd-bg: #F6F7FB; --dd-surface2: #EDEFF7; --dd-primary: #4338CA; --dd-on-primary: #FFFFFF; --dd-primary-soft: #E8E9FB; --dd-ring: #4338CA;
+  --dd-hero: #312E81; --dd-on-hero: #FFFFFF; --dd-hero-muted: #C7C9F2; --dd-vendor-1: #4338CA;
+  --dd-chart-1: #4338CA; --dd-chart-2: #C28129; --dd-chart-3: #57A022; --dd-chart-4: #CA2BBE; --dd-chart-5: #249EA8;
   --dd-success: #0B6B3A; --dd-success-bg: #DDF1E4; --dd-warn: #7A4600; --dd-warn-bg: #FBE8BD; --dd-banner: #7A4600; --dd-on-banner: #FFFFFF;
-  --dd-danger: #A3261B; --dd-danger-bg: #FBE1DC; --dd-danger-solid: #A3261B; --dd-on-danger: #FFFFFF; --dd-pending: #4F5A52; --dd-pending-bg: #E9E4D8;
-  --dd-vendor-1: #0F5E3E; --dd-vendor-2: #2F4AA0; --dd-vendor-3: #8A3A7E;
+  --dd-danger: #A3261B; --dd-danger-bg: #FBE1DC; --dd-danger-solid: #A3261B; --dd-on-danger: #FFFFFF; --dd-pending: #565D6E; --dd-pending-bg: #E8EAF0;
+  --dd-vendor-2: #2F4AA0; --dd-vendor-3: #8A3A7E;
   /* UPI QR codes stay dark on light in both themes: inverted codes do not scan in many UPI apps. */
   --dd-qr-ink: #17251D; --dd-qr-paper: #FFFFFF;
-  --dd-shadow-toast: 0 6px 18px rgba(8, 20, 14, .18);
+  --dd-shadow-toast: 0 6px 18px rgba(15, 17, 26, .18);
   --radius: 12px;
   color-scheme: light;
 
@@ -24,21 +29,94 @@
   --secondary: var(--dd-surface2); --secondary-foreground: var(--dd-text);
   --muted: var(--dd-surface2); --muted-foreground: var(--dd-muted);
   --accent: var(--dd-surface2); --accent-foreground: var(--dd-text);
-  --destructive: var(--dd-danger); --border: var(--dd-border); --input: var(--dd-border);
+  --destructive: var(--dd-danger); --border: var(--dd-border); --input: var(--dd-input-border);
   --ring: var(--dd-ring);
 }
 
 .dark {
-  --dd-bg: #0C1812; --dd-surface: #13241B; --dd-surface2: #1A3025; --dd-text: #EAF1EA;
-  --dd-muted: #A5B8AA; --dd-border: #27402F; --dd-primary: #4FCB8E; --dd-on-primary: #05241A;
-  --dd-accent: #F2B84B; --dd-hero: #16402F; --dd-on-hero: #EAF1EA; --dd-hero-muted: #A5C9B4;
-  --dd-ring: #4FCB8E;
+  --dd-surface: #171A22; --dd-text: #E9ECF2; --dd-muted: #A4ABBB; --dd-border: #2C313D; --dd-input-border: #707789;
+  --dd-accent: #F2B84B;
+  --dd-bg: #0F111A; --dd-surface2: #232638; --dd-primary: #A5B4FC; --dd-on-primary: #1E1B4B; --dd-primary-soft: #262A4A; --dd-ring: #A5B4FC;
+  --dd-hero: #2B2F6B; --dd-on-hero: #F1F3F9; --dd-hero-muted: #B8C0F0; --dd-vendor-1: #A5B4FC;
+  --dd-chart-1: #A5B4FC; --dd-chart-2: #E2875A; --dd-chart-3: #B5E25A; --dd-chart-4: #CB5AE2; --dd-chart-5: #5AE2CB;
   --dd-success: #74E0A6; --dd-success-bg: #12392A; --dd-warn: #F2B84B; --dd-warn-bg: #3A2D0F; --dd-banner: #5C3600; --dd-on-banner: #FBEFD9;
-  --dd-danger: #FF9C90; --dd-danger-bg: #40211D; --dd-danger-solid: #B3261E; --dd-on-danger: #FFFFFF; --dd-pending: #B9C6BD; --dd-pending-bg: #223329;
-  --dd-vendor-1: #4FCB8E; --dd-vendor-2: #8FA6F2; --dd-vendor-3: #E3A0D8;
+  --dd-danger: #FF9C90; --dd-danger-bg: #40211D; --dd-danger-solid: #B3261E; --dd-on-danger: #FFFFFF; --dd-pending: #B6BDCC; --dd-pending-bg: #262B37;
+  --dd-vendor-2: #8FA6F2; --dd-vendor-3: #E3A0D8;
   --dd-qr-ink: #17251D; --dd-qr-paper: #FFFFFF;
-  --dd-shadow-toast: 0 6px 18px rgba(8, 20, 14, .22);
+  --dd-shadow-toast: 0 6px 18px rgba(15, 17, 26, .3);
   color-scheme: dark;
+}
+
+/* Colour themes (docs/TOKENS.md). Each sets bg, tint, primary, ring, hero and chart colours; light and dark. Selected by <html data-theme>. */
+[data-theme="indigo"] {
+  --dd-bg: #F6F7FB; --dd-surface2: #EDEFF7; --dd-primary: #4338CA; --dd-on-primary: #FFFFFF; --dd-primary-soft: #E8E9FB; --dd-ring: #4338CA;
+  --dd-hero: #312E81; --dd-on-hero: #FFFFFF; --dd-hero-muted: #C7C9F2; --dd-vendor-1: #4338CA;
+  --dd-chart-1: #4338CA; --dd-chart-2: #BA843B; --dd-chart-3: #5E9B31; --dd-chart-4: #BA3BB0; --dd-chart-5: #339AA3;
+}
+.dark[data-theme="indigo"], .dark [data-theme="indigo"] {
+  --dd-bg: #0F111A; --dd-surface2: #232638; --dd-primary: #A5B4FC; --dd-on-primary: #1E1B4B; --dd-primary-soft: #262A4A; --dd-ring: #A5B4FC;
+  --dd-hero: #2B2F6B; --dd-on-hero: #F1F3F9; --dd-hero-muted: #B8C0F0; --dd-vendor-1: #A5B4FC;
+  --dd-chart-1: #A5B4FC; --dd-chart-2: #D68B66; --dd-chart-3: #B1D666; --dd-chart-4: #C366D6; --dd-chart-5: #66D6C3;
+}
+[data-theme="ocean"] {
+  --dd-bg: #F3F8FA; --dd-surface2: #E8F0F4; --dd-primary: #0B6E8A; --dd-on-primary: #FFFFFF; --dd-primary-soft: #DDF0F5; --dd-ring: #0B6E8A;
+  --dd-hero: #0B4F66; --dd-on-hero: #FFFFFF; --dd-hero-muted: #B7DCE8; --dd-vendor-1: #0B6E8A;
+  --dd-chart-1: #0B6E8A; --dd-chart-2: #BA3B5E; --dd-chart-3: #AB8A36; --dd-chart-4: #573BBA; --dd-chart-5: #33A34C;
+}
+.dark[data-theme="ocean"], .dark [data-theme="ocean"] {
+  --dd-bg: #0B1317; --dd-surface2: #1B2830; --dd-primary: #5CC8E6; --dd-on-primary: #04222B; --dd-primary-soft: #183541; --dd-ring: #5CC8E6;
+  --dd-hero: #124559; --dd-on-hero: #F1F3F9; --dd-hero-muted: #A9D6E6; --dd-vendor-1: #5CC8E6;
+  --dd-chart-1: #5CC8E6; --dd-chart-2: #D66686; --dd-chart-3: #D6B766; --dd-chart-4: #7E66D6; --dd-chart-5: #66D67E;
+}
+[data-theme="violet"] {
+  --dd-bg: #F8F5FC; --dd-surface2: #F0EBF8; --dd-primary: #7C3AED; --dd-on-primary: #FFFFFF; --dd-primary-soft: #EFE7FD; --dd-ring: #7C3AED;
+  --dd-hero: #4C1D95; --dd-on-hero: #FFFFFF; --dd-hero-muted: #D6C7F5; --dd-vendor-1: #7C3AED;
+  --dd-chart-1: #7C3AED; --dd-chart-2: #9B8D31; --dd-chart-3: #42A333; --dd-chart-4: #BA3B8B; --dd-chart-5: #3B8BBA;
+}
+.dark[data-theme="violet"], .dark [data-theme="violet"] {
+  --dd-bg: #130F1B; --dd-surface2: #272033; --dd-primary: #C4B5FD; --dd-on-primary: #2E1065; --dd-primary-soft: #32264F; --dd-ring: #C4B5FD;
+  --dd-hero: #43307A; --dd-on-hero: #F1F3F9; --dd-hero-muted: #CDBFF2; --dd-vendor-1: #C4B5FD;
+  --dd-chart-1: #C4B5FD; --dd-chart-2: #D6B666; --dd-chart-3: #87D666; --dd-chart-4: #D666BF; --dd-chart-5: #66BFD6;
+}
+[data-theme="rose"] {
+  --dd-bg: #FCF5F7; --dd-surface2: #F6ECEF; --dd-primary: #BE123C; --dd-on-primary: #FFFFFF; --dd-primary-soft: #FDE4EA; --dd-ring: #BE123C;
+  --dd-hero: #881337; --dd-on-hero: #FFFFFF; --dd-hero-muted: #F5C2CF; --dd-vendor-1: #BE123C;
+  --dd-chart-1: #BE123C; --dd-chart-2: #33A350; --dd-chart-3: #3B99BA; --dd-chart-4: #A38833; --dd-chart-5: #9B3BBA;
+}
+.dark[data-theme="rose"], .dark [data-theme="rose"] {
+  --dd-bg: #180F13; --dd-surface2: #2B1F25; --dd-primary: #FDA4AF; --dd-on-primary: #4C0519; --dd-primary-soft: #4A2230; --dd-ring: #FDA4AF;
+  --dd-hero: #6B1B34; --dd-on-hero: #F1F3F9; --dd-hero-muted: #F2BCC6; --dd-vendor-1: #FDA4AF;
+  --dd-chart-1: #FDA4AF; --dd-chart-2: #66D690; --dd-chart-3: #66ACD6; --dd-chart-4: #D6C866; --dd-chart-5: #C866D6;
+}
+[data-theme="amber"] {
+  --dd-bg: #FBF7F0; --dd-surface2: #F4EDE0; --dd-primary: #A84D06; --dd-on-primary: #FFFFFF; --dd-primary-soft: #FCEBD2; --dd-ring: #A84D06;
+  --dd-hero: #78350F; --dd-on-hero: #FFFFFF; --dd-hero-muted: #F0D3AE; --dd-vendor-1: #A84D06;
+  --dd-chart-1: #A84D06; --dd-chart-2: #319B94; --dd-chart-3: #3B43BA; --dd-chart-4: #6D9B31; --dd-chart-5: #BA3B82;
+}
+.dark[data-theme="amber"], .dark [data-theme="amber"] {
+  --dd-bg: #16120C; --dd-surface2: #2A2418; --dd-primary: #FBBF24; --dd-on-primary: #2B1B00; --dd-primary-soft: #44341A; --dd-ring: #FBBF24;
+  --dd-hero: #6B4410; --dd-on-hero: #F1F3F9; --dd-hero-muted: #F0D49A; --dd-vendor-1: #FBBF24;
+  --dd-chart-1: #FBBF24; --dd-chart-2: #66BDD6; --dd-chart-3: #7F66D6; --dd-chart-4: #85D666; --dd-chart-5: #D66685;
+}
+[data-theme="slate"] {
+  --dd-bg: #F5F6F8; --dd-surface2: #ECEEF1; --dd-primary: #334155; --dd-on-primary: #FFFFFF; --dd-primary-soft: #E3E7ED; --dd-ring: #334155;
+  --dd-hero: #1E293B; --dd-on-hero: #FFFFFF; --dd-hero-muted: #C3CBD6; --dd-vendor-1: #334155;
+  --dd-chart-1: #334155; --dd-chart-2: #BA463B; --dd-chart-3: #8A932F; --dd-chart-4: #863BBA; --dd-chart-5: #319B6F;
+}
+.dark[data-theme="slate"], .dark [data-theme="slate"] {
+  --dd-bg: #0F1217; --dd-surface2: #222730; --dd-primary: #CBD5E1; --dd-on-primary: #0F172A; --dd-primary-soft: #2C3340; --dd-ring: #CBD5E1;
+  --dd-hero: #334155; --dd-on-hero: #F1F3F9; --dd-hero-muted: #C3CBD6; --dd-vendor-1: #CBD5E1;
+  --dd-chart-1: #CBD5E1; --dd-chart-2: #D66B66; --dd-chart-3: #D1D666; --dd-chart-4: #A366D6; --dd-chart-5: #66D6A3;
+}
+[data-theme="green"] {
+  --dd-bg: #F6F1E7; --dd-surface2: #EEE7D8; --dd-primary: #0F5E3E; --dd-on-primary: #FFFFFF; --dd-primary-soft: #DDF1E4; --dd-ring: #0F5E3E;
+  --dd-hero: #0F4A33; --dd-on-hero: #FFFFFF; --dd-hero-muted: #B9D3C3; --dd-vendor-1: #0F5E3E;
+  --dd-chart-1: #0F5E3E; --dd-chart-2: #BA3BAE; --dd-chart-3: #BA473B; --dd-chart-4: #3B6EBA; --dd-chart-5: #5C9B31;
+}
+.dark[data-theme="green"], .dark [data-theme="green"] {
+  --dd-bg: #0C1812; --dd-surface2: #1A3025; --dd-primary: #4FCB8E; --dd-on-primary: #05241A; --dd-primary-soft: #173528; --dd-ring: #4FCB8E;
+  --dd-hero: #16402F; --dd-on-hero: #F1F3F9; --dd-hero-muted: #A5C9B4; --dd-vendor-1: #4FCB8E;
+  --dd-chart-1: #4FCB8E; --dd-chart-2: #D666D5; --dd-chart-3: #D66766; --dd-chart-4: #669DD6; --dd-chart-5: #9DD666;
 }
 
 @theme inline {
@@ -51,6 +129,8 @@
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive); --color-border: var(--border);
   --color-input: var(--input); --color-ring: var(--ring);
+  --color-primary-soft: var(--dd-primary-soft); --color-input-border: var(--dd-input-border);
+  --color-chart-1: var(--dd-chart-1); --color-chart-2: var(--dd-chart-2); --color-chart-3: var(--dd-chart-3); --color-chart-4: var(--dd-chart-4); --color-chart-5: var(--dd-chart-5);
   --color-surface: var(--dd-surface); --color-surface2: var(--dd-surface2);
   --color-amber: var(--dd-accent); --color-on-amber: var(--dd-on-accent);
   --color-hero: var(--dd-hero); --color-on-hero: var(--dd-on-hero); --color-hero-muted: var(--dd-hero-muted);

@@ -1,4 +1,4 @@
-import { ChevronRight, LogOut, Plus, Repeat } from "lucide-react";
+import { ChevronRight, LogOut, Palette, Plus, Repeat } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -12,13 +12,14 @@ import { CustomerPage } from "./CustomerPage";
 /** C6: who I am, my vendors (each separate), join another vendor, switch role, sign out. */
 export default function ProfilePage() {
   const { t } = useTranslation("customer");
+  const { t: tc } = useTranslation();
   const { name, vendors } = useCustomer();
   const { user, memberships } = useAuth();
   const navigate = useNavigate();
   return (
     <CustomerPage title={t("tabProfile")} greeting={false} switcher={false}>
       <section className="flex items-center gap-4 rounded-[14px] border border-border bg-surface p-4">
-        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-success-bg font-display text-heading text-primary" aria-hidden>{name.trim().charAt(0).toUpperCase()}</span>
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary-soft font-display text-heading text-primary" aria-hidden>{name.trim().charAt(0).toUpperCase()}</span>
         <div className="min-w-0">
           <p className="text-row font-bold break-words">{name}</p>
           {user?.email && <p className="text-caption break-all text-muted-foreground">{user.email}</p>}
@@ -44,8 +45,15 @@ export default function ProfilePage() {
       </section>
       <ul className="flex flex-col divide-y divide-border rounded-[14px] border border-border bg-surface px-1">
         <li>
+          <Link to="/appearance" className="flex items-center gap-3 px-3 py-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-primary-soft text-primary"><Palette className="size-5" aria-hidden /></span>
+            <span className="min-w-0 flex-1 text-body font-semibold">{tc("appearanceTitle")}</span>
+            <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+          </Link>
+        </li>
+        <li>
           <Link to="/switch" className="flex items-center gap-3 px-3 py-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-success-bg text-primary"><Repeat className="size-5" aria-hidden /></span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-primary-soft text-primary"><Repeat className="size-5" aria-hidden /></span>
             <span className="min-w-0 flex-1 text-body font-semibold">{memberships.length ? t("switchToBiz") : t("switchRole")}</span>
             <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
           </Link>

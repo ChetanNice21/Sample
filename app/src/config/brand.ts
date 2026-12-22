@@ -10,6 +10,6 @@ export const brand = {
   /** Tagline per language (AI-written hi and mr, see docs/TRANSLATION_REVIEW.md). */
   taglines: { en: "Daily delivery, at your door", hi: "रोज़ की डिलीवरी, आपके दरवाज़े पर", mr: "रोजची डिलिव्हरी, तुमच्या दारात" },
   description: "Track daily milk, newspaper and other doorstep deliveries, bills and dues.",
-  themeColor: "#0F5E3E",
-  backgroundColor: "#F6F1E7",
+  themeColor: "#F6F7FB",
+  backgroundColor: "#F6F7FB",
 } as const;
