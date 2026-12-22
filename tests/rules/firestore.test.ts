@@ -62,7 +62,7 @@ beforeEach(async () => {
       await put(`businesses/${bid}/public/profile`, { businessId: bid, name: `Vendor ${bid}` });
       await put(`businesses/${bid}/items/milk`, { businessId: bid, name: "Milk" });
       await put(`businesses/${bid}/rates/r1`, { businessId: bid, itemId: "milk", amount: 6000 });
-      await put(`businesses/${bid}/itemCosts/milk`, { businessId: bid, cost: 4800 });
+      await put(`businesses/${bid}/itemCosts/milk`, { businessId: bid, itemId: "milk", per: "unit", amount: 4800 });
       await put(`businesses/${bid}/areas/a1`, { businessId: bid, name: "Green Valley", kind: "society" });
     }
     await put(`businesses/b1/members/${STAFF}`, { businessId: "b1", uid: STAFF, role: "staff", areaIds: ["a1"], status: "active" });
@@ -742,6 +742,32 @@ describe("Phase 2 Step 5: plan change, one-time orders, holidays, Not received",
     await assertFails(getDoc(doc(db(CUST2), path)));
     await assertSucceeds(getDoc(doc(db(OWNER), path)));
     await assertSucceeds(deleteDoc(doc(db(CUST), path)));
+  });
+
+  it("purchase costs: owner only, checked shape, never staff, customers or other vendors", async () => {
+    const cost = (extra: Record<string, unknown> = {}) => ({ businessId: "b1", itemId: "curd", per: "pack", amount: 2600, packSizeId: "p400", updatedAt: serverTimestamp(), ...extra });
+    const path = "businesses/b1/itemCosts/curd";
+    await assertSucceeds(setDoc(doc(db(OWNER), path), cost()));
+    await assertSucceeds(setDoc(doc(db(OWNER), path), cost({ per: "unit", amount: 6500, packSizeId: null })));
+    await assertFails(setDoc(doc(db(OWNER), path), cost({ amount: 0 })));
+    await assertFails(setDoc(doc(db(OWNER), path), cost({ amount: 26.5 })));
+    await assertFails(setDoc(doc(db(OWNER), path), cost({ per: "kg" })));
+    await assertFails(setDoc(doc(db(OWNER), path), cost({ itemId: "milk" }))); // id must match
+    await assertFails(setDoc(doc(db(OWNER), path), cost({ businessId: "b2" })));
+    await assertFails(setDoc(doc(db(OWNER), path), cost({ secret: 1 })));
+    await assertFails(setDoc(doc(db(OWNER2), path), cost())); // another vendor
+    await assertFails(setDoc(doc(db(STAFF), path), cost()));
+    await assertFails(setDoc(doc(db(CUST), path), cost()));
+    await assertSucceeds(getDoc(doc(db(OWNER), path)));
+    for (const who of [STAFF, CUST, OWNER2]) {
+      await assertFails(getDoc(doc(db(who), path)));
+      await assertFails(getDocs(collection(db(who), "businesses/b1/itemCosts")));
+    }
+    // The profit figures live in the owner-only daily summary, so they are unreadable by staff and customers too.
+    await assertSucceeds(setDoc(doc(db(OWNER), "businesses/b1/dailySummaries/2026-12-24"), { businessId: "b1", date: "2026-12-24", counts: {}, profit: { earnedPaise: 1, costPaise: 1, uncostedPaise: 0, byItem: [] } }));
+    for (const who of [STAFF, CUST, OWNER2]) await assertFails(getDoc(doc(db(who), "businesses/b1/dailySummaries/2026-12-24")));
+    await assertSucceeds(deleteDoc(doc(db(OWNER), path)));
+    await assertFails(deleteDoc(doc(db(OWNER2), "businesses/b1/itemCosts/milk")));
   });
 
   it("holidays: the owner manages them, a linked customer reads them, other vendors cannot", async () => {

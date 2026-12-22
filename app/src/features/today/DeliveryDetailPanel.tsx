@@ -76,7 +76,9 @@ export function DeliveryDetailPanel({
         </div>
       ))}
       {row.extras.map((e, i) => (
-        <p key={i} className="text-caption font-semibold text-warn">+ {formatQty(e.qty)} {e.unit} {e.itemName} extra</p>
+        <p key={i} className="text-caption font-semibold text-warn">
+          + {formatQty(e.qty)} {e.unit} {e.itemName} {e.orderId ? "(one-time order by the customer)" : "extra"}
+        </p>
       ))}
       <Button size="lg" onClick={onDelivered}><Check aria-hidden /> Delivered</Button>
       <Button size="lg" variant="outline" onClick={onNotDelivered}><CircleX aria-hidden /> Not delivered</Button>

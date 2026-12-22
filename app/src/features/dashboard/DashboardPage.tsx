@@ -1,6 +1,7 @@
 import { formatPaise, monthKey, today as todayKey, tomorrow as tomorrowKey, type Customer, type DailySummary } from "@doordelee/shared";
 import { format, parseISO } from "date-fns";
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
 import { AmountText } from "@/components/app/AmountText";
 import { AttentionRow } from "@/components/app/AttentionRow";
 import { DayBars, ItemBars } from "@/components/app/BarRows";
@@ -85,6 +86,16 @@ export default function DashboardPage() {
       pending: sum((s) => s.counts.pending),
       skipped: sum((s) => s.counts.skipped),
       unpriced: sum((s) => s.unpriced ?? 0),
+      // Estimated profit from the stored summaries (days with costs entered); no scan of deliveries.
+      profit: range.some((s) => s.profit)
+        ? {
+            earned: sum((s) => s.profit?.earnedPaise ?? 0),
+            cost: sum((s) => s.profit?.costPaise ?? 0),
+            left: sum((s) => s.profit?.uncostedPaise ?? 0),
+            days: range.filter((s) => s.profit).length,
+            of: range.length,
+          }
+        : null,
       items: [...items.values()].sort((a, b) => b.qty - a.qty),
       has: range.length > 0,
       bars: barDays.map((k) => ({ key: k, label: tab === "month" ? String(Number(k.slice(8))) : format(parseISO(k), "EEE"), value: byDate.get(k)?.earnedPaise ?? 0, title: formatPaise(byDate.get(k)?.earnedPaise ?? 0) })),
@@ -116,6 +127,16 @@ export default function DashboardPage() {
     <>
       <EarningsHero label={label} paise={view.earned} delivered={view.delivered} pending={view.pending} skipped={view.skipped} />
       {view.unpriced > 0 && <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-caption text-warn">{view.unpriced} delivered item{view.unpriced === 1 ? " has" : "s have"} no rate, so {view.unpriced === 1 ? "it is" : "they are"} not counted. Set the rates in Settings.</p>}
+      {view.profit ? (
+        <section aria-label="Estimated profit" className="flex flex-col gap-1 rounded-[16px] border border-border bg-surface p-4">
+          <h2 className="text-meta font-bold tracking-[0.08em] text-muted-foreground uppercase">{{ today: "Estimated profit today", week: "Estimated profit, last 7 days", month: `Estimated profit in ${format(parseISO(today), "MMMM")}` }[tab]}</h2>
+          <AmountText paise={view.profit.earned - view.profit.cost} size="hero" tone={view.profit.earned < view.profit.cost ? "due" : "default"} />
+          <p className="text-caption text-muted-foreground">Earned {formatPaise(view.profit.earned)}, minus cost {formatPaise(view.profit.cost)}</p>
+          <p className="text-meta text-muted-foreground">Estimate: revenue minus the purchase cost of what was delivered.{view.profit.left > 0 ? ` ${formatPaise(view.profit.left)} from items with no cost is left out.` : ""}{view.profit.days < view.profit.of ? ` Counts ${view.profit.days} of ${view.profit.of} days (costs were added later).` : ""}</p>
+        </section>
+      ) : (
+        <Link to={`${base0}/settings/profit`} className="rounded-[12px] border border-dashed border-border px-3 py-2 text-caption text-muted-foreground hover:bg-surface2">Optional: add what you pay for items to see estimated profit here.</Link>
+      )}
       {!view.has && <p className="rounded-[12px] border border-border bg-surface px-3 py-2 text-caption text-muted-foreground">No numbers yet for this period. Open Today and mark deliveries; the totals appear a few seconds later.</p>}
     </>
   );

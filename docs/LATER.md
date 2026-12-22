@@ -265,3 +265,11 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **Why skipped:** no Cloud Functions on the free plan; leaving a vendor is not in the brief.
 - **When:** if customers ask to leave a vendor, or with Functions.
 - **How:** a `leftAt` field on the link (owner or customer may set it once) and a rules change; a server-kept month total per customer with Functions.
+
+## One-time orders and profit (Phase 3 Step 3)
+
+### 40. One-time orders and profit estimate: limits
+- **What:** (a) One-time orders in the customer app list only items the vendor flagged on-demand (an Offer "Order" button can still order the offered item, whatever its kind); the rules check the customer's own record, the id, 1 to 20 packs and the cutoff, but not that the item is on-demand or active (a list cannot be walked there; the owner's sheet skips unknown items). (b) Limits are the fixed 20 packs per item per day; there is no stock limit or per-customer daily cap. (c) A one-time order on a day the vendor does not deliver is ignored by the sheet (LATER 37b). (d) Profit: a cost is per item unit or, for an item with one pack size, per pack (decided by the item, not chosen). Lines of other packs of a pack-cost item stay uncosted. (e) Profit uses the cost saved when the day's summary was last written; an older day is not recalculated unless Today is opened for it again, and a day nobody opened has no summary. (f) Days before costs were entered show no profit; the dashboard says how many days it counts. (g) The profit figure is an estimate (revenue minus the cost of delivered quantities), never in bills or the ledger.
+- **Why skipped:** a server job (Cloud Functions) would recompute every day and enforce item kind in rules without extra reads; see PAID_FEATURES.md.
+- **When:** if vendors want audited monthly profit or per-customer limits.
+- **How:** a summary function with a cost history (cost docs with effective dates, like rates); a per-item `maxPacksPerDay` field and a rules check on the item doc.

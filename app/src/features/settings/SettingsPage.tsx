@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { AlertTriangle, CalendarOff, ChevronRight, CloudUpload, History, Tags, Truck } from "lucide-react";
+import { AlertTriangle, CalendarOff, ChevronRight, CloudUpload, History, Tags, TrendingUp, Truck } from "lucide-react";
 import { Link } from "react-router";
 import { backupStale } from "@/features/backup/status";
 import { useOwner } from "@/features/owner/owner-context";
@@ -22,6 +22,16 @@ export default function SettingsPage() {
             <span className="min-w-0 flex-1">
               <span className="block text-body font-semibold">Items and rates</span>
               <span className="block text-caption text-muted-foreground">Rate changes, Sunday or day-specific rates, rate history</span>
+            </span>
+            <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+          </Link>
+        </li>
+        <li>
+          <Link to="profit" className="flex items-center gap-3 p-4">
+            <TrendingUp className="size-5 text-primary" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block text-body font-semibold">Purchase cost and profit</span>
+              <span className="block text-caption text-muted-foreground">Optional: what you pay per item, estimated profit</span>
             </span>
             <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
           </Link>

@@ -123,11 +123,25 @@ service cloud.firestore {
 
       // Plain owner-managed collections.
       function ownerManaged(coll) {
-        return coll in ['items', 'itemCosts', 'areas', 'customers', 'plans', 'orderChanges', 'pauses', 'holidays', 'dailySummaries'];
+        return coll in ['items', 'areas', 'customers', 'plans', 'orderChanges', 'pauses', 'holidays', 'dailySummaries'];
       }
       match /{coll}/{docId} {
         allow create, update: if ownerManaged(coll) && isOwner(bid) && inBusiness(bid);
         allow delete: if ownerManaged(coll) && isOwner(bid);
+      }
+
+      // Purchase cost per item (optional, for the profit estimate). Owner only: readable by no one else (the owner's
+      // read comes from the path=** rule above), never by staff or customers. Shape and size are checked.
+      match /itemCosts/{itemId} {
+        function costOk(d) {
+          return d.keys().hasOnly(['businessId', 'itemId', 'per', 'amount', 'packSizeId', 'updatedAt'])
+            && d.businessId == bid && d.itemId == itemId
+            && d.per in ['unit', 'pack']
+            && d.amount is int && d.amount > 0 && d.amount <= 100000000
+            && (d.get('packSizeId', null) == null || d.packSizeId is string);
+        }
+        allow create, update: if isOwner(bid) && costOk(request.resource.data);
+        allow delete: if isOwner(bid);
       }
 
       match /public/{docId} {

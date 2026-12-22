@@ -16,7 +16,7 @@ export function cardStatus(r: DeliveryRow): DeliveryCardStatus {
 
 /** "Milk – Cow 1 L + Curd 500 g" using the pack labels. */
 export const itemsText = (r: DeliveryRow) =>
-  [...r.lines.map((l) => `${l.itemName} ${l.packs > 1 ? `${l.packs} × ` : ""}${l.packLabel}`), ...r.extras.map((e) => `+ ${e.itemName} ${e.packLabel} extra`)].join(" · ");
+  [...r.lines.map((l) => `${l.itemName} ${l.packs > 1 ? `${l.packs} × ` : ""}${l.packLabel}`), ...r.extras.map((e) => `+ ${e.itemName} ${e.packLabel} ${e.orderId ? "(one-time order)" : "extra"}`)].join(" · ");
 
 /** Total quantity shown on the row (first item's unit when mixed, as in the design). */
 export function totalQty(r: DeliveryRow): { qty: number; unit: string } {
@@ -29,7 +29,7 @@ export function totalQty(r: DeliveryRow): { qty: number; unit: string } {
 export function changeChip(r: DeliveryRow): string | null {
   const l = r.lines.find((x) => x.delivered != null && x.delivered !== x.qty);
   if (l) return `Qty ${formatQty(l.qty)} ${l.unit} → ${formatQty(l.delivered!)} ${l.unit}`;
-  if (r.extras.length) return `+${r.extras.map((e) => `${formatQty(e.qty)} ${e.unit} ${e.itemName}`).join(", ")} extra`;
+  if (r.extras.length) return `+${r.extras.map((e) => `${formatQty(e.qty)} ${e.unit} ${e.itemName}`).join(", ")} ${r.extras.every((e) => e.orderId) ? "one-time order" : "extra"}`;
   return null;
 }
 

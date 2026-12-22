@@ -1,6 +1,7 @@
 import {
   applyOrderChange,
   dayOutcome,
+  dayProfit,
   deliveryAmount,
   HOLIDAY_NOTE,
   isCreditLocked,
@@ -14,6 +15,7 @@ import {
   type DeliveryLine,
   type DeliveryStatus,
   type Holiday,
+  type ItemCost,
   type OneTimeOrder,
   type OrderChange,
   type Pause,
@@ -323,7 +325,7 @@ export function saveException(bid: string, id: string, uid: string, p: { lines: 
 }
 
 /** Derived snapshot for dashboards: overwritten from the day's rows, never incremented. Owner only. */
-export function writeSummary(bid: string, date: string, rows: DeliveryRow[], rates: Rate[]) {
+export function writeSummary(bid: string, date: string, rows: DeliveryRow[], rates: Rate[], costs: ItemCost[] = []) {
   const counts: Record<DeliveryStatus, number> = { pending: 0, delivered: 0, notDelivered: 0, skipped: 0 };
   const load: Record<string, number> = {};
   const delivered = new Map<string, { name: string; unit: string; qty: number }>();
@@ -349,7 +351,12 @@ export function writeSummary(bid: string, date: string, rows: DeliveryRow[], rat
     if (r.status === "skipped") continue;
     for (const l of r.lines) load[`${l.itemName} (${l.unit})`] = Math.round(((load[`${l.itemName} (${l.unit})`] ?? 0) + l.qty) * 1000) / 1000;
   }
-  const summary = { businessId: bid, date, counts, load, total: rows.length, delivered: [...delivered.values()], earnedPaise: Math.round(earned), unpriced };
+  // Profit inputs only when the owner entered costs: revenue and cost of the delivered quantities, from these same rows.
+  const profit = costs.length ? dayProfit(rows, rates, costs) : null;
+  const summary = {
+    businessId: bid, date, counts, load, total: rows.length, delivered: [...delivered.values()], earnedPaise: Math.round(earned), unpriced,
+    ...(profit ? { profit } : {}),
+  };
   // Free plan: never rewrite an identical snapshot (each open of Today used to write one).
   const sig = `${date}|${JSON.stringify(summary)}`;
   if (lastDone(bid, "summary") === sig) return;

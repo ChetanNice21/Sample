@@ -48,6 +48,15 @@ export interface DailySummary {
   earnedPaise?: number;
   /** Delivered lines with no rate (not counted in earnedPaise). */
   unpriced?: number;
+  /** Profit estimate inputs, only when the owner entered purchase costs (owner-only document). Rewritten from the rows. */
+  profit?: {
+    /** Revenue and cost of delivered lines that have a purchase cost. Profit = earnedPaise - costPaise. */
+    earnedPaise: number;
+    costPaise: number;
+    /** Revenue of delivered lines with no purchase cost (left out of the profit). */
+    uncostedPaise: number;
+    byItem: { itemId: string; name: string; earnedPaise: number; costPaise: number }[];
+  };
 }
 
 // ---------- Business setup (wizard) ----------

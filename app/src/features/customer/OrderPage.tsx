@@ -44,9 +44,10 @@ export default function OrderPage() {
   const planLines = lines.filter((l) => packsOf(l.key, l.packs) > 0).map((l) => ({ itemId: l.itemId, packSizeId: l.packSizeId, qty: packsOf(l.key, l.packs) }));
 
   // One-time order
-  const sellable = v.items.filter((i) => i.active && i.packSizes.length > 0);
+  // Only items the vendor flagged on-demand can be ordered once (regular items go in the plan above).
+  const sellable = v.items.filter((i) => i.active && i.kind === "onDemand" && i.packSizes.length > 0);
   const [itemId, setItemId] = useState("");
-  const item = sellable.find((i) => i.id === itemId) ?? sellable.find((i) => i.kind === "onDemand") ?? sellable[0];
+  const item = sellable.find((i) => i.id === itemId) ?? sellable[0];
   const [packId, setPackId] = useState("");
   const pack = item?.packSizes.find((p) => p.id === packId) ?? item?.packSizes[0];
   const [qty, setQty] = useState(1);
@@ -133,10 +134,10 @@ export default function OrderPage() {
       <section className={card} aria-label="One-time order">
         <div>
           <h2 className="font-display text-section">One-time order</h2>
-          <p className="text-caption text-muted-foreground">For items you order now and then</p>
+          <p className="text-caption text-muted-foreground">For items you order now and then, up to {MAX_PACKS} packs a time</p>
         </div>
         {!item || !pack ? (
-          <p className="text-caption text-muted-foreground">{v.name} has no items to order yet.</p>
+          <p className="text-caption text-muted-foreground">{v.name} has no items you can order once yet.</p>
         ) : (
           <>
             {sellable.length > 1 && (

@@ -205,3 +205,9 @@ deterministic id, so retries add no writes. Totals in section 11 are unchanged.
 - **Reads:** none added to Today. The helper's screen adds 1 live doc (their own member doc, so route changes and takeovers show up without a reload) and keeps the 3 one-off reads it had (profile, areas). Settings > Helpers and routes reads the members collection once on open (the owner plus a few helpers). Change history reads up to 300 log docs, only when the owner opens a day; a delivery's own history is read only when "Show who marked it" is tapped (at most 20 docs).
 - **Rules:** the log create and the takeover check add no billed reads (the member doc is already read for the helper's area check). Per-helper invites add no reads (one `joinCodes` get on approval).
 - **Totals:** a vendor with 200 customers and 3 helpers adds about 400 writes a day and about 20 reads; section 11's read totals are unchanged.
+
+## 14. Phase 3 Step 3 (one-time orders, purchase cost and profit, 2026-12-22)
+
+- **Reads:** Today adds one query on open, `itemCosts` (one small doc per item, usually 3 to 10, cached 10 minutes with the rates; 1 read when none are set). Settings > Purchase cost and profit reads the same cached costs plus 1 doc (today's daily summary). The dashboard reads nothing new: profit sits inside the daily summaries it already loads (at most 31 docs). One-time orders add no reads (the day sheet already reads that day's orders, section 9).
+- **Writes:** none extra. The daily summary is still one write per burst of marks (30 s after the last change, skipped when identical); it only carries a few more numbers (revenue and cost per costed item), so the doc stays well under 2 KB. Saving costs is one batch, a few writes, a few times a year.
+- **Totals:** section 11's totals are unchanged (about +1 to +10 reads and about 0 writes a day per vendor). Profit is never computed from deliveries, ledger or a scan.

@@ -1,4 +1,4 @@
-import { tomorrow as tomorrowKey, type Rate, type DeliveryExtra, type DeliveryLine, type NotDeliveredReason } from "@doordelee/shared";
+import { tomorrow as tomorrowKey, type ItemCost, type Rate, type DeliveryExtra, type DeliveryLine, type NotDeliveredReason } from "@doordelee/shared";
 import type { RowSelectionState } from "@tanstack/react-table";
 import { format, parseISO } from "date-fns";
 import { collection, getDocs } from "firebase/firestore";
@@ -28,6 +28,7 @@ import { MINUTE, readCache } from "@/lib/cache";
 import { auth, db } from "@/lib/firebase";
 import { lastDone, markDone } from "@/lib/once";
 import { loadRates } from "@/features/billing/data";
+import { loadCosts } from "@/features/settings/costs";
 import { buildSheet, markDelivery, markMany, saveException, setMarkActor, writeSummary, type DeliveryRow } from "./data";
 import { DeliveryDetailPanel } from "./DeliveryDetailPanel";
 import { DeliveryTable } from "./DeliveryTable";
@@ -123,9 +124,12 @@ export default function TodayPage() {
 
   // Daily summary snapshot, rewritten from the rows (never incremented) a few seconds after changes settle.
   const [rates, setRates] = useState<Rate[] | null>(null);
+  // Optional purchase costs (owner-only, a few docs, cached): they add profit figures to the summary. No costs = none.
+  const [costs, setCosts] = useState<ItemCost[] | null>(null);
   useEffect(() => {
     let live = true;
     void loadRates(base.bid).then((r) => live && setRates(r)).catch(() => undefined); // cached (billing/data)
+    void loadCosts(base.bid).then((c) => live && setCosts(c)).catch(() => live && setCosts([]));
     return () => {
       live = false;
     };
@@ -134,12 +138,12 @@ export default function TodayPage() {
   const sig = rows.map((r) => `${r.status}${r.lines.map((l) => l.delivered ?? "").join(",")}${r.extras.length}`).join("|");
   useEffect(() => {
     // Never from a partial view: not offline, and not when the listener hit its cap. Needs the rates to price the day.
-    if (!ready || !rows.length || capped || sync.kind === "offline" || !rates) return;
+    if (!ready || !rows.length || capped || sync.kind === "offline" || !rates || !costs) return;
     // 30 s after the last change: one summary write per burst of marks, not one per tap (free-plan writes).
-    const t = setTimeout(() => writeSummary(base.bid, date, rows, rates), 30_000);
+    const t = setTimeout(() => writeSummary(base.bid, date, rows, rates, costs), 30_000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, ready, capped, sync.kind, rates]);
+  }, [sig, ready, capped, sync.kind, rates, costs]);
 
   const active = rows.filter((r) => r.status !== "skipped");
   const done = rows.filter((r) => r.status === "delivered").length;
