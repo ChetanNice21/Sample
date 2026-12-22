@@ -17,7 +17,7 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **What:** only one project (`doordelee`) exists, used for development.
 - **Why skipped:** not needed until launch.
 - **When:** before the first real vendor.
-- **How:** create a second project (Firestore in asia-south1, Google sign-in), paste the same rules, add the `members.uid` collection-group index, and use a separate `.env.production`. Add a `prod` alias to `.firebaserc`.
+- **How:** see [docs/DEPLOY.md](DEPLOY.md); in short, create a second project (Firestore in asia-south1, Google sign-in), paste the same rules, add the `members.uid` collection-group index, and use a separate `.env.production`. Add a `prod` alias to `.firebaserc`.
 
 ### 3. Rate limit or App Check on join codes
 - **What:** without Cloud Functions, any signed-in user can try `joinCodes/{code}` lookups as often as they like. Six-digit codes can be guessed.
