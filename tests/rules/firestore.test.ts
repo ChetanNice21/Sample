@@ -40,8 +40,11 @@ const TODAY = istDay(Date.now());
 const LATE = Date.now() - 26 * HOUR; // an offline mark from yesterday, synced today
 const OLD = Date.now() - 5 * 24 * HOUR;
 
-const db = (uid: string | null): Firestore =>
-  (uid ? env.authenticatedContext(uid) : env.unauthenticatedContext()).firestore() as unknown as Firestore;
+type Token = Parameters<RulesTestEnvironment["authenticatedContext"]>[1];
+/** The default test user signs in with Google, whose email is always verified. */
+const GOOGLE: Token = { email_verified: true, firebase: { sign_in_provider: "google.com" } };
+const db = (uid: string | null, token: Token = GOOGLE): Firestore =>
+  (uid ? env.authenticatedContext(uid, token) : env.unauthenticatedContext()).firestore() as unknown as Firestore;
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({
@@ -1265,5 +1268,99 @@ describe("Phase 3 Step 9: what nobody may do", () => {
     await assertFails(setDoc(doc(o2, "businesses/b1/customers/cx"), { businessId: "b1", name: "X", createdAt: now(), source: "manual" }));
     await assertFails(updateDoc(doc(o2, "businesses/b1/members/staff1"), { areaIds: ["a1", "a2"] }));
     await assertFails(getDocs(query(collection(o2, "businesses/b1/deliveries"), where("date", "==", TODAY))));
+  });
+});
+
+describe("email + password sign-in: only verified identities touch data", () => {
+  const PW_OWNER = "pwOwner";
+  const PW_STAFF = "pwStaff";
+  const password = (email: string, verified: boolean): Token => ({
+    email, email_verified: verified, firebase: { sign_in_provider: "password", identities: { email: [email] } },
+  });
+  const unverified = (uid: string) => db(uid, password(`${uid}@example.com`, false));
+  const verified = (uid: string) => db(uid, password(`${uid}@example.com`, true));
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const s = ctx.firestore() as unknown as Firestore;
+      await setDoc(doc(s, "businesses/b3"), { businessId: "b3", ownerUid: PW_OWNER, name: "b3" });
+      await setDoc(doc(s, `businesses/b3/members/${PW_OWNER}`), { businessId: "b3", uid: PW_OWNER, role: "owner", areaIds: [], status: "active" });
+      await setDoc(doc(s, "businesses/b3/customers/k1"), { businessId: "b3", name: "K", areaId: "a1" });
+      await setDoc(doc(s, `users/${PW_OWNER}`), { phoneVerified: false });
+      await setDoc(doc(s, `businesses/b1/members/${PW_STAFF}`), { businessId: "b1", uid: PW_STAFF, role: "staff", areaIds: ["a1"], status: "active" });
+    });
+  });
+
+  it("an unverified owner reads and writes nothing, not even their own business or profile", async () => {
+    const u = unverified(PW_OWNER);
+    await assertFails(getDoc(doc(u, "businesses/b3")));
+    await assertFails(getDoc(doc(u, "businesses/b3/customers/k1")));
+    await assertFails(setDoc(doc(u, "businesses/b3/items/ghee"), { businessId: "b3", name: "Ghee" }));
+    await assertFails(getDoc(doc(u, `users/${PW_OWNER}`)));
+    await assertFails(setDoc(doc(u, `users/${PW_OWNER}`), { phoneVerified: false, lastRole: "owner" }));
+    await assertFails(getDocs(query(collectionGroup(u, "members"), where("uid", "==", PW_OWNER))));
+  });
+  it("an unverified user cannot create a business", async () => {
+    const u = unverified("pwNew");
+    const b = writeBatch(u);
+    b.set(doc(u, "businesses/b9"), { businessId: "b9", ownerUid: "pwNew", name: "New" });
+    b.set(doc(u, "businesses/b9/members/pwNew"), { businessId: "b9", uid: "pwNew", role: "owner", areaIds: [], status: "active" });
+    await assertFails(b.commit());
+  });
+  it("the same owner, once the email is verified, works as before", async () => {
+    const v = verified(PW_OWNER);
+    await assertSucceeds(getDoc(doc(v, "businesses/b3")));
+    await assertSucceeds(setDoc(doc(v, "businesses/b3/items/ghee"), { businessId: "b3", name: "Ghee" }));
+    const n = verified("pwNew");
+    const b = writeBatch(n);
+    b.set(doc(n, "businesses/b9"), { businessId: "b9", ownerUid: "pwNew", name: "New" });
+    b.set(doc(n, "businesses/b9/members/pwNew"), { businessId: "b9", uid: "pwNew", role: "owner", areaIds: [], status: "active" });
+    await assertSucceeds(b.commit());
+  });
+  it("unverified staff cannot see or mark the route; verified staff can", async () => {
+    const markedAt = Timestamp.fromMillis(Date.now());
+    const mark = { status: "delivered", reason: null, note: null, markedBy: PW_STAFF, markedAt };
+    await assertFails(getDocs(query(collection(unverified(PW_STAFF), "businesses/b1/deliveries"), where("areaId", "==", "a1"))));
+    await assertFails(updateDoc(doc(unverified(PW_STAFF), "businesses/b1/deliveries/d1"), mark));
+    await assertSucceeds(getDocs(query(collection(verified(PW_STAFF), "businesses/b1/deliveries"), where("areaId", "==", "a1"))));
+    await assertSucceeds(updateDoc(doc(verified(PW_STAFF), "businesses/b1/deliveries/d1"), mark));
+  });
+  it("an unverified customer sees none of their records and cannot join or claim a payment", async () => {
+    const u = db(CUST, password("cust@example.com", false));
+    await assertFails(getDoc(doc(u, "businesses/b1/deliveries/d1")));
+    await assertFails(getDoc(doc(u, `users/${CUST}/links/b1`)));
+    await assertFails(getDoc(doc(u, "businesses/b1/public/profile")));
+    await assertFails(getDoc(doc(unverified("pwJoin"), "joinCodes/482913")));
+    await assertFails(
+      setDoc(doc(unverified("pwJoin"), "businesses/b1/joinRequests/pwJoin"), {
+        businessId: "b1", uid: "pwJoin", code: "482913", kind: "customer", customerId: null, name: "Mrs. Rao",
+        areaId: "a1", wingId: null, flat: "C-3", houseNo: null, status: "pending", createdAt: serverTimestamp(),
+      }),
+    );
+    // Once verified, the same person uses the join-code request for the owner to approve (no auto-link by email).
+    await assertSucceeds(
+      setDoc(doc(verified("pwJoin"), "businesses/b1/joinRequests/pwJoin"), {
+        businessId: "b1", uid: "pwJoin", code: "482913", kind: "customer", customerId: null, name: "Mrs. Rao",
+        areaId: "a1", wingId: null, flat: "C-3", houseNo: null, status: "pending", createdAt: serverTimestamp(),
+      }),
+    );
+    await assertSucceeds(getDoc(doc(db(CUST, password("cust@example.com", true)), "businesses/b1/deliveries/d1")));
+  });
+  it("phone OTP users are trusted; other unverified sign-ins are not", async () => {
+    await assertSucceeds(getDoc(doc(db("ph", { phone_number: "+919800000009", firebase: { sign_in_provider: "phone" } }), "joinCodes/482913")));
+    await assertFails(getDoc(doc(db("anon", { firebase: { sign_in_provider: "anonymous" } }), "joinCodes/482913")));
+    await assertFails(getDoc(doc(db("cust", { email: "x@example.com", firebase: { sign_in_provider: "custom" } }), "joinCodes/482913")));
+  });
+  it("linking: Google + password on one account is one person; the same email on another uid gets nothing", async () => {
+    const linked: Token = {
+      email: "owner@example.com", email_verified: true,
+      firebase: { sign_in_provider: "password", identities: { "google.com": ["g-1"], email: ["owner@example.com"] } },
+    };
+    await assertSucceeds(getDoc(doc(db(OWNER, linked), "businesses/b1")));
+    await assertSucceeds(getDoc(doc(db(OWNER, { ...GOOGLE, email: "owner@example.com" }), "businesses/b1/customers/c1")));
+    // A second account with the same (even verified) email is a different person: access is by uid only.
+    const twin = db("twin", { ...linked, firebase: { sign_in_provider: "password", identities: { email: ["owner@example.com"] } } });
+    await assertFails(getDoc(doc(twin, "businesses/b1")));
+    await assertFails(getDoc(doc(twin, `users/${OWNER}`)));
+    await assertFails(getDocs(query(collectionGroup(twin, "members"), where("uid", "==", OWNER))));
   });
 });

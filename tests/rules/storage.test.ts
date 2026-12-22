@@ -6,7 +6,10 @@ import { afterAll, beforeAll, describe, it } from "vitest";
 
 let env: RulesTestEnvironment;
 const png = new Uint8Array([137, 80, 78, 71]);
-const st = (uid: string) => env.authenticatedContext(uid).storage() as unknown as FirebaseStorage;
+type Token = Parameters<RulesTestEnvironment["authenticatedContext"]>[1];
+const GOOGLE: Token = { email_verified: true, firebase: { sign_in_provider: "google.com" } };
+const UNVERIFIED: Token = { email: "x@example.com", email_verified: false, firebase: { sign_in_provider: "password" } };
+const st = (uid: string, token: Token = GOOGLE) => env.authenticatedContext(uid, token).storage() as unknown as FirebaseStorage;
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({
@@ -37,5 +40,10 @@ describe("storage", () => {
     await assertFails(uploadBytes(ref(st("owner2"), "public/b1/offer2.png"), png, { contentType: "image/png" }));
     await assertSucceeds(getBytes(ref(st("cust1"), "public/b1/offer.png")));
     await assertFails(getBytes(ref(st("stranger"), "public/b1/offer.png")));
+  });
+  it("an unverified email + password account reads and writes nothing", async () => {
+    await assertFails(getBytes(ref(st("owner1", UNVERIFIED), "backups/b1/daily/2026-12-21.json")));
+    await assertFails(uploadBytes(ref(st("owner1", UNVERIFIED), "public/b1/offer3.png"), png, { contentType: "image/png" }));
+    await assertFails(getBytes(ref(st("cust1", UNVERIFIED), "public/b1/offer.png")));
   });
 });

@@ -8,11 +8,19 @@ rules_version = '2';
 // - Customer: only docs whose customerUid is theirs, plus public info of vendors they are linked to.
 // - Joining (Phase 1, no Cloud Functions): look up joinCodes/{code} by get, write a join request,
 //   the owner approves it in one batch (customer + link, or staff member doc).
+// - Every rule starts from signedIn(), which also requires a verified email or a phone OTP sign-in.
 // Tests: tests/rules/firestore.test.ts (run with `npm run test:rules`).
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() { return request.auth != null; }
+    // A trusted identity: a verified email (Google always is; email + password only after the link in the email is
+    // opened) or a phone proved by OTP. An unverified email + password account is treated as signed out everywhere:
+    // it can read or write nothing, not even its own users/{uid} doc, until it verifies. Never match people by email.
+    function trustedIdentity() {
+      return request.auth.token.get('email_verified', false) == true
+        || request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'phone';
+    }
+    function signedIn() { return request.auth != null && trustedIdentity(); }
     function me() { return request.auth.uid; }
     function bizPath(bid) { return /databases/$(database)/documents/businesses/$(bid); }
     function memberPath(bid) { return /databases/$(database)/documents/businesses/$(bid)/members/$(me()); }

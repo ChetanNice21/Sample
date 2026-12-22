@@ -3,7 +3,12 @@ rules_version = '2';
 // Backups: owner only (written by functions). Offer images and logos: owner writes, members read.
 service firebase.storage {
   match /b/{bucket}/o {
-    function signedIn() { return request.auth != null; }
+    // Same as firestore.rules: a verified email (Google, or email + password once verified) or a phone OTP sign-in.
+    function signedIn() {
+      return request.auth != null
+        && (request.auth.token.get('email_verified', false) == true
+            || request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'phone');
+    }
     function biz(bid) { return firestore.get(/databases/(default)/documents/businesses/$(bid)); }
     function isOwner(bid) { return signedIn() && biz(bid).data.ownerUid == request.auth.uid; }
     function isMember(bid) {
