@@ -5,6 +5,7 @@ import { downloadFile, driveToken, ensureFolder, listBackupFiles, trashFile, upl
 import { backupBaseName, buildWorkbook, gzip, JSON_MIME, parseBackupBytes, saveToDevice } from "./files";
 import { idbGet, idbSet } from "./idb";
 import { estimateFullReads, takeSnapshot, type SnapshotProgress } from "./snapshot";
+import i18n from "i18next";
 
 /**
  * "Back up now", "Back up on open" and the safety backup before a restore: read the business (only what changed since
@@ -83,7 +84,7 @@ export function runBackup(s: BackupState, opts: BackupOptions): Promise<BackupRe
 }
 
 async function doBackup(s: BackupState, opts: BackupOptions): Promise<BackupResult> {
-  if (s.demo) throw new Error("Sample data is not backed up.");
+  if (s.demo) throw new Error(i18n.t("backup:err.sample"));
   const toDrive = (opts.target ?? "drive") === "drive";
   opts.onStep?.({ step: "drive" });
   // The token first: a popup opened after other awaits is blocked by the browser.

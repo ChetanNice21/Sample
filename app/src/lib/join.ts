@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import {
   randomJoinCode,
   type JoinArea,
@@ -37,7 +38,7 @@ const STAFF_CODE_DAYS = 7;
 
 function uid(): string {
   const u = auth.currentUser?.uid;
-  if (!u) throw new Error("Not signed in");
+  if (!u) throw new Error(i18n.t("shared:auth.notSignedIn"));
   return u;
 }
 
@@ -137,7 +138,7 @@ export async function createJoinCode(opts: {
       if (!(e instanceof Error && e.message === "collision")) throw e;
     }
   }
-  throw new Error("Could not create a code. Try again.");
+  throw new Error(i18n.t("shared:auth.codeFailed"));
 }
 
 /** Keeps the areas snapshot on the active customer code in step with the business's areas. */

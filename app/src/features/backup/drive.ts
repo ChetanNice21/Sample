@@ -1,5 +1,6 @@
 import { GoogleAuthProvider, reauthenticateWithPopup } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import i18n from "i18next";
 
 /**
  * The owner's own Google Drive, through the REST API with the narrow `drive.file` scope: the app sees and changes
@@ -27,23 +28,23 @@ export function driveErrorText(e: unknown): string {
   const code = e instanceof DriveError ? e.code : "failed";
   switch (code) {
     case "needs-access":
-      return "Allow Google Drive access to back up.";
+      return i18n.t("backup:drive.needsAccess");
     case "popup-blocked":
-      return "The Google window was blocked. Allow pop-ups for this site and try again.";
+      return i18n.t("backup:drive.popupBlocked");
     case "cancelled":
-      return "Google Drive access was not allowed.";
+      return i18n.t("backup:drive.cancelled");
     case "api-off":
-      return "Google Drive is not turned on for this app yet (Google Drive API in the Google Cloud console).";
+      return i18n.t("backup:drive.apiOff");
     case "no-scope":
-      return "Tick “See, edit, create and delete only the specific Google Drive files you use with this app” in the Google window, then try again.";
+      return i18n.t("backup:drive.noScope");
     case "full":
-      return "Your Google Drive is full. Free some space, then try again.";
+      return i18n.t("backup:drive.full");
     case "not-google":
-      return "Backups to Google Drive need a Google sign-in.";
+      return i18n.t("backup:drive.notGoogle");
     case "offline":
-      return "Backups need an internet connection.";
+      return i18n.t("backup:drive.offline");
     default:
-      return "Could not reach Google Drive. Try again.";
+      return i18n.t("backup:drive.failed");
   }
 }
 
@@ -85,7 +86,7 @@ export async function connectDrive(): Promise<string> {
     const code = (e as { code?: string }).code ?? "";
     if (code === "auth/popup-blocked") throw new DriveError("popup-blocked");
     if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request" || code === "auth/user-cancelled") throw new DriveError("cancelled");
-    if (code === "auth/user-mismatch") throw new DriveError("failed", "Pick the same Google account you signed in with.");
+    if (code === "auth/user-mismatch") throw new DriveError("failed", i18n.t("backup:drive.sameAccount"));
     if (code === "auth/network-request-failed") throw new DriveError("offline");
     throw new DriveError("failed");
   }

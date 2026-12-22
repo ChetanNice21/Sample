@@ -20,6 +20,3 @@ export function LanguageSync() {
   }, [user, profile]);
   return null;
 }
-
-/** Saves a language switch made while signed in (Settings). Local choice is saved by setLanguage itself. */
-export const saveUserLang = (uid: string, lang: string) => setDoc(doc(db, "users", uid), { lang }, { merge: true });

@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import {
   applyOrderChange,
   dayOutcome,
@@ -225,7 +226,7 @@ function markFields(uid: string, m: Mark) {
 /** A mark rejected by the rules (someone else already marked it, or the day is over) is not a connection problem. */
 function trackMark(p: Promise<unknown>) {
   p.catch((e: { code?: string }) => {
-    if (e?.code === "permission-denied") toast.error("A mark was not saved: it was already marked by someone else, or that day is over.");
+    if (e?.code === "permission-denied") toast.error(i18n.t("today:markNotSaved"));
     else track(Promise.reject(e));
   });
 }
@@ -242,11 +243,10 @@ export function noteCreditLocks(rows: { id: string; creditId?: string | null }[]
     else creditLocked.delete(r.id);
   }
 }
-const LOCKED_MSG = "This day was credited from a Not received complaint, so it cannot be changed. Use Due or correction on the customer instead.";
 function unlocked(ids: string[]): string[] {
   const ok = ids.filter((id) => !creditLocked.has(id));
   const n = ids.length - ok.length;
-  if (n) toast.error(ok.length ? `${n} credited day${n === 1 ? " was left as it is" : "s were left as they are"}.` : LOCKED_MSG);
+  if (n) toast.error(ok.length ? i18n.t("today:creditLeft", { count: n }) : i18n.t("today:creditLocked"));
   return ok;
 }
 

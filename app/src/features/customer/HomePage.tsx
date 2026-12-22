@@ -9,6 +9,7 @@ import {
 import { parseISO } from "date-fns";
 import { format } from "@/i18n/date";
 import { Bell, ChevronRight, Package, Pause, Phone } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { AmountText } from "@/components/app/AmountText";
@@ -32,6 +33,7 @@ const card = "rounded-[14px] border border-border bg-surface p-4";
  * No extra reads: it uses the month's deliveries (one query for all vendors) and the rates already loaded per vendor.
  */
 function TodayStrip({ vendors, current, onPick, docs, day }: { vendors: VendorData[]; current: string; onPick: (bid: string) => void; docs: Record<string, DeliveryDoc[]>; day: string }) {
+  const { t: tr } = useTranslation("customer");
   const many = vendors.length > 1;
   const rows = allVendorsSummary(
     vendors.map((v) => ({ bid: v.bid, rates: v.rates, view: dayView(v, day) })),
@@ -40,8 +42,8 @@ function TodayStrip({ vendors, current, onPick, docs, day }: { vendors: VendorDa
   );
   const monthName = format(parseISO(day), "MMM");
   return (
-    <section className={card} aria-label={many ? "All vendors today" : "Today"}>
-      <h2 className="mb-2 text-meta font-bold tracking-wide text-muted-foreground uppercase">{many ? "All vendors · today" : "Today"}</h2>
+    <section className={card} aria-label={many ? tr("ariaAllVendorsToday") : tr("today")}>
+      <h2 className="mb-2 text-meta font-bold tracking-wide text-muted-foreground uppercase">{many ? tr("allVendorsToday") : tr("today")}</h2>
       <ul className="flex flex-col gap-3">
         {vendors.map((v, i) => {
           const r = rows[i]!;
@@ -50,22 +52,22 @@ function TodayStrip({ vendors, current, onPick, docs, day }: { vendors: VendorDa
           const items = (d?.lines ?? view.lines).map((l) => ("itemName" in l ? l.itemName : l.name).split(" –")[0]).join(", ");
           const t = r.today;
           const chip =
-            t.kind === "delivered" ? <StatusChip status="delivered">Delivered{t.at ? ` ${format(t.at, "h:mm a")}` : ""}</StatusChip>
+            t.kind === "delivered" ? <StatusChip status="delivered">{t.at ? tr("deliveredAt", { time: format(t.at, "h:mm a") }) : tr("delivered")}</StatusChip>
             : t.kind === "notDelivered" ? <StatusChip status="notDelivered" />
             : t.kind === "skipped" ? <StatusChip status="skipped" />
             : t.kind === "pending" ? <StatusChip status="pending" />
-            : <span className="text-meta font-semibold text-muted-foreground">No delivery</span>;
+            : <span className="text-meta font-semibold text-muted-foreground">{tr("noDelivery")}</span>;
           const label = (
             <span className="flex min-w-0 flex-col">
               <span className="flex min-w-0 items-center gap-2 text-row font-semibold">
                 <span className={cn("size-2.5 shrink-0 rounded-full", vendorStyle(v.index).dot)} aria-hidden />
-                <span className="truncate">{v.name}{items ? ` · ${items}` : ""}</span>
+                <span className="min-w-0 break-words">{v.name}{items ? ` · ${items}` : ""}</span>
               </span>
               {t.kind === "notDelivered" && t.reason && <span className="pl-[18px] text-caption text-danger">{t.reason}</span>}
               {many && (
                 <span className="pl-[18px] text-caption text-muted-foreground">
-                  {monthName} so far <AmountText paise={r.month.paise} className="text-foreground" />
-                  {r.month.unpriced ? " (some items not priced)" : ""}
+                  {tr("monthSoFar", { month: monthName })} <AmountText paise={r.month.paise} className="text-foreground" />
+                  {r.month.unpriced ? ` ${tr("someNotPriced")}` : ""}
                 </span>
               )}
             </span>
@@ -97,21 +99,22 @@ function TodayStrip({ vendors, current, onPick, docs, day }: { vendors: VendorDa
 }
 
 function Tomorrow({ v, uid, now }: { v: VendorData; uid: string; now: Date }) {
+  const { t } = useTranslation("customer");
   const day = tomorrow(undefined, now);
   const view = dayView(v, day);
   const cutoff = v.profile?.cutoff;
-  const title = `Tomorrow, ${format(parseISO(day), "EEE d")}`;
-  if (!v.loaded) return <div className={cn(card, "h-40 animate-pulse bg-surface2")} aria-busy aria-label="Loading tomorrow" />;
+  const title = t("tomorrowTitle", { day: format(parseISO(day), "EEE d") });
+  if (!v.loaded) return <div className={cn(card, "h-40 animate-pulse bg-surface2")} aria-busy aria-label={t("loadingTomorrow")} />;
   if (!view.plan || !view.lines.length) {
     return (
       <section className={card}>
         <h2 className="font-display text-section">{title}</h2>
-        <p className="mt-1 text-caption text-muted-foreground">{v.name} has not set up a regular order for you yet. Ask them to add one.</p>
+        <p className="mt-1 text-caption text-muted-foreground">{t("noRegularOrder", { name: v.name })}</p>
       </section>
     );
   }
   const open = cutoff ? isOpenForChanges(day, cutoff, now) : true;
-  const until = cutoff ? `${open ? "Until" : "Closed at"} ${formatMinutes(cutoff.cutoffMin)}` : "";
+  const until = cutoff ? t(open ? "until" : "closedAt", { time: formatMinutes(cutoff.cutoffMin) }) : "";
   const phone = v.profile?.phone;
   if (view.paused || view.closed || !view.scheduled) {
     return (
@@ -119,10 +122,10 @@ function Tomorrow({ v, uid, now }: { v: VendorData; uid: string; now: Date }) {
         <h2 className="font-display text-section">{title}</h2>
         <p className="mt-1 text-caption text-muted-foreground">
           {view.closed
-            ? `${v.name} has ${view.closed === "outOfStock" ? "marked your items out of stock" : "a holiday"} tomorrow. Nothing is delivered or billed.`
+            ? t(view.closed === "outOfStock" ? "closedOutOfStock" : "closedHoliday", { name: v.name })
             : view.paused
-              ? "Your delivery is paused for this day. It is not billed."
-              : `No delivery from ${v.name} tomorrow, as per your regular schedule.`}
+              ? t("pausedDay")
+              : t("notScheduled", { name: v.name })}
         </p>
       </section>
     );
@@ -131,17 +134,17 @@ function Tomorrow({ v, uid, now }: { v: VendorData; uid: string; now: Date }) {
   const apply = (packs: Record<string, number>, skip: boolean) => {
     const regular = !skip && view.lines.every((l) => (packs[l.id] ?? l.packs) === l.regularPacks);
     saveDayChange(v, uid, day, { skip, lines: toPlanLines(view.lines, packs), regular }).catch(() =>
-      toast.error(`Changes for tomorrow are closed${cutoff ? ` (${formatMinutes(cutoff.cutoffMin)})` : ""}.${phone ? " Please call the vendor." : ""}`),
+      toast.error([cutoff ? t("changesClosed", { time: formatMinutes(cutoff.cutoffMin) }) : t("changesClosedNoTime"), phone ? t("pleaseCall") : ""].filter(Boolean).join(" ")),
     );
   };
   const packsNow = Object.fromEntries(view.lines.map((l) => [l.id, l.packs]));
   const note = offline
-    ? "You are offline. This change is saved on your phone and will reach the vendor when you are back online."
+    ? t("offlineSaved")
     : view.skip
-      ? "Saved. Skipped: you will not be billed for tomorrow."
+      ? t("savedSkipped")
       : view.changed
-        ? "Saved. Different from your regular order."
-        : "Saved. Same as your regular order.";
+        ? t("savedChanged")
+        : t("savedSame");
   return (
     <TomorrowCard
       title={title}
@@ -153,14 +156,14 @@ function Tomorrow({ v, uid, now }: { v: VendorData; uid: string; now: Date }) {
       }}
       skip={view.skip}
       onSkip={(s) => apply(packsNow, s)}
-      skipLabel={view.lines.length === 1 ? `No ${view.lines[0]!.name.split(" –")[0]!.toLowerCase()} tomorrow` : "Skip tomorrow's delivery"}
+      skipLabel={view.lines.length === 1 ? t("noItemTomorrow", { item: view.lines[0]!.name.split(" –")[0]!.toLowerCase() }) : t("skipTomorrow")}
       locked={!open}
       lockedNote={
         <>
-          Changes closed at {cutoff && formatMinutes(cutoff.cutoffMin)}. To change tomorrow, contact {v.name}.
+          {t("lockedNote", { time: cutoff ? formatMinutes(cutoff.cutoffMin) : "", name: v.name })}
           {phone && (
             <a href={`tel:${phone}`} className="mt-2 flex h-11 w-fit items-center gap-2 rounded-[12px] border-[1.5px] border-border px-3.5 font-bold text-foreground">
-              <Phone className="size-4" aria-hidden /> Call {v.name}
+              <Phone className="size-4" aria-hidden /> {t("callName", { name: v.name })}
             </a>
           )}
         </>
@@ -171,21 +174,22 @@ function Tomorrow({ v, uid, now }: { v: VendorData; uid: string; now: Date }) {
 }
 
 function MonthSoFar({ v, docs, now }: { v: VendorData; docs: DeliveryDoc[]; now: Date }) {
+  const { t } = useTranslation("customer");
   const m = monthToDate(v.bid, docs, v.rates, today(undefined, now));
   return (
-    <section className={card} aria-label="This month so far">
+    <section className={card} aria-label={t("monthAria")}>
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-row font-bold">{format(now, "MMMM")} so far</h2>
+        <h2 className="text-row font-bold">{t("monthSoFarTitle", { month: format(now, "MMMM") })}</h2>
         <AmountText paise={m.paise} size="amount" />
       </div>
       <p className="mt-1 text-caption text-muted-foreground">
-        {m.delivered} day{m.delivered === 1 ? "" : "s"} delivered{m.skipped ? ` · ${m.skipped} skipped` : ""} · {v.name} only
+        {t("daysDelivered", { count: m.delivered })}{m.skipped ? ` · ${t("skippedCount", { count: m.skipped })}` : ""} · {t("nameOnly", { name: v.name })}
       </p>
       <p className="mt-1 text-meta text-muted-foreground">
-        An estimate from delivered days{m.unpriced ? " (some items have no rate yet)" : ""}. Your bill is sent by the vendor.
+        {t(m.unpriced ? "estimateUnpriced" : "estimate")}
       </p>
       <Button size="lg" block className="mt-3" nativeButton={false} render={<Link to={`/c/pay?v=${v.bid}`} />}>
-        Pay {v.name} now
+        {t("payNow", { name: v.name })}
       </Button>
     </section>
   );
@@ -193,22 +197,23 @@ function MonthSoFar({ v, docs, now }: { v: VendorData; docs: DeliveryDoc[]; now:
 
 /** CustomerHome (mobile) and CHO_d (desktop): today per vendor, tomorrow's change, pause, month so far. */
 export default function HomePage() {
+  const { t } = useTranslation("customer");
   const { uid, vendors, vendor, setVendor, now, offers, muted, setMuted, seenAt } = useCustomer();
   const desktop = useIsDesktop();
   const day = today(undefined, now);
   const month = day.slice(0, 7);
   const { byVendor } = useMonthDeliveries(uid, `${month}-01`, `${month}-31`);
   const pause = (
-    <Link to={`/c/pause?v=${vendor.bid}`} className="flex h-14 items-center gap-3 rounded-[14px] border border-border bg-surface px-4 text-row font-bold">
+    <Link to={`/c/pause?v=${vendor.bid}`} className="flex min-h-14 items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-2 text-row font-bold">
       <Pause className="size-5" aria-hidden />
-      <span className="flex-1">Pause delivery for a date range</span>
+      <span className="flex-1">{t("pauseRange")}</span>
       <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
     </Link>
   );
   const order = (
-    <Link to={`/c/order?v=${vendor.bid}`} className="flex h-14 items-center gap-3 rounded-[14px] border border-border bg-surface px-4 text-row font-bold">
+    <Link to={`/c/order?v=${vendor.bid}`} className="flex min-h-14 items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-2 text-row font-bold">
       <Package className="size-5" aria-hidden />
-      <span className="flex-1">Change my order or order once</span>
+      <span className="flex-1">{t("changeOrOnce")}</span>
       <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
     </Link>
   );
@@ -220,9 +225,9 @@ export default function HomePage() {
       <OfferCarousel offers={mine} vendor={vendor} uid={uid} />
       <p className="flex items-center gap-2 text-label font-semibold text-primary">
         <Bell className="size-4 shrink-0" aria-hidden />
-        <Link to={`/c/notifications?v=${vendor.bid}`} className="hover:underline">{unread > 0 ? `${unread} new in notifications` : "Notifications"}</Link>
+        <Link to={`/c/notifications?v=${vendor.bid}`} className="hover:underline">{unread > 0 ? t("newInNotifications", { count: unread }) : t("notifications")}</Link>
         <span aria-hidden>·</span>
-        <button type="button" className="font-semibold hover:underline" onClick={() => setMuted(vendor.bid, !isMuted)}>{isMuted ? "Unmute offers" : "Mute offers"}</button>
+        <button type="button" className="font-semibold hover:underline" onClick={() => setMuted(vendor.bid, !isMuted)}>{isMuted ? t("unmuteOffers") : t("muteOffers")}</button>
       </p>
     </>
   );
@@ -230,7 +235,7 @@ export default function HomePage() {
   const tomorrow_ = <Tomorrow v={vendor} uid={uid} now={now} />;
   const month_ = <MonthSoFar v={vendor} docs={byVendor[vendor.bid] ?? []} now={now} />;
   return (
-    <CustomerPage title="Home" bell top={desktop ? undefined : today_}>
+    <CustomerPage title={t("tabHome")} bell top={desktop ? undefined : today_}>
       {desktop ? (
         <div className="grid grid-cols-2 items-start gap-6">
           <div className="col-span-2">{offers_}</div>

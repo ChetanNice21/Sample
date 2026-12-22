@@ -3,6 +3,7 @@ import { addDays, parseISO } from "date-fns";
 import { format } from "@/i18n/date";
 import { ArrowLeft, Download, FileSpreadsheet, FileText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Chip, ChipGroup } from "@/components/app/ChipGroup";
@@ -16,15 +17,16 @@ import { buildExport, estimate, EXPORT_MAX_DOCS, EXPORT_WARN_READS, MAX_DELIVERY
 
 const card = "flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4";
 const n = (x: number) => x.toLocaleString("en-IN");
-const KINDS: { value: ExportKind; label: string; note: string }[] = [
-  { value: "customers", label: "Customers", note: "Everyone with their address, phone and dues." },
-  { value: "deliveries", label: "Deliveries", note: "One row per customer per day in the range." },
-  { value: "bills", label: "Bills", note: "Closed-month bills, one row per customer per month." },
-  { value: "payments", label: "Payments", note: "Money received, by the day it came in." },
-];
+const KINDS = [
+  { value: "customers", label: "expKindCustomers", note: "expKindCustomersNote" },
+  { value: "deliveries", label: "expKindDeliveries", note: "expKindDeliveriesNote" },
+  { value: "bills", label: "expKindBills", note: "expKindBillsNote" },
+  { value: "payments", label: "expKindPayments", note: "expKindPaymentsNote" },
+] as const satisfies readonly { value: ExportKind; label: string; note: string }[];
 
 /** Settings > Export data: customers, deliveries, bills or payments as CSV or Excel. Shows the read estimate first. */
 export default function ExportPage() {
+  const { t } = useTranslation(["settings", "common"]);
   const { base } = useOwner();
   const navigate = useNavigate();
   const today = todayKey(base.tz);
@@ -38,7 +40,7 @@ export default function ExportPage() {
 
   const ranged = kind !== "customers";
   const days = ranged ? Math.round((parseISO(to).getTime() - parseISO(from).getTime()) / 86_400_000) + 1 : 0;
-  const rangeError = !ranged ? "" : !from || !to || days < 1 ? "Choose a start date before the end date." : kind === "deliveries" && days > MAX_DELIVERY_DAYS ? `Choose at most ${MAX_DELIVERY_DAYS} days of deliveries at a time.` : "";
+  const rangeError = !ranged ? "" : !from || !to || days < 1 ? t("expRangeStart") : kind === "deliveries" && days > MAX_DELIVERY_DAYS ? t("expRangeMax", { max: MAX_DELIVERY_DAYS }) : "";
 
   useEffect(() => {
     let live = true;
@@ -66,7 +68,7 @@ export default function ExportPage() {
     try {
       setTable(await buildExport(base.bid, kind, { from, to }, base.areas, stop.current, (rows) => setBusy({ rows })));
     } catch (e) {
-      if (!(e instanceof Error && e.message === "stopped")) toast.error("The export failed. Check your connection and try again.");
+      if (!(e instanceof Error && e.message === "stopped")) toast.error(t("expFailed"));
     } finally {
       setBusy(null);
     }
@@ -76,62 +78,62 @@ export default function ExportPage() {
   return (
     <>
       <header className="flex items-center gap-3">
-        <Button size="icon-sm" variant="outline" aria-label="Back" onClick={() => navigate(`/o/${base.bid}/settings`)}><ArrowLeft /></Button>
+        <Button size="icon-sm" variant="outline" aria-label={t("common:back")} onClick={() => navigate(`/o/${base.bid}/settings`)}><ArrowLeft /></Button>
         <div className="min-w-0">
-          <h1 className="font-display text-heading">Export data</h1>
-          <p className="text-caption text-muted-foreground">CSV or Excel, amounts in rupees</p>
+          <h1 className="font-display text-heading">{t("expTitle")}</h1>
+          <p className="text-caption text-muted-foreground">{t("expSubtitle")}</p>
         </div>
       </header>
 
       <div className="grid items-start gap-4 min-[1200px]:grid-cols-2">
         <div className={card}>
-          <h2 className="text-row font-bold">What to export</h2>
-          <ChipGroup label="What to export">
-            {KINDS.map((k) => <Chip key={k.value} selected={kind === k.value} onClick={() => setKind(k.value)}>{k.label}</Chip>)}
+          <h2 className="text-row font-bold">{t("expWhat")}</h2>
+          <ChipGroup label={t("expWhat")}>
+            {KINDS.map((k) => <Chip key={k.value} selected={kind === k.value} onClick={() => setKind(k.value)}>{t(k.label)}</Chip>)}
           </ChipGroup>
-          <p className="text-caption text-muted-foreground">{KINDS.find((k) => k.value === kind)!.note}</p>
+          <p className="text-caption text-muted-foreground">{t(KINDS.find((k) => k.value === kind)!.note)}</p>
           {ranged && (
             <div className="grid grid-cols-2 gap-3">
-              <FormField label="From"><Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></FormField>
-              <FormField label="To" error={rangeError}><Input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></FormField>
+              <FormField label={t("expFrom")}><Input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></FormField>
+              <FormField label={t("expTo")} error={rangeError}><Input type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} /></FormField>
             </div>
           )}
-          {kind === "bills" && <p className="text-caption text-muted-foreground">Months from {from.slice(0, 7)} to {to.slice(0, 7)} are included.</p>}
+          {kind === "bills" && <p className="text-caption text-muted-foreground">{t("expBillsMonths", { from: from.slice(0, 7), to: to.slice(0, 7) })}</p>}
         </div>
 
         <div className={card}>
-          <h2 className="text-row font-bold">Before you export</h2>
+          <h2 className="text-row font-bold">{t("expBefore")}</h2>
           {rangeError ? null : est === null ? (
-            <p className="text-caption text-muted-foreground" aria-busy>Counting…</p>
+            <p className="text-caption text-muted-foreground" aria-busy>{t("expCounting")}</p>
           ) : est === "error" ? (
-            <p role="alert" className="text-caption font-bold text-danger">Could not count. Exporting needs an internet connection.</p>
+            <p role="alert" className="text-caption font-bold text-danger">{t("expCountFailed")}</p>
           ) : (
             <p className="text-label" data-testid="estimate">
-              <span className="font-bold">{n(est.rows)} row{est.rows === 1 ? "" : "s"}</span>. Exporting reads about <span className="font-bold">{n(est.reads)}</span> documents
-              {est.extra > 0 && ` (${n(est.extra)} of them are customer names for the bill or payment rows)`}. The free plan allows 50,000 reads a day.
+              <span className="font-bold">{t("expRows", { count: est.rows, n: n(est.rows) })}</span>. {t("expReadsBefore")} <span className="font-bold">{n(est.reads)}</span> {t("expReadsAfter")}
+              {est.extra > 0 && ` ${t("expExtra", { n: n(est.extra) })}`}. {t("expFreeLimit")}
             </p>
           )}
-          {heavy && !tooBig && <NoticeBanner>This is a big export. Reads count against today's free limit; a smaller date range uses fewer.</NoticeBanner>}
-          {tooBig && <NoticeBanner>More than {n(EXPORT_MAX_DOCS)} rows. Choose a shorter date range and export in parts.</NoticeBanner>}
-          {empty && <p className="text-caption text-muted-foreground">Nothing to export for this choice.</p>}
+          {heavy && !tooBig && <NoticeBanner>{t("expHeavy")}</NoticeBanner>}
+          {tooBig && <NoticeBanner>{t("expTooBig", { max: n(EXPORT_MAX_DOCS) })}</NoticeBanner>}
+          {empty && <p className="text-caption text-muted-foreground">{t("expEmpty")}</p>}
 
           {busy ? (
             <>
-              <p className="text-caption text-muted-foreground" aria-live="polite" aria-busy>Reading… {n(busy.rows)} rows so far.</p>
-              <Button variant="outline" onClick={() => { stop.current.stop = true; }}>Stop</Button>
+              <p className="text-caption text-muted-foreground" aria-live="polite" aria-busy>{t("expReading", { n: n(busy.rows) })}</p>
+              <Button variant="outline" onClick={() => { stop.current.stop = true; }}>{t("expStop")}</Button>
             </>
           ) : table ? (
             <>
-              <p className="text-label font-bold">{n(table.rows.length - 1)} rows ready.</p>
+              <p className="text-label font-bold">{t("expReady", { count: table.rows.length - 1, n: n(table.rows.length - 1) })}</p>
               <div className="grid grid-cols-2 gap-3">
-                <Button variant="outline" onClick={() => saveToDevice(new Blob([tableCsv(table)], { type: "text/csv;charset=utf-8" }), file("csv"))}><FileText aria-hidden /> CSV</Button>
-                <Button onClick={() => void tableXlsx(table).then((b) => saveToDevice(b, file("xlsx")))}><FileSpreadsheet aria-hidden /> Excel</Button>
+                <Button variant="outline" onClick={() => saveToDevice(new Blob([tableCsv(table)], { type: "text/csv;charset=utf-8" }), file("csv"))}><FileText aria-hidden /> {t("expCsv")}</Button>
+                <Button onClick={() => void tableXlsx(table).then((b) => saveToDevice(b, file("xlsx")))}><FileSpreadsheet aria-hidden /> {t("expExcel")}</Button>
               </div>
             </>
           ) : (
-            <Button disabled={!est || est === "error" || !!tooBig || !!empty} onClick={() => void run()}><Download aria-hidden /> Read the data</Button>
+            <Button disabled={!est || est === "error" || !!tooBig || !!empty} onClick={() => void run()}><Download aria-hidden /> {t("expRead")}</Button>
           )}
-          <p className="text-caption text-muted-foreground">Text that starts with = + - or @ is saved with a leading ' so spreadsheets never run it as a formula.</p>
+          <p className="text-caption text-muted-foreground">{t("expFormulaNote")}</p>
         </div>
       </div>
     </>

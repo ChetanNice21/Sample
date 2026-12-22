@@ -3,6 +3,7 @@ import { addDays, parseISO } from "date-fns";
 import { format } from "@/i18n/date";
 import { ArrowLeft, Check, Tag } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -23,6 +24,7 @@ const short = (d: string) => format(parseISO(d), "EEE d MMM");
  * deterministic id, before the cutoff, billed only once delivered), then marks the offer "ordered" for the owner's results.
  */
 export default function OfferPage() {
+  const { t } = useTranslation("customer");
   const { id = "" } = useParams();
   const navigate = useNavigate();
   const { uid, vendor: v, offers, muted, setMuted, now } = useCustomer();
@@ -40,8 +42,8 @@ export default function OfferPage() {
   if (!offer) {
     return (
       <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4">
-        <Link to={back} aria-label="Back" className="grid size-11 place-items-center rounded-full hover:bg-surface2"><ArrowLeft className="size-6" /></Link>
-        <EmptyState icon={Tag} title="This offer is not available" body="It may have ended, or it is not for your address." action={<Button nativeButton={false} render={<Link to={back} />}>Back to home</Button>} />
+        <Link to={back} aria-label={t("back")} className="grid size-11 place-items-center rounded-full hover:bg-surface2"><ArrowLeft className="size-6" /></Link>
+        <EmptyState icon={Tag} title={t("offerNA")} body={t("offerNABody")} action={<Button nativeButton={false} render={<Link to={back} />}>{t("backHome")}</Button>} />
       </div>
     );
   }
@@ -59,9 +61,9 @@ export default function OfferPage() {
       await placeOneTimeOrder(v, uid, { date: on, itemId: item.id, packSizeId: pack.id, packs: qty });
       void recordOrdered(v, uid, offer.id);
       setDone(true);
-      toast.success(`Ordered for ${short(on)}`);
+      toast.success(t("orderedFor", { date: short(on) }));
     } catch {
-      toast.error(`Orders for that day are closed.${v.profile?.phone ? " Please call the vendor." : ""}`);
+      toast.error([t("ordersClosedDay"), v.profile?.phone ? t("pleaseCall") : ""].filter(Boolean).join(" "));
     }
     setBusy(false);
   };
@@ -69,50 +71,50 @@ export default function OfferPage() {
   return (
     <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4">
       <header className="flex items-center gap-3">
-        <Link to={back} aria-label="Back" className="grid size-11 place-items-center rounded-full hover:bg-surface2"><ArrowLeft className="size-6" /></Link>
+        <Link to={back} aria-label={t("back")} className="grid size-11 place-items-center rounded-full hover:bg-surface2"><ArrowLeft className="size-6" /></Link>
         <div>
-          <h1 className="font-display text-heading leading-tight">Offer</h1>
+          <h1 className="font-display text-heading leading-tight">{t("offerTitle")}</h1>
           <p className="text-caption text-muted-foreground">{v.name}</p>
         </div>
       </header>
-      <section className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4" aria-label="Offer">
+      <section className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4" aria-label={t("offerTitle")}>
         <OfferBanner vendorName={v.name} title={offer.title} tail="" color={offer.color} icon={offer.icon} className="min-h-0 py-6 [&_h3]:text-heading" />
         {offer.message && <p className="text-body text-muted-foreground">{offer.message}</p>}
         <div className="flex items-center justify-between gap-3">
           <p className="font-display text-section text-primary">{offer.offerText}</p>
-          <span className={cn("shrink-0 rounded-full px-3 py-1 text-meta font-bold whitespace-nowrap", OFFER_TONE[offer.color].bg, OFFER_TONE[offer.color].fg)}>Valid till {short(offer.validTill)}</span>
+          <span className={cn("shrink-0 rounded-full px-3 py-1 text-meta font-bold whitespace-nowrap", OFFER_TONE[offer.color].bg, OFFER_TONE[offer.color].fg)}>{t("validTill", { date: short(offer.validTill) })}</span>
         </div>
       </section>
       {item && pack && (
-        <section className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4" aria-label="Order">
+        <section className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4" aria-label={t("orderBtn")}>
           <div>
-            <h2 className="font-display text-section">Order {item.name} {pack.label}</h2>
-            <p className="text-caption text-muted-foreground">A one-time order, added to your bill</p>
+            <h2 className="font-display text-section">{t("orderItem", { item: item.name, pack: pack.label })}</h2>
+            <p className="text-caption text-muted-foreground">{t("oneTimeAdded")}</p>
           </div>
           {days.length === 0 ? (
-            <p className="text-caption text-muted-foreground">Orders for this offer are closed.{v.profile?.phone ? ` Call ${v.name} to order.` : ""}</p>
+            <p className="text-caption text-muted-foreground">{v.profile?.phone ? t("offerClosedCall", { name: v.name }) : t("offerClosed")}</p>
           ) : (
             <>
               <label className="flex flex-col gap-1.5 text-label font-semibold">
-                Deliver on
+                {t("deliverOn")}
                 <Select value={on} onChange={(e) => setDate(e.target.value)}>{days.map((d) => <option key={d} value={d}>{short(d)}</option>)}</Select>
               </label>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-row font-bold">Quantity</span>
-                <QuantityStepper label="Packs" solidPlus value={qty} step={1} min={1} max={MAX_PACKS} onChange={setQty} />
+                <span className="text-row font-bold">{t("quantity")}</span>
+                <QuantityStepper label={t("packs")} solidPlus value={qty} step={1} min={1} max={MAX_PACKS} onChange={setQty} />
               </div>
               <div className="flex items-baseline justify-between gap-3">
-                <span className="text-row font-bold">Adds to {format(parseISO(on), "MMMM")} bill</span>
+                <span className="text-row font-bold">{t("addsToBill", { month: format(parseISO(on), "MMMM") })}</span>
                 <span data-num className="text-row font-bold">{rate != null ? formatPaise(rate * qty) : "-"}</span>
               </div>
-              <Button size="lg" block disabled={busy || done} onClick={() => void place()}><Check aria-hidden /> {done ? "Order placed" : "Place one-time order"}</Button>
-              <p className="text-caption text-muted-foreground">{v.name} sees it in the delivery list for {on ? format(parseISO(on), "EEEE") : "that day"}. You pay only once it is delivered.</p>
+              <Button size="lg" block disabled={busy || done} onClick={() => void place()}><Check aria-hidden /> {done ? t("orderPlaced") : t("placeOneTime")}</Button>
+              <p className="text-caption text-muted-foreground">{t("seenInList", { name: v.name, day: on ? format(parseISO(on), "EEEE") : t("thatDay") })}</p>
             </>
           )}
         </section>
       )}
-      <button type="button" onClick={() => { setMuted(v.bid, !muted.has(v.bid)); if (!muted.has(v.bid)) { toast.success(`Offers from ${v.name} muted`); navigate(back); } }} className="mx-auto text-label font-semibold text-muted-foreground underline underline-offset-4">
-        {muted.has(v.bid) ? "Unmute" : "Mute"} offers from {v.name}
+      <button type="button" onClick={() => { setMuted(v.bid, !muted.has(v.bid)); if (!muted.has(v.bid)) { toast.success(t("offersFromMuted", { name: v.name })); navigate(back); } }} className="mx-auto text-label font-semibold text-muted-foreground underline underline-offset-4">
+        {muted.has(v.bid) ? t("unmuteOffersFrom", { name: v.name }) : t("muteOffersFrom", { name: v.name })}
       </button>
     </div>
   );

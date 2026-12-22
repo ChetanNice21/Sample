@@ -2,6 +2,7 @@ import { monthKey, today as todayKey, type Plan } from "@doordelee/shared";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
 import { Phone, Plus, Search, Send } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { AmountText } from "@/components/app/AmountText";
 import { Chip, ChipGroup } from "@/components/app/ChipGroup";
@@ -17,6 +18,7 @@ import { describePlan } from "./plan-text";
 
 /** Customers (owner): search, filters, cards, pending join requests. */
 export default function CustomersPage() {
+  const { t } = useTranslation("customers");
   const { base } = useOwner();
   const navigate = useNavigate();
   const [rows, setRows] = useState<CustomerRow[]>([]);
@@ -83,7 +85,7 @@ export default function CustomersPage() {
   const where = (c: CustomerRow) => {
     const area = base.areas.find((a) => a.id === c.areaId);
     const wing = area?.wings.find((w) => w.id === c.wingId)?.name;
-    const spot = c.flat ? `${wing ? `${wing}-` : ""}${c.flat}` : c.houseNo ? `House ${c.houseNo}` : "";
+    const spot = c.flat ? `${wing ? `${wing}-` : ""}${c.flat}` : c.houseNo ? t("houseSpot", { n: c.houseNo }) : "";
     return [area?.name, spot].filter(Boolean).join(" · ");
   };
 
@@ -101,41 +103,41 @@ export default function CustomersPage() {
         <div>
           <p className="text-label font-semibold text-muted-foreground">
             {base.name}
-            {state === "ready" && ` · ${rows.length}${more ? "+" : ""} customer${rows.length === 1 ? "" : "s"}`}
+            {state === "ready" && ` · ${t("customerCount", { count: rows.length, n: `${rows.length}${more ? "+" : ""}` })}`}
           </p>
-          <h1 className="font-display text-heading">Customers</h1>
+          <h1 className="font-display text-heading">{t("customersTitle")}</h1>
         </div>
-        <Button size="icon" aria-label="Add customer" onClick={() => navigate("new")}><Plus /></Button>
+        <Button size="icon" aria-label={t("addCustomer")} onClick={() => navigate("new")}><Plus /></Button>
       </header>
 
       <JoinRequests onChanged={() => void loadAll(true)} />
 
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <Input aria-label="Search customers" placeholder="Search name or flat" className="pl-11" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input aria-label={t("searchCustomers")} placeholder={t("searchPlaceholder")} className="pl-11" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <ChipGroup label="Filters">
-          <Chip selected={filter === "all"} onClick={() => setFilter("all")}>All</Chip>
-          <Chip selected={filter === "dues"} onClick={() => setFilter("dues")}>Dues pending</Chip>
-          <Chip selected={filter === "overdue"} onClick={() => setFilter("overdue")}>Due 2+ months</Chip>
+        <ChipGroup label={t("filters")}>
+          <Chip selected={filter === "all"} onClick={() => setFilter("all")}>{t("all")}</Chip>
+          <Chip selected={filter === "dues"} onClick={() => setFilter("dues")}>{t("duesPending")}</Chip>
+          <Chip selected={filter === "overdue"} onClick={() => setFilter("overdue")}>{t("overdue")}</Chip>
         </ChipGroup>
         {base.areas.length > 0 && (
-          <Select aria-label="Society or area" className="!h-11 !w-auto rounded-full" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
-            <option value="">All societies</option>
+          <Select aria-label={t("societyOrArea")} className="!h-11 !w-auto rounded-full" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+            <option value="">{t("allSocieties")}</option>
             {base.areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </Select>
         )}
       </div>
 
-      {state === "loading" && <p className="text-muted-foreground" aria-busy>Loading customers…</p>}
-      {state === "error" && <EmptyState title="Could not load customers" body="Check your connection and try again." action={<Button onClick={() => void loadAll(true)}>Try again</Button>} />}
+      {state === "loading" && <p className="text-muted-foreground" aria-busy>{t("loadingCustomers")}</p>}
+      {state === "error" && <EmptyState title={t("loadFailed")} body={t("checkConnection")} action={<Button onClick={() => void loadAll(true)}>{t("tryAgain")}</Button>} />}
       {state === "ready" && rows.length === 0 && (
-        <EmptyState title="No customers yet" body="Add your first customer, or share your join code so they can ask to join." action={<Button onClick={() => navigate("new")}><Plus aria-hidden /> Add customer</Button>} />
+        <EmptyState title={t("noCustomersYet")} body={t("noCustomersBody")} action={<Button onClick={() => navigate("new")}><Plus aria-hidden /> {t("addCustomer")}</Button>} />
       )}
-      {filter !== "all" && duesRows === "error" && <EmptyState title="Could not load dues" body="Check your connection and try again." action={<Button onClick={() => setFilter("all")}>Show all customers</Button>} />}
-      {filter !== "all" && !source && duesRows !== "error" && <p className="text-muted-foreground" aria-busy>Loading dues…</p>}
-      {state === "ready" && rows.length > 0 && source && shown.length === 0 && <p className="py-6 text-center text-muted-foreground">No customers match.</p>}
+      {filter !== "all" && duesRows === "error" && <EmptyState title={t("duesLoadFailed")} body={t("checkConnection")} action={<Button onClick={() => setFilter("all")}>{t("showAllCustomers")}</Button>} />}
+      {filter !== "all" && !source && duesRows !== "error" && <p className="text-muted-foreground" aria-busy>{t("loadingDues")}</p>}
+      {state === "ready" && rows.length > 0 && source && shown.length === 0 && <p className="py-6 text-center text-muted-foreground">{t("noMatch")}</p>}
 
       <ul className="grid gap-3 min-[1200px]:grid-cols-2">
         {shown.map((c) => {
@@ -148,26 +150,26 @@ export default function CustomersPage() {
                   <h2 className="font-display text-row font-bold break-words">{c.name}</h2>
                   <p className="text-caption text-muted-foreground">{where(c)}</p>
                 </Link>
-                {due > 0 ? <StatusChip tone="pending">Due</StatusChip> : c.linkedUid ? <StatusChip tone="success">Linked</StatusChip> : null}
+                {due > 0 ? <StatusChip tone="pending">{t("due")}</StatusChip> : c.linkedUid ? <StatusChip tone="success">{t("linked")}</StatusChip> : null}
               </div>
               <div className="flex items-center justify-between gap-3">
-                <p className="min-w-0 text-body">{plan ? describePlan(base.items, plan.items, plan.schedule) : <span className="text-muted-foreground">No default order</span>}</p>
+                <p className="min-w-0 text-body">{plan ? describePlan(base.items, plan.items, plan.schedule) : <span className="text-muted-foreground">{t("noDefaultOrder")}</span>}</p>
                 {due > 0 && <AmountText paise={due} className="text-row" />}
               </div>
               <div className="flex gap-2">
                 {c.phone ? (
-                  <Button size="icon" variant="outline" aria-label={`Call ${c.name}`} nativeButton={false} render={<a href={`tel:+91${c.phone}`} />}><Phone /></Button>
+                  <Button size="icon" variant="outline" aria-label={t("callName", { name: c.name })} nativeButton={false} render={<a href={`tel:+91${c.phone}`} />}><Phone /></Button>
                 ) : (
-                  <Button size="icon" variant="outline" aria-label="No phone number" disabled><Phone /></Button>
+                  <Button size="icon" variant="outline" aria-label={t("noPhone")} disabled><Phone /></Button>
                 )}
-                <Button variant="outline" className="flex-1" nativeButton={false} render={<Link to={c.id} />}>View customer</Button>
-                <Button size="icon" variant="outline" aria-label={`WhatsApp bill for ${c.name}`} nativeButton={false} render={<Link to={`${c.id}/bill`} />}><Send /></Button>
+                <Button variant="outline" className="flex-1" nativeButton={false} render={<Link to={c.id} />}>{t("viewCustomer")}</Button>
+                <Button size="icon" variant="outline" aria-label={t("whatsappBillFor", { name: c.name })} nativeButton={false} render={<Link to={`${c.id}/bill`} />}><Send /></Button>
               </div>
             </li>
           );
         })}
       </ul>
-      {more && !q && filter === "all" && <Button variant="outline" onClick={() => void loadMore()}>Load more</Button>}
+      {more && !q && filter === "all" && <Button variant="outline" onClick={() => void loadMore()}>{t("loadMore")}</Button>}
     </>
   );
 }

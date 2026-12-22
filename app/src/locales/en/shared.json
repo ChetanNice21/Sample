@@ -1,1 +1,187 @@
-{}
+{
+  "status": {
+    "delivered": "Delivered",
+    "paid": "Paid",
+    "pending": "Pending",
+    "changed": "Changed",
+    "skipped": "Skipped",
+    "partial": "Partial",
+    "notDelivered": "Not delivered",
+    "dues": "Dues",
+    "sent": "Bill sent",
+    "waiting": "Waiting",
+    "unpaid": "Unpaid",
+    "claimed": "Payment claimed",
+    "confirmed": "Confirmed",
+    "rejected": "Not received"
+  },
+  "reason": {
+    "doorLocked": "Door locked",
+    "customerSaidNo": "Customer said no",
+    "outOfStock": "Out of stock",
+    "other": "Other",
+    "label": "Reason",
+    "hint": "Choose a reason. It will not be billed.",
+    "noteRequired": "Note (required)",
+    "whatHappened": "What happened?",
+    "addNote": "Add a short note",
+    "cta": "Mark not delivered"
+  },
+  "actions": {
+    "edit": "Edit",
+    "delete": "Delete",
+    "remove": "Remove",
+    "add": "Add",
+    "done": "Done",
+    "close": "Close",
+    "retry": "Try again",
+    "share": "Share",
+    "copy": "Copy",
+    "copied": "Copied",
+    "next": "Next",
+    "yes": "Yes",
+    "no": "No",
+    "confirm": "Confirm",
+    "search": "Search",
+    "loading": "Loading…",
+    "preview": "Preview",
+    "opening": "Opening…",
+    "deleting": "Deleting…",
+    "clear": "Clear",
+    "undo": "Undo",
+    "reload": "Reload"
+  },
+  "auth": {
+    "google": "Continue with Google",
+    "phone": "Use phone number and OTP",
+    "phoneWrongCode": "That code is wrong. Check the SMS and try again.",
+    "phoneTooMany": "Too many tries. Please wait a little and try again.",
+    "phoneNoNetwork": "No internet. Connect and try again.",
+    "phoneGeneric": "Something went wrong. Please try again.",
+    "phoneInvalid": "Enter a 10-digit mobile number",
+    "phoneTitleCode": "Enter the code",
+    "phoneTitle": "Sign in with phone",
+    "phoneSent": "We sent a 6-digit code to +91 {{phone}}",
+    "phoneWillSend": "We will send you a code by SMS.",
+    "phoneVerify": "Verify and continue",
+    "phoneSend": "Send code",
+    "phoneChange": "Change number",
+    "phoneCodeLabel": "SMS code",
+    "phoneCodePlaceholder": "6-digit code",
+    "phoneNumberLabel": "Mobile number",
+    "notSignedIn": "Not signed in",
+    "codeFailed": "Could not create a code. Try again."
+  },
+  "dialog": {
+    "close": "Close"
+  },
+  "calendar": {
+    "prev": "Previous month",
+    "next": "Next month",
+    "legend": "Legend",
+    "day": "{{date}}",
+    "dayState": "{{date}}, {{state}}"
+  },
+  "confirm": {
+    "typeToConfirm": "Type “{{word}}” to confirm",
+    "typeWord": "Type {{word}} to confirm"
+  },
+  "demo": {
+    "text": "Sample data. Nothing here is real and it is left out of totals and backups.",
+    "delete": "Delete sample data"
+  },
+  "exception": {
+    "description": "Change what was delivered, or mark an exception.",
+    "partialTitle": "Partial delivery",
+    "partialHint": "Change the quantity you actually delivered",
+    "savePartial": "Save partial delivery",
+    "extraTitle": "Add an extra item",
+    "extraHint": "For something the customer asked for on the spot",
+    "item": "Item",
+    "packSize": "Pack size",
+    "extraPacks": "Extra packs",
+    "addToBill": "Add to today's bill",
+    "asPlanned": "Mark delivered as planned"
+  },
+  "load": {
+    "title": "Load the van",
+    "nothing": "Nothing to load today.",
+    "ofDelivered": "of {{total}} delivered",
+    "pending": "pending"
+  },
+  "offline": "You are offline. What you save stays on this phone and syncs when you are back online.",
+  "offerFrom": "Offer from {{vendor}}",
+  "placeholder": {
+    "switch": "Switch role / business"
+  },
+  "upi": {
+    "amountAria": "Amount to pay",
+    "amountTo": "Amount to pay {{name}}",
+    "noUpi": "{{name}} has not added a UPI ID yet. Pay them in cash or ask for their UPI ID.",
+    "payTo": "Pay to",
+    "copy": "Copy UPI ID",
+    "copied": "UPI ID copied",
+    "copyFailed": "Could not copy. The UPI ID is {{upiId}}",
+    "notReliable": "UPI links do not open apps reliably on iPhone or a computer. Copy the UPI ID or scan the QR, pay in your UPI app, then come back.",
+    "payWithApp": "Pay with a UPI app",
+    "phoneShows": "Your phone shows its own UPI apps, with the amount and note filled in.",
+    "qrAria": "UPI QR code",
+    "qrLabel": "UPI QR code to pay {{name}}",
+    "scanYour": "Scan with any UPI app on your phone",
+    "scanOther": "Scan with any UPI app on another phone",
+    "iHavePaid": "I have paid",
+    "duesChange": "Your dues change after {{name}} confirms your payment."
+  },
+  "qty": {
+    "quantity": "Quantity",
+    "decrease": "Decrease {{label}}",
+    "increase": "Increase {{label}}"
+  },
+  "selection": {
+    "region": "Selection",
+    "count": "{{count}} selected",
+    "markDelivered": "Mark delivered"
+  },
+  "societyProgress": "{{name}} progress",
+  "staffCard": {
+    "markDelivered": "Mark {{name}} delivered"
+  },
+  "sync": {
+    "synced": "All synced",
+    "syncing": "Syncing…",
+    "waiting_one": "{{count}} change waiting to sync",
+    "waiting_other": "{{count}} changes waiting to sync",
+    "offline": "Offline",
+    "offlineWaiting_one": "Offline · {{count}} change waiting to sync",
+    "offlineWaiting_other": "Offline · {{count}} changes waiting to sync"
+  },
+  "tomorrow": {
+    "usual": "Usual: {{usual}}"
+  },
+  "vendorAria": "Vendor",
+  "whatsapp": {
+    "preview": "Message preview"
+  },
+  "wizard": {
+    "step": "Step {{step}} of {{total}}",
+    "skip": "Skip for now"
+  },
+  "earningsPerDay": "Earnings per day: {{list}}",
+  "pwa": {
+    "newVersion": "A new version is ready"
+  },
+  "joinCode": "Join code",
+  "offerIcon": {
+    "megaphone": "Announcement",
+    "tag": "Deal",
+    "sparkles": "New",
+    "milk": "Dairy",
+    "gift": "Gift"
+  },
+  "offerColor": {
+    "amber": "Amber",
+    "green": "Green",
+    "red": "Red",
+    "neutral": "Neutral"
+  }
+}

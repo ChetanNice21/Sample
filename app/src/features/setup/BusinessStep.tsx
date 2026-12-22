@@ -1,26 +1,30 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FlaskConical } from "lucide-react";
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
-import { Chip, ChipGroup } from "@/components/app/ChipGroup";
+import { LanguageChips } from "@/components/app/LanguageChips";
 import { FormField } from "@/components/app/FormField";
 import { Toggle } from "@/components/app/Toggle";
+import i18n, { currentLang } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StepCard } from "./WizardLayout";
 import { createBusiness, createDemoBusiness, saveProfile, type ProfileInput, type SetupData } from "./data";
 import type { SetupPatch } from "./steps";
 
-const phone = z.string().regex(/^$|^[6-9]\d{9}$/, "Enter a 10-digit mobile number");
+// Messages are functions so they are read in the current language each time the form is checked.
+const phone = z.string().regex(/^$|^[6-9]\d{9}$/, { error: () => i18n.t("setup:errPhone") });
+const max80 = { error: () => i18n.t("setup:errMax80") };
 
 const profileSchema = z.object({
-  name: z.string().trim().max(80, "Keep it under 80 letters"),
-  ownerName: z.string().trim().max(80, "Keep it under 80 letters"),
+  name: z.string().trim().max(80, max80),
+  ownerName: z.string().trim().max(80, max80),
   phone,
   waSame: z.boolean(),
   whatsapp: phone,
-  upiId: z.string().trim().regex(/^$|^[\w.-]{2,}@[a-zA-Z]{2,}$/, "Looks wrong. It should look like name@bank"),
+  upiId: z.string().trim().regex(/^$|^[\w.-]{2,}@[a-zA-Z]{2,}$/, { error: () => i18n.t("setup:errUpi") }),
   lang: z.enum(["en", "hi", "mr"]),
 });
 type ProfileForm = z.infer<typeof profileSchema>;
@@ -42,7 +46,7 @@ function defaultsFrom(b: SetupData["business"] | null, ownerName: string): Profi
     waSame: !b?.whatsapp || b.whatsapp === b.phone,
     whatsapp: b?.whatsapp ?? "",
     upiId: b?.upiId ?? "",
-    lang: b?.lang ?? "en",
+    lang: b?.lang ?? currentLang(),
   };
 }
 
@@ -62,10 +66,10 @@ export default function BusinessStep({
   onCreated: (bid: string) => void;
   onSample: (bid: string) => void;
 }) {
+  const { t } = useTranslation("setup");
   const form = useForm<ProfileForm>({ resolver: zodResolver(profileSchema), defaultValues: defaultsFrom(data?.business ?? null, userName) });
   const { register, control, formState: { errors } } = form;
   const waSame = useWatch({ control, name: "waSame" });
-  const lang = useWatch({ control, name: "lang" });
 
   useEffect(() => {
     registerNext(async () => {
@@ -87,58 +91,50 @@ export default function BusinessStep({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-4">
-        <FormField label="Business name" error={errors.name?.message}>
-          <Input placeholder="e.g. Sharma Dairy" autoComplete="organization" {...register("name")} />
+        <FormField label={t("bizName")} error={errors.name?.message}>
+          <Input placeholder={t("bizNamePh")} autoComplete="organization" {...register("name")} />
         </FormField>
-        <FormField label="Your name" error={errors.ownerName?.message}>
-          <Input placeholder="e.g. Ramesh Sharma" autoComplete="name" {...register("ownerName")} />
+        <FormField label={t("yourName")} error={errors.ownerName?.message}>
+          <Input placeholder={t("yourNamePh")} autoComplete="name" {...register("ownerName")} />
         </FormField>
-        <FormField label="Phone number" error={errors.phone?.message}>
-          <Input inputMode="numeric" maxLength={10} placeholder="10-digit mobile" autoComplete="tel-national" {...register("phone")} />
+        <FormField label={t("phoneNumber")} error={errors.phone?.message}>
+          <Input inputMode="numeric" maxLength={10} placeholder={t("phonePh")} autoComplete="tel-national" {...register("phone")} />
         </FormField>
         <div className="flex items-center justify-between gap-4">
-          <span className="text-body font-bold">WhatsApp number is the same as phone</span>
-          <Controller control={control} name="waSame" render={({ field }) => <Toggle checked={field.value} onChange={field.onChange} label="WhatsApp number is the same as phone" />} />
+          <span className="text-body font-bold">{t("waSame")}</span>
+          <Controller control={control} name="waSame" render={({ field }) => <Toggle checked={field.value} onChange={field.onChange} label={t("waSame")} />} />
         </div>
         {!waSame && (
-          <FormField label="WhatsApp number" error={errors.whatsapp?.message}>
-            <Input inputMode="numeric" maxLength={10} placeholder="10-digit mobile" {...register("whatsapp")} />
+          <FormField label={t("waNumber")} error={errors.whatsapp?.message}>
+            <Input inputMode="numeric" maxLength={10} placeholder={t("phonePh")} {...register("whatsapp")} />
           </FormField>
         )}
         <FormField
-          label="UPI ID"
+          label={t("upiId")}
           error={errors.upiId?.message}
-          hint="Use a free business UPI ID or merchant QR (PhonePe Business, Paytm for Business, BharatPe). Personal UPI IDs can have daily limits and may be flagged for frequent collections."
+          hint={t("upiHint")}
         >
           <Input placeholder="name@bank" autoCapitalize="none" autoCorrect="off" {...register("upiId")} />
         </FormField>
         <div className="flex flex-col gap-2">
-          <span className="text-label font-semibold">Language</span>
+          <span className="text-label font-semibold">{t("billLanguage")}</span>
           <Controller
             control={control}
             name="lang"
-            render={({ field }) => (
-              <ChipGroup label="Language">
-                <Chip selected={field.value === "en"} onClick={() => field.onChange("en")}>English</Chip>
-                <Chip selected={field.value === "hi"} onClick={() => field.onChange("hi")}>हिन्दी</Chip>
-                <Chip selected={field.value === "mr"} onClick={() => field.onChange("mr")}>मराठी</Chip>
-              </ChipGroup>
-            )}
+            render={({ field }) => <LanguageChips value={field.value} onChange={field.onChange} label={t("billLanguage")} />}
           />
-          {lang !== "en" && (
-            <p className="text-caption text-muted-foreground">Hindi and Marathi screens come later. Your choice is saved and the app stays in English for now.</p>
-          )}
+          <p className="text-caption text-muted-foreground">{t("billLanguageHint")}</p>
         </div>
         <div className="flex flex-col gap-2">
-          <span className="text-label font-semibold">Currency</span>
-          <div className="flex h-12 items-center rounded-[10px] border-[1.5px] border-border bg-surface px-3.5 text-body">₹ Indian rupee</div>
+          <span className="text-label font-semibold">{t("currency")}</span>
+          <div className="flex min-h-12 items-center rounded-[10px] border-[1.5px] border-border bg-surface px-3.5 text-body">{t("rupee")}</div>
         </div>
       </div>
       {!data && (
-        <StepCard title="Just looking around?" hint="Makes a sample dairy with items, areas and 12 customers. You can delete it with one tap.">
+        <StepCard title={t("lookingTitle")} hint={t("lookingHint")}>
           <Button variant="outline" onClick={() => onSample(createDemoBusiness(form.getValues("ownerName").trim()))}>
             <FlaskConical aria-hidden />
-            Try with sample data
+            {t("trySample")}
           </Button>
         </StepCard>
       )}

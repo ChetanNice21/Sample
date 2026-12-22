@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Check, RefreshCw, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -5,15 +6,16 @@ export type SyncState = { kind: "synced" } | { kind: "syncing"; pending?: number
 
 /** "All synced" / "N changes waiting to sync" / "Offline · N changes waiting to sync". Live state comes from useSyncState (Step 5). */
 export function SyncIndicator({ state, className }: { state: SyncState; className?: string }) {
+  const { t } = useTranslation("shared");
   const v =
     state.kind === "synced"
-      ? { cls: "text-success", Icon: Check, text: "All synced", stroke: 3 }
+      ? { cls: "text-success", Icon: Check, text: t("sync.synced"), stroke: 3 }
       : state.kind === "syncing"
-        ? { cls: "text-muted-foreground", Icon: RefreshCw, text: state.pending ? `${state.pending} change${state.pending === 1 ? "" : "s"} waiting to sync` : "Syncing…", stroke: 2 }
+        ? { cls: "text-muted-foreground", Icon: RefreshCw, text: state.pending ? t("sync.waiting", { count: state.pending }) : t("sync.syncing"), stroke: 2 }
         : {
             cls: "text-warn",
             Icon: WifiOff,
-            text: state.pending ? `Offline · ${state.pending} change${state.pending === 1 ? "" : "s"} waiting to sync` : "Offline",
+            text: state.pending ? t("sync.offlineWaiting", { count: state.pending }) : t("sync.offline"),
             stroke: 2,
           };
   return (

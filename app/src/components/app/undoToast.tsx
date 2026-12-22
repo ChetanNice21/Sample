@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import { Check, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -11,7 +12,7 @@ export function undoToast(message: string, onUndo?: () => void) {
           label: (
             <span className="inline-flex items-center gap-1">
               <Undo2 className="size-4" aria-hidden />
-              Undo
+              {i18n.t("shared:actions.undo")}
             </span>
           ),
           onClick: onUndo,

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Check, CircleMinus, CircleX, Clock, type LucideIcon } from "lucide-react";
 import { STATUS, type StatusName, type StatusTone } from "./status";
 import type { ReactNode } from "react";
@@ -16,6 +17,7 @@ type Props = { className?: string } & (
 );
 
 export function StatusChip({ status, tone, children, className }: Props) {
+  const { t: tr } = useTranslation("shared");
   const t = status ? STATUS[status].tone : tone!;
   const Icon = TONE[t].icon;
   return (
@@ -27,7 +29,7 @@ export function StatusChip({ status, tone, children, className }: Props) {
       )}
     >
       <Icon className="size-3.5" strokeWidth={2.5} aria-hidden />
-      {children ?? (status ? STATUS[status].label : null)}
+      {children ?? (status ? tr(`status.${status}`) : null)}
     </span>
   );
 }

@@ -1,3 +1,5 @@
+import i18n from "i18next";
+import { useTranslation } from "react-i18next";
 import { upiPayUrl, type Paise } from "@doordelee/shared";
 import { Check, Copy, IndianRupee, Info } from "lucide-react";
 import QRCode from "qrcode";
@@ -27,9 +29,9 @@ export function UpiQr({ value, label, className }: { value: string; label: strin
 async function copyUpiId(upiId: string) {
   try {
     await navigator.clipboard.writeText(upiId);
-    toast.success("UPI ID copied");
+    toast.success(i18n.t("shared:upi.copied"));
   } catch {
-    toast.error(`Could not copy. The UPI ID is ${upiId}`);
+    toast.error(i18n.t("shared:upi.copyFailed", { upiId }));
   }
 }
 
@@ -60,10 +62,11 @@ export function UpiPayPanel({
   /** The "I have paid" button and its footnote. */
   paid?: ReactNode;
 }) {
+  const { t } = useTranslation("shared");
   const link = upiId ? upiPayUrl({ upiId, name, amountPaise, note }) : null;
   const amount = (
-    <section className={cn(card, "flex flex-col items-center gap-1 text-center")} aria-label="Amount to pay">
-      <p className="text-caption text-muted-foreground">Amount to pay {name}</p>
+    <section className={cn(card, "flex flex-col items-center gap-1 text-center")} aria-label={t("upi.amountAria")}>
+      <p className="text-caption text-muted-foreground">{t("upi.amountTo", { name })}</p>
       {amountSlot ?? <AmountText paise={amountPaise} className="font-display text-[44px] leading-none" />}
     </section>
   );
@@ -72,25 +75,25 @@ export function UpiPayPanel({
       <>
         {amount}
         <section className={card}>
-          <p className="text-body">{name} has not added a UPI ID yet. Pay them in cash or ask for their UPI ID.</p>
+          <p className="text-body">{t("upi.noUpi", { name })}</p>
         </section>
         {paid}
       </>
     );
   }
   const payTo = (
-    <section className={cn(card, "flex flex-col gap-3")} aria-label="Pay to">
+    <section className={cn(card, "flex flex-col gap-3")} aria-label={t("upi.payTo")}>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-meta text-muted-foreground">Pay to</p>
+          <p className="text-meta text-muted-foreground">{t("upi.payTo")}</p>
           <p className="truncate text-row font-bold" data-num>{upiId}</p>
         </div>
-        <Button variant="outline" onClick={() => void copyUpiId(upiId)}><Copy aria-hidden /> Copy UPI ID</Button>
+        <Button variant="outline" onClick={() => void copyUpiId(upiId)}><Copy aria-hidden /> {t("upi.copy")}</Button>
       </div>
       {!android && (
         <p className="flex gap-2 rounded-[12px] bg-success-bg px-3 py-3 text-label font-semibold text-success">
           <Info className="mt-0.5 size-5 shrink-0" aria-hidden />
-          UPI links do not open apps reliably on iPhone or a computer. Copy the UPI ID or scan the QR, pay in your UPI app, then come back.
+          {t("upi.notReliable")}
         </p>
       )}
     </section>
@@ -100,18 +103,18 @@ export function UpiPayPanel({
       <>
         {amount}
         <a href={link} className="flex h-14 items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-row font-bold text-primary-foreground">
-          <IndianRupee className="size-5" aria-hidden /> Pay with a UPI app
+          <IndianRupee className="size-5" aria-hidden /> {t("upi.payWithApp")}
         </a>
-        <p className="-mt-2 text-center text-meta text-muted-foreground">Your phone shows its own UPI apps, with the amount and note filled in.</p>
+        <p className="-mt-2 text-center text-meta text-muted-foreground">{t("upi.phoneShows")}</p>
         {payTo}
         {paid}
       </>
     );
   }
   const qr = (
-    <section className={cn(card, "flex flex-col items-center gap-3")} aria-label="UPI QR code">
-      <UpiQr value={link} label={`UPI QR code to pay ${name}`} className={cn("rounded-[8px]", desktop ? "w-[240px]" : "w-[200px]")} />
-      <p className="text-label text-muted-foreground">Scan with any UPI app on {desktop ? "your" : "another"} phone</p>
+    <section className={cn(card, "flex flex-col items-center gap-3")} aria-label={t("upi.qrAria")}>
+      <UpiQr value={link} label={t("upi.qrLabel", { name })} className={cn("rounded-[8px]", desktop ? "w-[240px]" : "w-[200px]")} />
+      <p className="text-label text-muted-foreground">{desktop ? t("upi.scanYour") : t("upi.scanOther")}</p>
     </section>
   );
   if (desktop) {
@@ -130,10 +133,11 @@ export function UpiPayPanel({
 
 /** The "I have paid" button with the note under it (C7, PQ_d). */
 export function IHavePaid({ name, onClick, secondary }: { name: string; onClick: () => void; /** Android: "Pay with a UPI app" is the main button. */ secondary?: boolean }) {
+  const { t } = useTranslation("shared");
   return (
     <div className="flex flex-col gap-2">
-      <Button size="lg" block variant={secondary ? "secondary" : "default"} onClick={onClick}><Check aria-hidden /> I have paid</Button>
-      <p className="text-center text-caption text-muted-foreground">Your dues change after {name} confirms your payment.</p>
+      <Button size="lg" block variant={secondary ? "secondary" : "default"} onClick={onClick}><Check aria-hidden /> {t("upi.iHavePaid")}</Button>
+      <p className="text-center text-caption text-muted-foreground">{t("upi.duesChange", { name })}</p>
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import i18n from "i18next";
+import { useTranslation } from "react-i18next";
 import { FirebaseError } from "firebase/app";
 import type { ConfirmationResult } from "firebase/auth";
 import { useState } from "react";
@@ -12,14 +14,15 @@ const RECAPTCHA_ID = "dd-recaptcha";
 
 function message(e: unknown): string {
   const code = e instanceof FirebaseError ? e.code : "";
-  if (code === "auth/invalid-verification-code") return "That code is wrong. Check the SMS and try again.";
-  if (code === "auth/too-many-requests") return "Too many tries. Please wait a little and try again.";
-  if (code === "auth/network-request-failed") return "No internet. Connect and try again.";
-  return "Something went wrong. Please try again.";
+  if (code === "auth/invalid-verification-code") return i18n.t("shared:auth.phoneWrongCode");
+  if (code === "auth/too-many-requests") return i18n.t("shared:auth.phoneTooMany");
+  if (code === "auth/network-request-failed") return i18n.t("shared:auth.phoneNoNetwork");
+  return i18n.t("shared:auth.phoneGeneric");
 }
 
 /** Phone OTP fallback: 10-digit mobile number, then the 6-digit SMS code. */
 export function PhoneSignInSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const { t } = useTranslation("shared");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [confirm, setConfirm] = useState<ConfirmationResult | null>(null);
@@ -48,22 +51,22 @@ export function PhoneSignInSheet({ open, onOpenChange }: { open: boolean; onOpen
       onOpenChange(false);
     });
 
-  const phoneError = error && !confirm ? (/^[6-9]\d{9}$/.test(phone) ? error : "Enter a 10-digit mobile number") : undefined;
+  const phoneError = error && !confirm ? (/^[6-9]\d{9}$/.test(phone) ? error : t("auth.phoneInvalid")) : undefined;
 
   return (
     <BottomSheet
       open={open}
       onOpenChange={onOpenChange}
-      title={confirm ? "Enter the code" : "Sign in with phone"}
-      description={confirm ? `We sent a 6-digit code to +91 ${phone}` : "We will send you a code by SMS."}
+      title={confirm ? t("auth.phoneTitleCode") : t("auth.phoneTitle")}
+      description={confirm ? t("auth.phoneSent", { phone }) : t("auth.phoneWillSend")}
       footer={
         <>
           <Button block size="lg" disabled={busy} onClick={confirm ? verify : send}>
-            {confirm ? "Verify and continue" : "Send code"}
+            {confirm ? t("auth.phoneVerify") : t("auth.phoneSend")}
           </Button>
           {confirm && (
             <Button variant="ghost" block onClick={() => { setConfirm(null); setOtp(""); }}>
-              Change number
+              {t("auth.phoneChange")}
             </Button>
           )}
         </>
@@ -71,11 +74,11 @@ export function PhoneSignInSheet({ open, onOpenChange }: { open: boolean; onOpen
     >
       <div className="flex flex-col gap-4 pb-2">
         {confirm ? (
-          <FormField label="SMS code" error={error}>
-            <Input value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder="6-digit code" />
+          <FormField label={t("auth.phoneCodeLabel")} error={error}>
+            <Input value={otp} onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" autoComplete="one-time-code" placeholder={t("auth.phoneCodePlaceholder")} />
           </FormField>
         ) : (
-          <FormField label="Mobile number" error={phoneError}>
+          <FormField label={t("auth.phoneNumberLabel")} error={phoneError}>
             <Input value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} inputMode="tel" autoComplete="tel-national" placeholder="98765 43210" />
           </FormField>
         )}

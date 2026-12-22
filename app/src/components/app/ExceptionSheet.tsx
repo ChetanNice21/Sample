@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { DeliveryExtra, DeliveryLine, Item, NotDeliveredReason } from "@doordelee/shared";
 import { Check, Plus } from "lucide-react";
 import { useState } from "react";
@@ -33,8 +34,9 @@ export function ExceptionSheet({
   onExtra: (extras: DeliveryExtra[]) => void;
   onAsPlanned: () => void;
 }) {
+  const { t } = useTranslation("shared");
   return (
-    <BottomSheet open={open} onOpenChange={onOpenChange} title={title} description="Change what was delivered, or mark an exception.">
+    <BottomSheet open={open} onOpenChange={onOpenChange} title={title} description={t("exception.description")}>
       {open && (
         <Body
           lines={lines}
@@ -63,6 +65,7 @@ function Card({ title, hint, children }: { title: string; hint: string; children
 }
 
 function Body({ lines, extras, items, onPartial, onNotDelivered, onExtra, onAsPlanned }: Omit<Parameters<typeof ExceptionSheet>[0], "open" | "onOpenChange" | "title">) {
+  const { t } = useTranslation("shared");
   const [qs, setQs] = useState(lines.map((l) => l.delivered ?? l.qty));
   const [itemId, setItemId] = useState(items[0]?.id ?? "");
   const item = items.find((i) => i.id === itemId);
@@ -72,7 +75,7 @@ function Body({ lines, extras, items, onPartial, onNotDelivered, onExtra, onAsPl
 
   return (
     <div className="flex flex-col gap-3 px-4 pb-4">
-      <Card title="Partial delivery" hint="Change the quantity you actually delivered">
+      <Card title={t("exception.partialTitle")} hint={t("exception.partialHint")}>
         {lines.map((l, i) => (
           <div key={l.itemId + l.packSizeId} className="flex items-center justify-between gap-3">
             <span className="min-w-0 text-body font-bold">{l.itemName}</span>
@@ -80,34 +83,34 @@ function Body({ lines, extras, items, onPartial, onNotDelivered, onExtra, onAsPl
           </div>
         ))}
         <Button variant="secondary" className="bg-success-bg text-primary" onClick={() => onPartial(lines.map((l, i) => ({ ...l, delivered: qs[i] === l.qty ? null : qs[i]! })))}>
-          Save partial delivery
+          {t("exception.savePartial")}
         </Button>
       </Card>
-      <Card title="Not delivered" hint="Choose a reason. It will not be billed.">
+      <Card title={t("status.notDelivered")} hint={t("reason.hint")}>
         <ReasonForm onConfirm={onNotDelivered} />
       </Card>
       {items.length > 0 && pack && item && (
-        <Card title="Add an extra item" hint="For something the customer asked for on the spot">
+        <Card title={t("exception.extraTitle")} hint={t("exception.extraHint")}>
           <div className="grid grid-cols-2 gap-2">
-            <Select aria-label="Item" value={itemId} onChange={(e) => { setItemId(e.target.value); setPackId(items.find((i) => i.id === e.target.value)?.packSizes[0]?.id ?? ""); }}>
+            <Select aria-label={t("exception.item")} value={itemId} onChange={(e) => { setItemId(e.target.value); setPackId(items.find((i) => i.id === e.target.value)?.packSizes[0]?.id ?? ""); }}>
               {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
             </Select>
-            <Select aria-label="Pack size" value={pack.id} onChange={(e) => setPackId(e.target.value)}>
+            <Select aria-label={t("exception.packSize")} value={pack.id} onChange={(e) => setPackId(e.target.value)}>
               {item.packSizes.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </Select>
           </div>
-          <QuantityStepper label="Extra packs" value={packs} step={1} min={1} onChange={setPacks} />
+          <QuantityStepper label={t("exception.extraPacks")} value={packs} step={1} min={1} onChange={setPacks} />
           <Button
             variant="secondary"
             className="bg-success-bg text-primary"
             onClick={() => onExtra([...extras, { itemId: item.id, itemName: item.name, unit: item.unit, packSizeId: pack.id, packLabel: pack.label, packs, qty: Math.round(packs * pack.qty * 1000) / 1000 }])}
           >
-            <Plus aria-hidden /> Add to today's bill
+            <Plus aria-hidden /> {t("exception.addToBill")}
           </Button>
         </Card>
       )}
       <Button size="lg" onClick={onAsPlanned}>
-        <Check aria-hidden /> Mark delivered as planned
+        <Check aria-hidden /> {t("exception.asPlanned")}
       </Button>
     </div>
   );

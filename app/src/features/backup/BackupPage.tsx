@@ -4,6 +4,8 @@ import { format } from "@/i18n/date";
 import { ArrowLeft, Cloud, CloudUpload, Download, FileText, History, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
+import i18n from "i18next";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { BackupRow } from "@/components/app/BackupRow";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
@@ -30,10 +32,10 @@ const n = (x: number) => x.toLocaleString("en-IN");
 function errorText(e: unknown): string {
   if (e instanceof DriveError) return driveErrorText(e);
   const m = e instanceof Error ? e.message : "";
-  if (m === "offline" || !navigator.onLine) return "Backups and restores need an internet connection.";
-  if ((e as { code?: string })?.code === "permission-denied") return "Firestore refused a write. Check that the latest security rules are published, then Resume.";
-  if ((e as { code?: string })?.code === "resource-exhausted") return "The free plan's daily limit is used up. Try again after 1:30 PM.";
-  return m && m.length < 240 ? m : "Something went wrong. Try again.";
+  if (m === "offline" || !navigator.onLine) return i18n.t("backup:err.offline");
+  if ((e as { code?: string })?.code === "permission-denied") return i18n.t("backup:err.denied");
+  if ((e as { code?: string })?.code === "resource-exhausted") return i18n.t("backup:err.exhausted");
+  return m && m.length < 240 ? m : i18n.t("backup:err.generic");
 }
 
 type Preview = {
@@ -47,20 +49,21 @@ type Running = { label: string; detail?: string; progress?: number };
 function stepText(s: BackupStep): string {
   switch (s.step) {
     case "drive":
-      return "Connecting to Google Drive…";
+      return i18n.t("backup:step.drive");
     case "reading":
-      return s.detail ? `Reading ${s.detail.collection.toLowerCase()} (${n(s.detail.reads)} reads)` : "Reading your data…";
+      return s.detail ? i18n.t("backup:step.readingOf", { what: s.detail.collection.toLowerCase(), reads: n(s.detail.reads) }) : i18n.t("backup:step.reading");
     case "files":
-      return "Making the JSON and Excel files…";
+      return i18n.t("backup:step.files");
     case "upload":
-      return "Saving to Google Drive…";
+      return i18n.t("backup:step.upload");
     case "tidy":
-      return "Removing old backups…";
+      return i18n.t("backup:step.tidy");
   }
 }
 
 /** Backup and restore (S5, BK_d, BP_m, RS_m, RS_d). Backups go to the owner's own Google Drive; no server. */
 export default function BackupPage() {
+  const { t } = useTranslation(["backup", "common"]);
   const { base, refresh } = useOwner();
   const navigate = useNavigate();
   const desktop = useIsDesktop();
@@ -91,10 +94,10 @@ export default function BackupPage() {
   const confirmFull = (reads: number) => new Promise<boolean>((resolve) => setAskFull({ reads, resolve }));
 
   const backUp = async () => {
-    setRunning({ label: "Backing up…" });
+    setRunning({ label: t("backingUp") });
     try {
-      const r = await runBackup(state, { kind: "manual", interactive: true, confirmFull, onStep: (s) => setRunning({ label: "Backing up…", detail: stepText(s) }) });
-      toast.success(`Backup saved to Google Drive (${n(r.file.reads)} reads${r.deleted ? `, ${r.deleted} old files removed` : ""}).`);
+      const r = await runBackup(state, { kind: "manual", interactive: true, confirmFull, onStep: (s) => setRunning({ label: t("backingUp"), detail: stepText(s) }) });
+      toast.success(r.deleted ? t("saved.withDeleted", { reads: n(r.file.reads), count: r.deleted }) : t("saved.plain", { reads: n(r.file.reads) }));
       refresh();
       void loadList(cachedDriveToken());
     } catch (e) {
@@ -105,10 +108,10 @@ export default function BackupPage() {
   };
 
   const download = async (what: "json" | "xlsx") => {
-    setRunning({ label: what === "json" ? "Making the backup file…" : "Making the Excel file…" });
+    setRunning({ label: what === "json" ? t("making.json") : t("making.xlsx") });
     try {
       await runBackup(state, { kind: "manual", interactive: false, target: "device", files: [what], confirmFull, onStep: (s) => setRunning((r) => ({ label: r?.label ?? "", detail: stepText(s) })) });
-      toast.success("Saved to this device (Downloads).");
+      toast.success(t("savedDevice"));
     } catch (e) {
       if (!(e instanceof BackupCancelled)) toast.error(errorText(e));
     } finally {
@@ -121,7 +124,7 @@ export default function BackupPage() {
       await updateDoc(doc(db, "businesses", base.bid), { backupOnOpen: v });
       refresh();
     } catch {
-      toast.error("Could not save. Check your connection.");
+      toast.error(t("saveFailed"));
     }
   };
 
@@ -133,12 +136,12 @@ export default function BackupPage() {
   };
 
   const openDrive = async (item: BackupListItem) => {
-    if (!item.json) return toast.error("This backup has no JSON file.");
+    if (!item.json) return toast.error(t("noJson"));
     setOpening(item.backupId);
     try {
       const token = await driveToken(true);
       const r = await fetchBackup(token, item.json.id);
-      if (r.file.businessId !== base.bid) throw new Error("This file is of another business.");
+      if (r.file.businessId !== base.bid) throw new Error(t("otherBusiness"));
       showPreview(r.file, r.warnings, "drive");
     } catch (e) {
       toast.error(errorText(e));
@@ -149,7 +152,7 @@ export default function BackupPage() {
 
   const openFile = async (f: File | undefined) => {
     if (!f) return;
-    if (f.size > 200 * 1024 * 1024) return toast.error("This file is too large to be a DoorDelee backup.");
+    if (f.size > 200 * 1024 * 1024) return toast.error(t("tooLarge"));
     try {
       const r = await parseBackupBytes(await f.arrayBuffer());
       showPreview(r.file, r.warnings, "file");
@@ -159,21 +162,21 @@ export default function BackupPage() {
   };
 
   const onRestoreStep = (s: RestoreStep) => {
-    if (s.step === "safety") setRunning({ label: "Saving a backup of your current data first…", detail: s.backup ? stepText(s.backup) : undefined });
-    else if (s.step === "plan") setRunning({ label: "Working out the changes…" });
-    else if (s.step === "write") setRunning({ label: "Restoring…", detail: `Step ${s.done + 1} of ${s.total}`, progress: s.done / Math.max(1, s.total) });
+    if (s.step === "safety") setRunning({ label: t("restore.safety"), detail: s.backup ? stepText(s.backup) : undefined });
+    else if (s.step === "plan") setRunning({ label: t("restore.plan") });
+    else if (s.step === "write") setRunning({ label: t("restore.restoring"), detail: t("restore.step", { n: s.done + 1, total: s.total }), progress: s.done / Math.max(1, s.total) });
   };
 
   const afterRestore = (p: Promise<RestoreJob>) =>
     p
       .then((j) => {
-        toast.success(`Restore finished: ${n(j.writes)} records written${j.duesFixed ? `, dues of ${j.duesFixed} customers recalculated` : ""}.`);
+        toast.success(j.duesFixed ? t("restore.finishedDues", { writes: n(j.writes), count: j.duesFixed }) : t("restore.finished", { writes: n(j.writes) }));
         setJob(null);
         setPreview(null);
         refresh();
       })
       .catch(async (e) => {
-        if (e instanceof RestorePaused) toast.message(`Paused after ${n(e.job.writesToday)} writes to stay inside the free plan's daily limit. Tap Resume tomorrow.`);
+        if (e instanceof RestorePaused) toast.message(t("restore.pausedToast", { writes: n(e.job.writesToday) }));
         else toast.error(errorText(e));
         setJob((await loadRestoreJob(base.bid)) ?? null);
       })
@@ -182,11 +185,11 @@ export default function BackupPage() {
   const restore = () => {
     if (!preview) return;
     setConfirmRestore(false);
-    setRunning({ label: "Starting the restore…" });
+    setRunning({ label: t("restore.starting") });
     void afterRestore(startRestore(state, preview.file, onRestoreStep));
   };
   const resume = () => {
-    setRunning({ label: "Restoring…" });
+    setRunning({ label: t("restore.restoring") });
     void afterRestore(continueRestore(base.bid, onRestoreStep));
   };
 
@@ -195,7 +198,7 @@ export default function BackupPage() {
   const days = base.backup.lastAt ? differenceInCalendarDays(new Date(), base.backup.lastAt) : null;
   const warning = stale && !base.demo && (
     <NoticeBanner>
-      {base.backup.lastAt ? `Last backup was ${when(base.backup.lastAt)}, ${days === 1 ? "1 day" : `${days} days`} ago. Back up now.` : "No backup yet. Back up now to keep a copy in your own Google Drive."}
+      {base.backup.lastAt ? t("stale", { when: when(base.backup.lastAt), count: days ?? 0 }) : t("noBackupWarn")}
     </NoticeBanner>
   );
 
@@ -204,7 +207,7 @@ export default function BackupPage() {
       <p className="text-label font-semibold">{running.label}</p>
       {running.detail && <p className="text-caption text-muted-foreground">{running.detail}</p>}
       <ProgressBar value={running.progress ?? 0.1} label={running.label} />
-      <p className="text-meta text-muted-foreground">Keep this page open until it finishes.</p>
+      <p className="text-meta text-muted-foreground">{t("keepOpen")}</p>
     </section>
   );
 
@@ -212,12 +215,12 @@ export default function BackupPage() {
     <NoticeBanner
       action={
         <div className="flex gap-2">
-          <Button size="sm" onClick={resume}>Resume</Button>
-          <Button size="sm" variant="outline" onClick={() => void abandonRestore(base.bid).then(() => setJob(null))}>Stop</Button>
+          <Button size="sm" onClick={resume}>{t("restore.resume")}</Button>
+          <Button size="sm" variant="outline" onClick={() => void abandonRestore(base.bid).then(() => setJob(null))}>{t("restore.stop")}</Button>
         </div>
       }
     >
-      A restore of the backup from {when(job.source.takenAt)} stopped at step {job.next + 1} of {job.total}. Resume carries on where it stopped.
+      {t("restore.stopped", { when: when(job.source.takenAt), n: job.next + 1, total: job.total })}
     </NoticeBanner>
   );
 
@@ -226,18 +229,18 @@ export default function BackupPage() {
       <div className="flex gap-3">
         <Cloud className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
         <div>
-          <h2 className="text-row font-semibold">Synced to the cloud</h2>
-          <p className="text-caption text-muted-foreground">Every change saves as you go. A new phone or laptop with your login gets all your data.</p>
+          <h2 className="text-row font-semibold">{t("cloud.title")}</h2>
+          <p className="text-caption text-muted-foreground">{t("cloud.body")}</p>
         </div>
       </div>
       <Button block onClick={() => void backUp()} disabled={!!running || base.demo}>
         <CloudUpload aria-hidden />
-        Back up now
+        {t("backUpNow")}
       </Button>
       <p className="text-meta text-muted-foreground">
         {base.demo
-          ? "Sample data is not backed up."
-          : `Saves a copy to your Google Drive, folder “${FOLDER_NAME}”.${base.backup.lastAt ? ` Last backup: ${when(base.backup.lastAt)}${base.backup.lastReads ? ` (${n(base.backup.lastReads)} reads)` : ""}.` : ""}`}
+          ? t("cloud.demo")
+          : `${t("cloud.saves", { folder: FOLDER_NAME })}${base.backup.lastAt ? ` ${base.backup.lastReads ? t("cloud.lastReads", { when: when(base.backup.lastAt), reads: n(base.backup.lastReads) }) : t("cloud.last", { when: when(base.backup.lastAt) })}` : ""}`}
       </p>
     </section>
   );
@@ -246,32 +249,32 @@ export default function BackupPage() {
     <section className={card}>
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <h2 className="text-row font-semibold">Back up on open</h2>
-          <p className="text-caption text-muted-foreground">Automatic, once a day: the first time you open DoorDelee</p>
+          <h2 className="text-row font-semibold">{t("onOpen.title")}</h2>
+          <p className="text-caption text-muted-foreground">{t("onOpen.body")}</p>
         </div>
-        <Toggle checked={base.backup.onOpen} onChange={(v) => void toggleOnOpen(v)} label="Back up on open" />
+        <Toggle checked={base.backup.onOpen} onChange={(v) => void toggleOnOpen(v)} label={t("onOpen.title")} />
       </div>
-      <p className="text-caption text-muted-foreground">Keeps the last 30 daily backups and one a month for 12 months.</p>
+      <p className="text-caption text-muted-foreground">{t("onOpen.keeps")}</p>
     </section>
   );
 
   const copyCard = (
     <section className={card}>
       <div>
-        <h2 className="text-row font-semibold">Keep your own copy</h2>
-        <p className="text-caption text-muted-foreground">Save a file to this phone or computer</p>
+        <h2 className="text-row font-semibold">{t("copy.title")}</h2>
+        <p className="text-caption text-muted-foreground">{t("copy.body")}</p>
       </div>
       <Button variant="outline" block onClick={() => void download("xlsx")} disabled={!!running || base.demo}>
         <Download aria-hidden />
-        Download Excel
+        {t("copy.excel")}
       </Button>
       <Button variant="outline" block onClick={() => void download("json")} disabled={!!running || base.demo}>
         <FileText aria-hidden />
-        Download full backup (JSON)
+        {t("copy.json")}
       </Button>
       <Button variant="outline" block onClick={() => fileInput.current?.click()} disabled={!!running || base.demo}>
         <Upload aria-hidden />
-        Restore from a backup file
+        {t("copy.restoreFile")}
       </Button>
       <input
         ref={fileInput}
@@ -287,29 +290,29 @@ export default function BackupPage() {
   );
 
   const tagOf = (b: BackupListItem) => {
-    if (b.kind === "safety") return "Before restore";
-    if (differenceInCalendarDays(new Date(), new Date(b.takenAt)) > 30) return "Monthly";
-    return b.kind === "auto" ? "Automatic" : "Manual";
+    if (b.kind === "safety") return t("tag.safety");
+    if (differenceInCalendarDays(new Date(), new Date(b.takenAt)) > 30) return t("tag.monthly");
+    return b.kind === "auto" ? t("tag.auto") : t("tag.manual");
   };
   const listCard = (
-    <section className={card} aria-label="Backups">
-      <h2 className="border-b border-border pb-2 text-row font-semibold">Backups</h2>
-      {list === null && <p className="text-caption text-muted-foreground">Loading…</p>}
+    <section className={card} aria-label={t("list.title")}>
+      <h2 className="border-b border-border pb-2 text-row font-semibold">{t("list.title")}</h2>
+      {list === null && <p className="text-caption text-muted-foreground">{t("loading")}</p>}
       {list === "connect" && (
         <>
-          <p className="text-caption text-muted-foreground">Allow Google Drive access to see your backups.</p>
+          <p className="text-caption text-muted-foreground">{t("list.allow")}</p>
           <Button variant="outline" onClick={() => void driveToken(true).then((t) => loadList(t)).catch((e) => toast.error(errorText(e)))}>
-            Connect Google Drive
+            {t("list.connect")}
           </Button>
         </>
       )}
       {list === "error" && (
         <>
-          <p className="text-caption text-muted-foreground">Could not load your backups.</p>
-          <Button variant="outline" onClick={() => void loadList(cachedDriveToken())}>Try again</Button>
+          <p className="text-caption text-muted-foreground">{t("list.loadError")}</p>
+          <Button variant="outline" onClick={() => void loadList(cachedDriveToken())}>{t("tryAgain")}</Button>
         </>
       )}
-      {Array.isArray(list) && list.length === 0 && <p className="text-caption text-muted-foreground">No backups yet.</p>}
+      {Array.isArray(list) && list.length === 0 && <p className="text-caption text-muted-foreground">{t("list.none")}</p>}
       {Array.isArray(list) && list.length > 0 && (
         <ul className="flex flex-col divide-y divide-border">
           {list.map((b) => (
@@ -317,7 +320,7 @@ export default function BackupPage() {
               key={b.backupId}
               when={when(b.takenAt)}
               tag={tagOf(b)}
-              summary={b.counts ? `${n(b.counts.customers)} customers · ${n(b.counts.deliveries)} deliveries · ${n(b.counts.bills)} bills` : "Details in the preview"}
+              summary={b.counts ? t("list.summary", { customers: n(b.counts.customers), deliveries: n(b.counts.deliveries), bills: n(b.counts.bills) }) : t("list.details")}
               onPreview={() => void openDrive(b)}
               busy={opening === b.backupId}
               selected={preview?.file.backupId === b.backupId}
@@ -336,16 +339,16 @@ export default function BackupPage() {
         <TypedConfirmSheet
           open={confirmRestore}
           onOpenChange={setConfirmRestore}
-          title="Restore this backup?"
-          lead={`Your data goes back to the backup from ${when(preview.file.takenAt)}.`}
+          title={t("confirm.title")}
+          lead={t("confirm.lead", { when: when(preview.file.takenAt) })}
           body={
             <div className="flex flex-col gap-2">
-              <p>We will first save a backup of your current data, so you can undo the restore.</p>
-              <p>Records added since the backup stay. Money records (bills, payments) are never deleted or changed.</p>
+              <p>{t("confirm.first")}</p>
+              <p>{t("confirm.stay")}</p>
             </div>
           }
           word="RESTORE"
-          actionLabel="Restore"
+          actionLabel={t("confirm.action")}
           onConfirm={restore}
         />
       )}
@@ -357,9 +360,9 @@ export default function BackupPage() {
             setAskFull(null);
           }
         }}
-        title="Read everything once?"
-        body={`This backup reads every record once: about ${n(askFull?.reads ?? 0)} of today's 50,000 free reads, shared by all vendors. Later backups read only what changed.`}
-        confirmLabel="Back up"
+        title={t("full.title")}
+        body={t("full.body", { reads: n(askFull?.reads ?? 0) })}
+        confirmLabel={t("full.confirm")}
         onConfirm={() => {
           askFull?.resolve(true);
           setAskFull(null);
@@ -370,7 +373,7 @@ export default function BackupPage() {
 
   const back = (to: () => void, title: string, sub: ReactNode) => (
     <header className="flex items-center gap-3">
-      <Button size="icon-sm" variant="outline" aria-label="Back" onClick={to}><ArrowLeft /></Button>
+      <Button size="icon-sm" variant="outline" aria-label={t("common:back")} onClick={to}><ArrowLeft /></Button>
       <div>
         <h1 className="font-display text-heading">{title}</h1>
         <p className="text-caption text-muted-foreground">{sub}</p>
@@ -382,7 +385,7 @@ export default function BackupPage() {
   if (!desktop && preview) {
     return (
       <>
-        {back(() => setPreview(null), "Preview backup", when(preview.file.takenAt))}
+        {back(() => setPreview(null), t("preview.title"), when(preview.file.takenAt))}
         {progress}
         {paused}
         {previewPanels}
@@ -395,10 +398,10 @@ export default function BackupPage() {
     return (
       <>
         <header className="flex items-center gap-3">
-          <Button size="icon-sm" variant="outline" aria-label="Back" onClick={() => navigate(`/o/${base.bid}/settings`)}><ArrowLeft /></Button>
+          <Button size="icon-sm" variant="outline" aria-label={t("common:back")} onClick={() => navigate(`/o/${base.bid}/settings`)}><ArrowLeft /></Button>
           <div>
-            <h1 className="font-display text-display">Backup and restore</h1>
-            <p className="text-body text-muted-foreground">{base.backup.lastAt ? `Last backup: ${when(base.backup.lastAt)}` : "No backup yet"}</p>
+            <h1 className="font-display text-display">{t("title")}</h1>
+            <p className="text-body text-muted-foreground">{base.backup.lastAt ? t("cloud.lastShort", { when: when(base.backup.lastAt) }) : t("none")}</p>
           </div>
         </header>
         <div className="grid items-start gap-5 grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -422,7 +425,7 @@ export default function BackupPage() {
 
   return (
     <>
-      {back(() => navigate(`/o/${base.bid}/settings`), "Backup and restore", "Settings")}
+      {back(() => navigate(`/o/${base.bid}/settings`), t("title"), t("settings"))}
       {warning}
       {paused}
       {progress}
@@ -436,6 +439,7 @@ export default function BackupPage() {
 }
 
 function PreviewPanels({ preview, bid, desktop, running, onRestore, onBack }: { preview: Preview; bid: string; desktop: boolean; running: boolean; onRestore: () => void; onBack: () => void }) {
+  const { t } = useTranslation(["backup", "common"]);
   const f = preview.file;
   const c = backupCounts(f);
   const now = preview.now;
@@ -455,47 +459,47 @@ function PreviewPanels({ preview, bid, desktop, running, onRestore, onBack }: { 
   );
   return (
     <>
-      <section className={card} aria-label="Backup contents">
-        <h2 className="text-section font-bold">Backup of {when(f.takenAt)}</h2>
+      <section className={card} aria-label={t("preview.contents")}>
+        <h2 className="text-section font-bold">{t("preview.backupOf", { when: when(f.takenAt) })}</h2>
         <div className="grid grid-cols-3 gap-2">
-          <CountTile value={c.customers} label="Customers" />
-          <CountTile value={c.deliveries} label="Deliveries" />
-          <CountTile value={c.bills} label="Bills" />
-          <CountTile value={c.payments} label="Payments" />
-          <CountTile value={c.items} label="Items" />
-          <CountTile value={c.areas} label="Areas" />
+          <CountTile value={c.customers} label={t("preview.customers")} />
+          <CountTile value={c.deliveries} label={t("preview.deliveries")} />
+          <CountTile value={c.bills} label={t("preview.bills")} />
+          <CountTile value={c.payments} label={t("preview.payments")} />
+          <CountTile value={c.items} label={t("preview.items")} />
+          <CountTile value={c.areas} label={t("preview.areas")} />
         </div>
-        {preview.from === "file" && <p className="text-meta text-muted-foreground">From a file{f.businessName ? ` of ${f.businessName}` : ""}.</p>}
+        {preview.from === "file" && <p className="text-meta text-muted-foreground">{f.businessName ? t("preview.fromFileOf", { name: f.businessName }) : t("preview.fromFile")}</p>}
       </section>
       {other && (
         <NoticeBanner>
-          This backup is of another business{f.businessName ? ` (${f.businessName})` : ""}. It can only go into a business with no customers or money records yet, so two vendors' data never mix.
+          {t("preview.other", { name: f.businessName ? ` (${f.businessName})` : "" })}
         </NoticeBanner>
       )}
       {preview.warnings.length > 0 && <NoticeBanner tone="info">{preview.warnings.slice(0, 3).join(" ")}</NoticeBanner>}
-      <section className={card} aria-label="What changes if you restore">
-        <h2 className="text-section font-bold">What changes if you restore</h2>
-        {now === null && <p className="text-caption text-muted-foreground">Checking your current data…</p>}
-        {now === "error" && <p className="text-caption text-muted-foreground">Could not check your current data (needs a connection).</p>}
+      <section className={card} aria-label={t("preview.changes")}>
+        <h2 className="text-section font-bold">{t("preview.changes")}</h2>
+        {now === null && <p className="text-caption text-muted-foreground">{t("preview.checking")}</p>}
+        {now === "error" && <p className="text-caption text-muted-foreground">{t("preview.checkFailed")}</p>}
         {nowReady && (
           <ul className="flex flex-col divide-y divide-border">
-            {row("Customers added since", `${n(Math.max(0, now.customers - c.customers))} stay`)}
-            {row("Payments and bills since", `${n(now.moneySince)} stay`)}
-            {row("Deliveries marked since", `${n(now.markedSince)}`)}
+            {row(t("preview.custSince"), t("preview.stay", { n: n(Math.max(0, now.customers - c.customers)) }))}
+            {row(t("preview.moneySince"), t("preview.stay", { n: n(now.moneySince) }))}
+            {row(t("preview.marksSince"), `${n(now.markedSince)}`)}
           </ul>
         )}
         <p className="text-caption text-muted-foreground">
-          Records changed or deleted since the backup go back to it, including delivery marks on its days. We back up your current data first, so you can undo this.
+          {t("preview.revert")}
         </p>
         <p className="text-meta text-muted-foreground">
-          Writes at most {n(restorable)} records (only what differs){restorable > RESTORE_WRITES_PER_DAY ? `; above ${n(RESTORE_WRITES_PER_DAY)} a day it pauses and you resume the next day` : ""}.
+          {restorable > RESTORE_WRITES_PER_DAY ? t("preview.writesPause", { n: n(restorable), limit: n(RESTORE_WRITES_PER_DAY) }) : t("preview.writes", { n: n(restorable) })}
         </p>
       </section>
       {!desktop && (
-        <section className={card} aria-label="Customers in this backup">
+        <section className={card} aria-label={t("preview.custIn")}>
           <div>
-            <h2 className="text-section font-bold">Customers in this backup</h2>
-            <p className="text-caption text-muted-foreground">Showing {Math.min(3, customers.length)} of {n(customers.length)}</p>
+            <h2 className="text-section font-bold">{t("preview.custIn")}</h2>
+            <p className="text-caption text-muted-foreground">{t("preview.showing", { shown: Math.min(3, customers.length), total: n(customers.length) })}</p>
           </div>
           <ul className="flex flex-col divide-y divide-border">
             {customers.slice(0, 3).map((x, i) => (
@@ -509,9 +513,9 @@ function PreviewPanels({ preview, bid, desktop, running, onRestore, onBack }: { 
       )}
       <Button variant="outline" block className="border-border bg-surface text-danger" onClick={onRestore} disabled={running || blocked}>
         <History aria-hidden />
-        Restore this backup
+        {t("preview.restore")}
       </Button>
-      {!desktop && <Button variant="outline" block onClick={onBack}>Back</Button>}
+      {!desktop && <Button variant="outline" block onClick={onBack}>{t("common:back")}</Button>}
     </>
   );
 }

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { AlertTriangle, History } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/app/BottomSheet";
@@ -27,6 +28,7 @@ export function TypedConfirmSheet({
   actionLabel: string;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation(["shared", "common"]);
   const [typed, setTyped] = useState("");
   const ok = typed.trim().toUpperCase() === word.toUpperCase();
   const close = (o: boolean) => {
@@ -40,7 +42,7 @@ export function TypedConfirmSheet({
       title={title}
       footer={
         <div className="grid grid-cols-2 gap-3">
-          <Button variant="outline" onClick={() => close(false)}>Cancel</Button>
+          <Button variant="outline" onClick={() => close(false)}>{t("common:cancel")}</Button>
           <Button
             className="bg-danger-solid text-on-danger hover:bg-danger-solid/90"
             disabled={!ok}
@@ -62,7 +64,7 @@ export function TypedConfirmSheet({
         <p className="text-body font-semibold">{lead}</p>
         {body && <div className="text-caption text-muted-foreground">{body}</div>}
         <label className="flex flex-col gap-1.5 text-label font-semibold text-muted-foreground">
-          Type {word} to confirm
+          {t("confirm.typeWord", { word })}
           <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
         </label>
       </div>

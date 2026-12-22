@@ -5,6 +5,7 @@ import { format } from "@/i18n/date";
 import { doc, getDoc } from "firebase/firestore";
 import { ArrowLeft, Pencil, Phone, Plus, Receipt, Send, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { AmountText } from "@/components/app/AmountText";
@@ -23,11 +24,12 @@ import { addDue, changePlan, loadPlan, removeCustomer } from "./data";
 import { PlanEditor } from "./PlanEditor";
 import { describePlan } from "./plan-text";
 
-const ENTRY_LABEL: Record<string, string> = { bill: "Bill", payment: "Payment", openingDue: "Previous due", adjustment: "Correction", reversal: "Reversal" };
+const ENTRY_KEY = { bill: "entryBill", payment: "entryPayment", openingDue: "entryOpeningDue", adjustment: "entryAdjustment", reversal: "entryReversal" } as const;
 const ms = (at: unknown) => (at as { toMillis?: () => number } | null)?.toMillis?.() ?? Number.MAX_SAFE_INTEGER;
 
 /** Customer detail (D2): plan, what they owe, and the owner's actions. The delivery calendar arrives with Today (Step 5). */
 export default function CustomerDetailPage() {
+  const { t } = useTranslation(["customers", "common"]);
   const { id = "" } = useParams();
   const { base } = useOwner();
   const navigate = useNavigate();
@@ -53,19 +55,20 @@ export default function CustomerDetailPage() {
     void load();
   }, [load]);
 
-  if (c === undefined) return <p className="text-muted-foreground" aria-busy>Loading…</p>;
-  if (c === null) return <p className="py-10 text-center text-muted-foreground">This customer was not found.</p>;
+  if (c === undefined) return <p className="text-muted-foreground" aria-busy>{t("loading")}</p>;
+  if (c === null) return <p className="py-10 text-center text-muted-foreground">{t("notFound")}</p>;
 
   const area = base.areas.find((a) => a.id === c.areaId);
   const wing = area?.wings.find((w) => w.id === c.wingId)?.name;
-  const spot = c.flat ? `${wing ? `${wing}-` : ""}${c.flat}` : c.houseNo ? `House ${c.houseNo}` : "";
+  const spot = c.flat ? `${wing ? `${wing}-` : ""}${c.flat}` : c.houseNo ? t("houseSpot", { n: c.houseNo }) : "";
   const balance = dueFields(dues).duePaise;
   const unpaid = allocateDues(ledger, "9999-99").rows;
-  const periodLabel = (p: string) => (p === "before" ? "Before using DoorDelee" : monthLabel(p));
+  const periodLabel = (p: string) => (p === "before" ? t("beforeUsing") : monthLabel(p));
   const entryText = (e: LedgerEntry) => {
-    if (e.type === "payment") return `Payment · ${e.paidOn ? format(new Date(e.paidOn), "d MMM yyyy") : periodLabel(e.period)}${e.method ? ` · ${e.method === "upi" ? "UPI" : e.method === "cash" ? "Cash" : "Other"}` : ""}`;
-    if (e.type === "adjustment") return `${e.amountPaise < 0 ? "Discount" : "Extra charge"} · ${periodLabel(e.period)}`;
-    return `${ENTRY_LABEL[e.type] ?? e.type} · ${periodLabel(e.period)}`;
+    if (e.type === "payment") return `${t("entryPayment")} · ${e.paidOn ? format(new Date(e.paidOn), "d MMM yyyy") : periodLabel(e.period)}${e.method ? ` · ${e.method === "upi" ? "UPI" : e.method === "cash" ? t("methodCash") : t("methodOther")}` : ""}`;
+    if (e.type === "adjustment") return `${e.amountPaise < 0 ? t("discount") : t("extraCharge")} · ${periodLabel(e.period)}`;
+    const key = ENTRY_KEY[e.type as keyof typeof ENTRY_KEY];
+    return `${key ? t(key) : e.type} · ${periodLabel(e.period)}`;
   };
   const entries = showAll ? ledger : ledger.slice(0, 8);
   const customer = { id, linkedUid: c.linkedUid, dues };
@@ -73,41 +76,41 @@ export default function CustomerDetailPage() {
   return (
     <>
       <header className="flex items-center gap-3">
-        <Button size="icon-sm" variant="outline" aria-label="Back" onClick={() => navigate(`/o/${base.bid}/customers`)}><ArrowLeft /></Button>
+        <Button size="icon-sm" variant="outline" aria-label={t("common:back")} onClick={() => navigate(`/o/${base.bid}/customers`)}><ArrowLeft /></Button>
         <div className="min-w-0 flex-1">
           <h1 className="font-display text-heading break-words">{c.name}</h1>
           <p className="text-caption text-muted-foreground">{[area?.name, spot].filter(Boolean).join(" · ")}</p>
         </div>
-        {c.phone && <Button size="icon" variant="outline" aria-label={`Call ${c.name}`} nativeButton={false} render={<a href={`tel:+91${c.phone}`} />}><Phone /></Button>}
+        {c.phone && <Button size="icon" variant="outline" aria-label={t("callName", { name: c.name })} nativeButton={false} render={<a href={`tel:+91${c.phone}`} />}><Phone /></Button>}
       </header>
 
       <div className="grid items-start gap-4 min-[1200px]:grid-cols-2">
         <StepCard>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="font-display text-group">Default order</h2>
-              <p className="text-body">{plan ? describePlan(base.items, plan.items, plan.schedule) : "No default order yet"}</p>
-              {plan && <p className="text-caption text-muted-foreground">From {format(new Date(plan.effectiveFrom), "d MMM yyyy")}</p>}
+              <h2 className="font-display text-group">{t("defaultOrder")}</h2>
+              <p className="text-body">{plan ? describePlan(base.items, plan.items, plan.schedule) : t("noDefaultOrderYet")}</p>
+              {plan && <p className="text-caption text-muted-foreground">{t("fromDate", { date: format(new Date(plan.effectiveFrom), "d MMM yyyy") })}</p>}
             </div>
-            <Button size="sm" variant="outline" onClick={() => setSheet("plan")}><Pencil aria-hidden /> Change plan</Button>
+            <Button size="sm" variant="outline" onClick={() => setSheet("plan")}><Pencil aria-hidden /> {t("changePlan")}</Button>
           </div>
         </StepCard>
 
         <StepCard>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="font-display text-group">{balance < 0 ? "Advance paid" : "Outstanding"}</h2>
+              <h2 className="font-display text-group">{balance < 0 ? t("advancePaid") : t("outstanding")}</h2>
               <AmountText paise={Math.abs(balance)} size="amount" tone={balance > 0 ? "due" : balance < 0 ? "credit" : "default"} />
             </div>
-            {balance > 0 ? <StatusChip tone="pending">Due</StatusChip> : <StatusChip status="paid" />}
+            {balance > 0 ? <StatusChip tone="pending">{t("due")}</StatusChip> : <StatusChip status="paid" />}
           </div>
           {unpaid.length > 0 && (
             <div className="flex flex-col gap-1">
-              <h3 className="text-label font-semibold text-muted-foreground">Unpaid by month (payments go to the oldest first)</h3>
+              <h3 className="text-label font-semibold text-muted-foreground">{t("unpaidByMonth")}</h3>
               <ul className="flex flex-col divide-y divide-border">
                 {unpaid.map((r) => (
                   <li key={r.period} className="flex items-center justify-between gap-3 py-2 text-caption">
-                    <span>{periodLabel(r.period)}{r.paid > 0 ? ` (part paid)` : ""}</span>
+                    <span>{periodLabel(r.period)}{r.paid > 0 ? ` ${t("partPaid")}` : ""}</span>
                     <AmountText paise={r.due} tone="due" />
                   </li>
                 ))}
@@ -115,14 +118,14 @@ export default function CustomerDetailPage() {
             </div>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <Button onClick={() => navigate(`/o/${base.bid}/customers/${id}/pay`)}><Receipt aria-hidden /> Record payment</Button>
-            <Button variant="secondary" className="bg-success-bg text-primary" onClick={() => setSheet("due")}><Plus aria-hidden /> Due or correction</Button>
+            <Button onClick={() => navigate(`/o/${base.bid}/customers/${id}/pay`)}><Receipt aria-hidden /> {t("recordPayment")}</Button>
+            <Button variant="secondary" className="bg-success-bg text-primary" onClick={() => setSheet("due")}><Plus aria-hidden /> {t("dueOrCorrection")}</Button>
           </div>
         </StepCard>
       </div>
 
       {ledger.length > 0 && (
-        <StepCard title="Statement" hint="Every bill, payment and due, newest first. Entries are never changed; a mistake is fixed with a correction.">
+        <StepCard title={t("statement")} hint={t("statementHint")}>
           <ul className="flex flex-col divide-y divide-border">
             {entries.map((e) => (
               <li key={e.id} className="flex items-center justify-between gap-3 py-2">
@@ -134,17 +137,17 @@ export default function CustomerDetailPage() {
               </li>
             ))}
           </ul>
-          {ledger.length > entries.length && <Button variant="outline" onClick={() => setShowAll(true)}>Show all {ledger.length}</Button>}
+          {ledger.length > entries.length && <Button variant="outline" onClick={() => setShowAll(true)}>{t("showAllN", { count: ledger.length })}</Button>}
         </StepCard>
       )}
 
       <div className="grid grid-cols-2 gap-3">
-        <Button className="col-span-2" onClick={() => navigate(`/o/${base.bid}/customers/${id}/bill`)}><Send aria-hidden /> WhatsApp bill</Button>
-        <Button variant="outline" onClick={() => navigate(`/o/${base.bid}/customers/${id}/edit`)}><Pencil aria-hidden /> Edit details</Button>
-        <Button variant="destructive" onClick={() => setConfirm(true)}><Trash2 aria-hidden /> Remove</Button>
+        <Button className="col-span-2" onClick={() => navigate(`/o/${base.bid}/customers/${id}/bill`)}><Send aria-hidden /> {t("whatsappBill")}</Button>
+        <Button variant="outline" onClick={() => navigate(`/o/${base.bid}/customers/${id}/edit`)}><Pencil aria-hidden /> {t("editDetails")}</Button>
+        <Button variant="destructive" onClick={() => setConfirm(true)}><Trash2 aria-hidden /> {t("remove")}</Button>
       </div>
 
-      <BottomSheet open={sheet === "plan"} onOpenChange={(o) => !o && setSheet(null)} title="Change plan" description="The new plan starts today. Past deliveries are not changed.">
+      <BottomSheet open={sheet === "plan"} onOpenChange={(o) => !o && setSheet(null)} title={t("changePlan")} description={t("planSheetDesc")}>
         {sheet === "plan" && (
           <PlanForm
             key="plan"
@@ -152,20 +155,20 @@ export default function CustomerDetailPage() {
             onSave={(lines, schedule) => {
               changePlan(base.bid, base.tz, id, c.linkedUid, schedule, lines);
               setSheet(null);
-              toast.success("Plan updated");
+              toast.success(t("planUpdated"));
               setTimeout(() => void load(), 400);
             }}
           />
         )}
       </BottomSheet>
-      <BottomSheet open={sheet === "due"} onOpenChange={(o) => !o && setSheet(null)} title="Due or correction" description="A new entry in their account. Earlier entries are never changed.">
+      <BottomSheet open={sheet === "due"} onOpenChange={(o) => !o && setSheet(null)} title={t("dueOrCorrection")} description={t("dueSheetDesc")}>
         {sheet === "due" && (
           <DueForm
             onSave={(kind, d) => {
               if (kind === "due") addDue(base.bid, customer, d);
               else addAdjustment(base.bid, customer, kind === "discount" ? -d.amountPaise : d.amountPaise, d.period, d.note);
               setSheet(null);
-              toast.success(kind === "discount" ? "Discount added" : kind === "charge" ? "Extra charge added" : "Due added");
+              toast.success(kind === "discount" ? t("discountAdded") : kind === "charge" ? t("chargeAdded") : t("dueAdded"));
               setTimeout(() => void load(), 400);
             }}
           />
@@ -174,9 +177,9 @@ export default function CustomerDetailPage() {
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
-        title={`Remove ${c.name}?`}
-        body="They disappear from your customer list. Their money records are kept."
-        confirmLabel="Remove customer"
+        title={t("removeTitle", { name: c.name })}
+        body={t("removeBody")}
+        confirmLabel={t("removeConfirm")}
         destructive
         onConfirm={() => {
           removeCustomer(base.bid, id);
@@ -188,13 +191,14 @@ export default function CustomerDetailPage() {
 }
 
 function PlanForm({ initial, onSave }: { initial: Plan | null; onSave: (l: PlanLine[], s: Schedule) => void }) {
+  const { t } = useTranslation(["customers", "common"]);
   const { base } = useOwner();
   const [lines, setLines] = useState<PlanLine[]>(initial?.items ?? []);
   const [schedule, setSchedule] = useState<Schedule>(initial?.schedule ?? { kind: "daily" });
   return (
     <div className="flex flex-col gap-4 px-4 pb-4">
       <PlanEditor items={base.items} lines={lines} schedule={schedule} onLines={setLines} onSchedule={setSchedule} />
-      <Button size="lg" onClick={() => onSave(lines, schedule)}>Save plan</Button>
+      <Button size="lg" onClick={() => onSave(lines, schedule)}>{t("savePlan")}</Button>
     </div>
   );
 }
@@ -202,6 +206,7 @@ function PlanForm({ initial, onSave }: { initial: Plan | null; onSave: (l: PlanL
 type DueKind = "due" | "charge" | "discount";
 
 function DueForm({ onSave }: { onSave: (kind: DueKind, d: { amountPaise: number; period: string; note: string }) => void }) {
+  const { t } = useTranslation(["customers", "common"]);
   const [kind, setKind] = useState<DueKind>("due");
   const [amount, setAmount] = useState("");
   const [period, setPeriod] = useState("before");
@@ -217,34 +222,34 @@ function DueForm({ onSave }: { onSave: (kind: DueKind, d: { amountPaise: number;
   };
   return (
     <div className="flex flex-col gap-4 px-4 pb-4">
-      <FormField label="What is it?">
+      <FormField label={t("whatIsIt")}>
         <Select value={kind} onChange={(e) => pickKind(e.target.value as DueKind)}>
-          <option value="due">Previous due (owed from before)</option>
-          <option value="charge">Extra charge</option>
-          <option value="discount">Discount or write-off</option>
+          <option value="due">{t("kindDue")}</option>
+          <option value="charge">{t("kindCharge")}</option>
+          <option value="discount">{t("kindDiscount")}</option>
         </Select>
       </FormField>
-      <FormField label="Amount" error={error}>
+      <FormField label={t("amount")} error={error}>
         <Input inputMode="decimal" placeholder="₹ 0" value={amount} onChange={(e) => { setAmount(e.target.value); setError(""); }} />
       </FormField>
-      <FormField label="For month">
+      <FormField label={t("forMonth")}>
         <Select value={period} onChange={(e) => setPeriod(e.target.value)}>
-          {kind === "due" && <option value="before">Before using DoorDelee</option>}
+          {kind === "due" && <option value="before">{t("beforeUsing")}</option>}
           {months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
         </Select>
       </FormField>
-      <FormField label={kind === "due" ? "Note (optional)" : "Reason (optional)"}>
-        <Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder={kind === "discount" ? "e.g. milk was sour on 3 Dec" : "e.g. pending since Diwali"} />
+      <FormField label={kind === "due" ? t("noteOptional") : t("noteChargeLabel")}>
+        <Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder={kind === "discount" ? t("discountPh") : t("noteDuePh")} />
       </FormField>
       <Button
         size="lg"
         onClick={() => {
           const p = parseRupees(amount);
-          if (p == null) return setError("Enter an amount like 1200");
+          if (p == null) return setError(t("errAmount"));
           onSave(kind, { amountPaise: p, period, note: note.trim() });
         }}
       >
-        {kind === "discount" ? "Add discount" : kind === "charge" ? "Add extra charge" : "Add due"}
+        {kind === "discount" ? t("addDiscount") : kind === "charge" ? t("addCharge") : t("addDue")}
       </Button>
     </div>
   );

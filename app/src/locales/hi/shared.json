@@ -1,1 +1,187 @@
-{}
+{
+  "status": {
+    "delivered": "पहुँचा दिया",
+    "paid": "भुगतान हो गया",
+    "pending": "बाकी",
+    "changed": "बदला गया",
+    "skipped": "छोड़ा गया",
+    "partial": "आंशिक",
+    "notDelivered": "नहीं पहुँचा",
+    "dues": "बकाया",
+    "sent": "बिल भेजा",
+    "waiting": "इंतज़ार में",
+    "unpaid": "भुगतान बाकी",
+    "claimed": "भुगतान का दावा",
+    "confirmed": "पुष्टि हो गई",
+    "rejected": "नहीं मिला"
+  },
+  "reason": {
+    "doorLocked": "दरवाज़ा बंद था",
+    "customerSaidNo": "ग्राहक ने मना किया",
+    "outOfStock": "स्टॉक खत्म",
+    "other": "अन्य",
+    "label": "कारण",
+    "hint": "कारण चुनें। इसका बिल नहीं बनेगा।",
+    "noteRequired": "नोट (ज़रूरी)",
+    "whatHappened": "क्या हुआ?",
+    "addNote": "छोटा सा नोट लिखें",
+    "cta": "नहीं पहुँचा दर्ज करें"
+  },
+  "actions": {
+    "edit": "बदलें",
+    "delete": "हटाएँ",
+    "remove": "निकालें",
+    "add": "जोड़ें",
+    "done": "हो गया",
+    "close": "बंद करें",
+    "retry": "फिर कोशिश करें",
+    "share": "भेजें",
+    "copy": "कॉपी करें",
+    "copied": "कॉपी हो गया",
+    "next": "आगे",
+    "yes": "हाँ",
+    "no": "नहीं",
+    "confirm": "पक्का करें",
+    "search": "खोजें",
+    "loading": "लोड हो रहा है…",
+    "preview": "देखें",
+    "opening": "खुल रहा है…",
+    "deleting": "हटा रहे हैं…",
+    "clear": "साफ़ करें",
+    "undo": "वापस करें",
+    "reload": "फिर लोड करें"
+  },
+  "auth": {
+    "google": "Google से आगे बढ़ें",
+    "phone": "फ़ोन नंबर और OTP से आएँ",
+    "phoneWrongCode": "कोड गलत है। SMS देखकर फिर कोशिश करें।",
+    "phoneTooMany": "बहुत बार कोशिश हो गई। थोड़ा रुककर फिर करें।",
+    "phoneNoNetwork": "इंटरनेट नहीं है। जुड़कर फिर कोशिश करें।",
+    "phoneGeneric": "कुछ गड़बड़ हो गई। फिर कोशिश करें।",
+    "phoneInvalid": "10 अंकों का मोबाइल नंबर डालें",
+    "phoneTitleCode": "कोड डालें",
+    "phoneTitle": "फ़ोन से साइन इन करें",
+    "phoneSent": "हमने +91 {{phone}} पर 6 अंकों का कोड भेजा है",
+    "phoneWillSend": "हम आपको SMS से कोड भेजेंगे।",
+    "phoneVerify": "जाँचें और आगे बढ़ें",
+    "phoneSend": "कोड भेजें",
+    "phoneChange": "नंबर बदलें",
+    "phoneCodeLabel": "SMS कोड",
+    "phoneCodePlaceholder": "6 अंकों का कोड",
+    "phoneNumberLabel": "मोबाइल नंबर",
+    "notSignedIn": "साइन इन नहीं है",
+    "codeFailed": "कोड नहीं बन सका। फिर कोशिश करें।"
+  },
+  "dialog": {
+    "close": "बंद करें"
+  },
+  "calendar": {
+    "prev": "पिछला महीना",
+    "next": "अगला महीना",
+    "legend": "संकेत",
+    "day": "{{date}}",
+    "dayState": "{{date}}, {{state}}"
+  },
+  "confirm": {
+    "typeToConfirm": "पक्का करने के लिए “{{word}}” लिखें",
+    "typeWord": "पक्का करने के लिए {{word}} लिखें"
+  },
+  "demo": {
+    "text": "यह नमूना डेटा है। इसमें कुछ भी असली नहीं है, और यह कुल रकम और बैकअप में नहीं गिना जाता।",
+    "delete": "नमूना डेटा हटाएँ"
+  },
+  "exception": {
+    "description": "जो पहुँचाया गया उसे बदलें, या अपवाद दर्ज करें।",
+    "partialTitle": "आंशिक डिलीवरी",
+    "partialHint": "जितना असल में दिया उतनी मात्रा लिखें",
+    "savePartial": "आंशिक डिलीवरी सेव करें",
+    "extraTitle": "अतिरिक्त सामान जोड़ें",
+    "extraHint": "ग्राहक ने मौके पर जो और माँगा उसके लिए",
+    "item": "सामान",
+    "packSize": "पैक का आकार",
+    "extraPacks": "अतिरिक्त पैक",
+    "addToBill": "आज के बिल में जोड़ें",
+    "asPlanned": "तय के अनुसार पहुँचा दिया दर्ज करें"
+  },
+  "load": {
+    "title": "गाड़ी में माल रखें",
+    "nothing": "आज रखने के लिए कुछ नहीं है।",
+    "ofDelivered": "में से {{total}} पहुँचे",
+    "pending": "बाकी"
+  },
+  "offline": "आप ऑफ़लाइन हैं। जो सेव करेंगे वह इसी फ़ोन में रहेगा और नेट आने पर सिंक हो जाएगा।",
+  "offerFrom": "{{vendor}} की ओर से ऑफ़र",
+  "placeholder": {
+    "switch": "भूमिका / व्यवसाय बदलें"
+  },
+  "upi": {
+    "amountAria": "चुकाने की रकम",
+    "amountTo": "{{name}} को चुकाने की रकम",
+    "noUpi": "{{name}} ने अभी UPI ID नहीं जोड़ी है। उन्हें नकद दें या उनसे UPI ID माँगें।",
+    "payTo": "इन्हें भुगतान करें",
+    "copy": "UPI ID कॉपी करें",
+    "copied": "UPI ID कॉपी हो गई",
+    "copyFailed": "कॉपी नहीं हो सकी। UPI ID है {{upiId}}",
+    "notReliable": "iPhone या कंप्यूटर पर UPI लिंक से ऐप भरोसे से नहीं खुलते। UPI ID कॉपी करें या QR स्कैन करें, अपने UPI ऐप में भुगतान करें, फिर यहाँ लौटें।",
+    "payWithApp": "UPI ऐप से भुगतान करें",
+    "phoneShows": "आपका फ़ोन अपने UPI ऐप दिखाएगा, रकम और नोट पहले से भरे होंगे।",
+    "qrAria": "UPI QR कोड",
+    "qrLabel": "{{name}} को भुगतान के लिए UPI QR कोड",
+    "scanYour": "अपने फ़ोन के किसी भी UPI ऐप से स्कैन करें",
+    "scanOther": "दूसरे फ़ोन के किसी भी UPI ऐप से स्कैन करें",
+    "iHavePaid": "मैंने भुगतान कर दिया",
+    "duesChange": "{{name}} के भुगतान की पुष्टि करने के बाद आपका बकाया बदलेगा।"
+  },
+  "qty": {
+    "quantity": "मात्रा",
+    "decrease": "{{label}} घटाएँ",
+    "increase": "{{label}} बढ़ाएँ"
+  },
+  "selection": {
+    "region": "चुने हुए",
+    "count": "{{count}} चुने गए",
+    "markDelivered": "पहुँचा दिया दर्ज करें"
+  },
+  "societyProgress": "{{name}} की प्रगति",
+  "staffCard": {
+    "markDelivered": "{{name}} को पहुँचा दिया दर्ज करें"
+  },
+  "sync": {
+    "synced": "सब सिंक हो गया",
+    "syncing": "सिंक हो रहा है…",
+    "waiting_one": "{{count}} बदलाव सिंक के इंतज़ार में",
+    "waiting_other": "{{count}} बदलाव सिंक के इंतज़ार में",
+    "offline": "ऑफ़लाइन",
+    "offlineWaiting_one": "ऑफ़लाइन · {{count}} बदलाव सिंक के इंतज़ार में",
+    "offlineWaiting_other": "ऑफ़लाइन · {{count}} बदलाव सिंक के इंतज़ार में"
+  },
+  "tomorrow": {
+    "usual": "रोज़ का: {{usual}}"
+  },
+  "vendorAria": "विक्रेता",
+  "whatsapp": {
+    "preview": "संदेश का पूर्वावलोकन"
+  },
+  "wizard": {
+    "step": "चरण {{step}} / {{total}}",
+    "skip": "अभी छोड़ें"
+  },
+  "earningsPerDay": "रोज़ की कमाई: {{list}}",
+  "pwa": {
+    "newVersion": "नया वर्ज़न तैयार है"
+  },
+  "joinCode": "जुड़ने का कोड",
+  "offerIcon": {
+    "megaphone": "घोषणा",
+    "tag": "डील",
+    "sparkles": "नया",
+    "milk": "डेयरी",
+    "gift": "तोहफ़ा"
+  },
+  "offerColor": {
+    "amber": "पीला-नारंगी",
+    "green": "हरा",
+    "red": "लाल",
+    "neutral": "सादा"
+  }
+}

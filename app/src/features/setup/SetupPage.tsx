@@ -1,7 +1,9 @@
 import { EmptyState } from "@/components/app/EmptyState";
 import { Button } from "@/components/ui/button";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Navigate, useNavigate, useParams } from "react-router";
+import { currentLang } from "@/i18n";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth-context";
 import AreasStep from "./AreasStep";
@@ -15,17 +17,18 @@ import { createBusiness, finishSetup, loadSetup, setStep, TOTAL_STEPS, type Setu
 import type { SetupPatch } from "./steps";
 import { WizardLayout } from "./WizardLayout";
 
-const COPY: { title: string; description: string }[] = [
-  { title: "Your business", description: "This appears on every bill you send. Skip anything and fill it in later." },
-  { title: "What do you deliver?", description: "Pick items and set a rate for each pack size. You can change these anytime in Settings." },
-  { title: "Where do you deliver?", description: "Add your societies and areas. Wings and flats come later, one at a time." },
-  { title: "How do you deliver?", description: "Set your days, time and the cutoff after which customers cannot change tomorrow’s order." },
-  { title: "Your customers", description: "Invite customers with your join code. You approve each one before they see anything." },
-  { title: "Delivery staff", description: "Optional. Helpers see only their own route and can mark deliveries. They never see earnings or rates." },
-  { title: "Ready to go", description: "Here is what you set up. Tap Edit on anything to change it." },
-];
+const COPY = [
+  { title: "copy1Title", description: "copy1Desc" },
+  { title: "copy2Title", description: "copy2Desc" },
+  { title: "copy3Title", description: "copy3Desc" },
+  { title: "copy4Title", description: "copy4Desc" },
+  { title: "copy5Title", description: "copy5Desc" },
+  { title: "copy6Title", description: "copy6Desc" },
+  { title: "copy7Title", description: "copy7Desc" },
+] as const;
 
-const blankProfile = (ownerName: string) => ({ name: "", ownerName, phone: "", whatsapp: "", upiId: "", lang: "en" as const });
+/** A new business starts with bills in the language the vendor is using the app in. */
+const blankProfile = (ownerName: string) => ({ name: "", ownerName, phone: "", whatsapp: "", upiId: "", lang: currentLang() });
 
 /** The owner setup wizard. `/o/setup` is step 1 before the business exists; `/o/:bid/setup/:step` after. */
 export default function SetupPage() {
@@ -34,6 +37,7 @@ export default function SetupPage() {
 }
 
 function Wizard() {
+  const { t } = useTranslation("setup");
   const { bid, step: stepParam } = useParams();
   const step = Math.min(Math.max(Number(stepParam ?? 1) || 1, 1), TOTAL_STEPS);
   const { user, memberships } = useAuth();
@@ -72,7 +76,7 @@ function Wizard() {
     const owned = memberships.find((m) => m.role === "owner" && !(m as { demo?: boolean }).demo);
     if (owned) return <Navigate to={path(owned.businessId, 1)} replace />;
   }
-  if (state === "error") return <div className="mx-auto max-w-[480px] p-6"><EmptyState title="Could not load your setup" body="Check your connection and try again." action={<Button onClick={() => { setState("loading"); setTries((n) => n + 1); }}>Try again</Button>} /></div>;
+  if (state === "error") return <div className="mx-auto max-w-[480px] p-6"><EmptyState title={t("loadFailed")} body={t("checkConnection")} action={<Button onClick={() => { setState("loading"); setTries((n) => n + 1); }}>{t("tryAgain")}</Button>} /></div>;
   if (state === "missing") return <Navigate to="/o/setup" replace />;
   if (bid && (state === "loading" || !data)) {
     return (
@@ -134,8 +138,8 @@ function Wizard() {
   return (
     <WizardLayout
       step={step}
-      title={copy.title}
-      description={copy.description}
+      title={t(copy.title)}
+      description={t(copy.description)}
       onBack={() => (step === 1 ? navigate("/switch") : goTo(step - 1))}
       onNext={onNext}
       onSkip={onSkip}

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { today as todayKey, type DeliveryLogEntry } from "@doordelee/shared";
 import { addDays, parseISO } from "date-fns";
 import { format } from "@/i18n/date";
@@ -9,15 +10,16 @@ import { EmptyState } from "@/components/app/EmptyState";
 import { Button } from "@/components/ui/button";
 import { useOwner } from "@/features/owner/owner-context";
 import { db } from "@/lib/firebase";
-import { describeLog } from "./helpers";
+import { clockTime, describeLog } from "./helpers";
 
 type Entry = DeliveryLogEntry & { id: string };
 const ms = (t: unknown) => (t as { toMillis?: () => number } | null)?.toMillis?.() ?? 0;
-const clock = (t: unknown) => new Date(ms(t)).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toUpperCase();
+const clock = (t: unknown) => clockTime(new Date(ms(t)), "Asia/Kolkata");
 const PAGE = 40;
 
 /** Change history for a day: who marked what and when. Owner only; one read of up to 300 small records per day opened. */
 export default function HistoryPage() {
+  const { t } = useTranslation(["today", "shared", "common"]);
   const { base } = useOwner();
   const today = todayKey(base.tz);
   const [date, setDate] = useState(today);
@@ -44,20 +46,20 @@ export default function HistoryPage() {
   return (
     <>
       <header className="flex items-center gap-3">
-        <Button size="icon-sm" variant="outline" aria-label="Back" nativeButton={false} render={<Link to="../today" />}><ArrowLeft /></Button>
+        <Button size="icon-sm" variant="outline" aria-label={t("common:back")} nativeButton={false} render={<Link to="../today" />}><ArrowLeft /></Button>
         <div className="min-w-0 flex-1">
           <p className="text-label font-semibold text-muted-foreground">{base.name}</p>
-          <h1 className="font-display text-heading">Change history</h1>
+          <h1 className="font-display text-heading">{t("changeHistory")}</h1>
         </div>
       </header>
       <div className="flex items-center justify-between gap-2 rounded-[14px] border border-border bg-surface p-2">
-        <Button size="icon-sm" variant="outline" aria-label="Previous day" onClick={() => go(format(addDays(parseISO(date), -1), "yyyy-MM-dd"))}><ChevronLeft /></Button>
+        <Button size="icon-sm" variant="outline" aria-label={t("historyPage.previousDay")} onClick={() => go(format(addDays(parseISO(date), -1), "yyyy-MM-dd"))}><ChevronLeft /></Button>
         <p className="text-body font-semibold">{format(parseISO(date), "EEEE, d MMM yyyy")}</p>
-        <Button size="icon-sm" variant="outline" aria-label="Next day" disabled={date >= today} onClick={() => go(format(addDays(parseISO(date), 1), "yyyy-MM-dd"))}><ChevronRight /></Button>
+        <Button size="icon-sm" variant="outline" aria-label={t("historyPage.nextDay")} disabled={date >= today} onClick={() => go(format(addDays(parseISO(date), 1), "yyyy-MM-dd"))}><ChevronRight /></Button>
       </div>
-      {rows === null && <p className="text-caption text-muted-foreground">Loading…</p>}
-      {rows === "error" && <EmptyState title="Could not load the history" body="Check your connection and try again." action={<Button onClick={() => go(date)}>Try again</Button>} />}
-      {Array.isArray(rows) && list.length === 0 && <EmptyState title="No changes this day" body="Every mark made by you or a helper shows here with who and when." />}
+      {rows === null && <p className="text-caption text-muted-foreground">{t("shared:actions.loading")}</p>}
+      {rows === "error" && <EmptyState title={t("historyPage.errorTitle")} body={t("historyPage.errorBody")} action={<Button onClick={() => go(date)}>{t("shared:actions.retry")}</Button>} />}
+      {Array.isArray(rows) && list.length === 0 && <EmptyState title={t("historyPage.emptyTitle")} body={t("historyPage.emptyBody")} />}
       {list.length > 0 && (
         <ul className="flex flex-col divide-y divide-border rounded-[14px] border border-border bg-surface">
           {list.slice(0, shown).map((e) => (
@@ -68,8 +70,8 @@ export default function HistoryPage() {
           ))}
         </ul>
       )}
-      {list.length > shown && <Button variant="outline" onClick={() => setShown((n) => n + PAGE)}>Show more ({list.length - shown} left)</Button>}
-      {list.length >= 300 && <p className="text-caption text-warn">Showing the first 300 changes of the day.</p>}
+      {list.length > shown && <Button variant="outline" onClick={() => setShown((n) => n + PAGE)}>{t("historyPage.showMore", { count: list.length - shown })}</Button>}
+      {list.length >= 300 && <p className="text-caption text-warn">{t("historyPage.capped")}</p>}
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { isAndroid, readPayLink } from "@doordelee/shared";
+import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 import { BrandLockup } from "@/components/app/BrandLockup";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -13,6 +14,7 @@ import { brand } from "@/config/brand";
  * because a claim must come from the linked customer.
  */
 export default function PublicPayPage() {
+  const { t } = useTranslation("join");
   const [params] = useSearchParams();
   const link = readPayLink(params);
   const android = typeof navigator !== "undefined" && isAndroid(navigator.userAgent);
@@ -20,7 +22,7 @@ export default function PublicPayPage() {
     return (
       <PublicPage>
         <BrandLockup size="sm" />
-        <EmptyState title="This payment link does not work" body="Ask your vendor to send the bill again, or pay them with their UPI ID." />
+        <EmptyState title={t("payNotWork")} body={t("payNotWorkBody")} />
       </PublicPage>
     );
   }
@@ -28,23 +30,23 @@ export default function PublicPayPage() {
     <PublicPage>
       <BrandLockup size="sm" />
       <header>
-        <h1 className="font-display text-heading">Pay {link.name}</h1>
-        <p className="text-caption text-muted-foreground">{android ? "Pay in your UPI app, then tell them you have paid" : "Scan or copy, then tell them you have paid"}</p>
+        <h1 className="font-display text-heading">{t("payTitle", { name: link.name })}</h1>
+        <p className="text-caption text-muted-foreground">{t(android ? "paySubAndroid" : "paySubOther")}</p>
       </header>
       <UpiPayPanel
         name={link.name}
         upiId={link.upiId}
         amountPaise={link.amountPaise}
-        note="Bill payment"
+        note={t("payNote")}
         android={android}
         desktop={false}
         paid={
           <div className="flex flex-col gap-2">
             {link.businessId ? (
-              <Button size="lg" block nativeButton={false} render={<Link to={`/c/pay?v=${encodeURIComponent(link.businessId)}`} />}>I have paid: tell {link.name} in {brand.name}</Button>
+              <Button size="lg" block nativeButton={false} render={<Link to={`/c/pay?v=${encodeURIComponent(link.businessId)}`} />}>{t("iHavePaidTell", { name: link.name, app: brand.name })}</Button>
             ) : null}
             <p className="text-center text-caption text-muted-foreground">
-              Your dues change after {link.name} confirms your payment.{link.businessId ? ` Not using ${brand.name}? Send them the UTR on WhatsApp.` : " Send them the UTR on WhatsApp."}
+              {link.businessId ? t("payFooterApp", { name: link.name, app: brand.name }) : t("payFooterPlain", { name: link.name })}
             </p>
           </div>
         }

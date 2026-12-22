@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Check, CircleMinus, CircleX, Clock } from "lucide-react";
 import { animate, motion, useMotionValue, type PanInfo } from "motion/react";
 import { useRef, useState, type ReactNode } from "react";
@@ -54,6 +55,7 @@ export function DeliveryCard({
   revealed?: boolean;
   className?: string;
 }) {
+  const { t } = useTranslation("shared");
   const x = useMotionValue(revealedProp ? -REVEAL : 0);
   const [open, setOpen] = useState(!!revealedProp);
   const timer = useRef<number | null>(null);
@@ -89,7 +91,7 @@ export function DeliveryCard({
           className="absolute inset-y-0 right-0 flex w-[84px] flex-col items-center justify-center gap-1 bg-danger-solid text-meta font-bold text-on-danger"
         >
           <CircleX className="size-6" strokeWidth={2.5} aria-hidden />
-          Not delivered
+          {t("status.notDelivered")}
         </button>
       )}
       <motion.button

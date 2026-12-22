@@ -3,6 +3,7 @@ import { collection, doc, getDoc, getDocs, type Timestamp } from "firebase/fires
 import { BarChart3, ListChecks, Megaphone, Receipt, Settings, Users, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate, useParams } from "react-router";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { BrandLockup } from "@/components/app/BrandLockup";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
@@ -18,13 +19,13 @@ import { deleteDemoBusiness } from "@/features/setup/data";
 import { cn } from "@/lib/utils";
 import { OwnerContext, type OwnerBase } from "./owner-context";
 
-const TABS: { to: string; label: string; icon: LucideIcon; desktopOnly?: boolean }[] = [
-  { to: "today", label: "Today", icon: ListChecks },
-  { to: "customers", label: "Customers", icon: Users },
-  { to: "billing", label: "Billing", icon: Receipt },
-  { to: "offers", label: "Offers", icon: Megaphone },
-  { to: "dashboard", label: "Dashboard", icon: BarChart3, desktopOnly: true },
-  { to: "settings", label: "Settings", icon: Settings },
+const TABS: { to: string; label: "tabToday" | "tabCustomers" | "tabBilling" | "tabOffers" | "tabDashboard" | "tabSettings"; icon: LucideIcon; desktopOnly?: boolean }[] = [
+  { to: "today", label: "tabToday", icon: ListChecks },
+  { to: "customers", label: "tabCustomers", icon: Users },
+  { to: "billing", label: "tabBilling", icon: Receipt },
+  { to: "offers", label: "tabOffers", icon: Megaphone },
+  { to: "dashboard", label: "tabDashboard", icon: BarChart3, desktopOnly: true },
+  { to: "settings", label: "tabSettings", icon: Settings },
 ];
 
 /** Businesses whose dues cache is being filled in this session (so a refresh does not start it twice). */
@@ -54,6 +55,7 @@ async function loadBase(bid: string): Promise<OwnerBase | null> {
     staffInvites: biz.get("staffInvites") ?? [],
     tz: biz.get("tz") ?? "Asia/Kolkata",
     upiId: biz.get("upiId") ?? "",
+    lang: biz.get("lang") === "hi" || biz.get("lang") === "mr" ? biz.get("lang") : "en",
     delivery: biz.get("delivery") ?? null,
     closedThrough: biz.get("closedThrough") ?? null,
     backup: {
@@ -71,6 +73,7 @@ async function loadBase(bid: string): Promise<OwnerBase | null> {
 
 /** Owner shell: bottom tabs on phones, left sidebar on desktop, plus the sample-data and unfinished-setup banners. */
 export default function OwnerLayout() {
+  const { t } = useTranslation("owner");
   const { bid = "" } = useParams();
   const desktop = useIsDesktop();
   const navigate = useNavigate();
@@ -90,30 +93,30 @@ export default function OwnerLayout() {
     };
   }, [bid, tries]);
 
-  if (failed && !base) return <div className="p-6"><EmptyState title="Could not open your business" body="Check your connection and try again." action={<Button onClick={() => { setFailed(false); setTries((n) => n + 1); }}>Try again</Button>} /></div>;
-  if (!base) return <div className="p-6 text-muted-foreground" aria-busy>Loading…</div>;
+  if (failed && !base) return <div className="p-6"><EmptyState title={t("openFailed")} body={t("openFailedBody")} action={<Button onClick={() => { setFailed(false); setTries((n) => n + 1); }}>{t("tryAgain")}</Button>} /></div>;
+  if (!base) return <div className="p-6 text-muted-foreground" aria-busy>{t("loading")}</div>;
 
   const remove = async () => {
     setBusy(true);
     try {
       await deleteDemoBusiness(bid);
-      toast.success("Sample data deleted");
+      toast.success(t("sampleDeleted"));
       navigate("/o/setup", { replace: true });
     } catch {
-      toast.error("Could not delete the sample data. Check your connection and try again.");
+      toast.error(t("sampleDeleteFailed"));
       setBusy(false);
     }
   };
 
-  const tabs = TABS.filter((t) => desktop || !t.desktopOnly);
+  const tabs = TABS.filter((tab) => desktop || !tab.desktopOnly);
   const banners = (
     <>
       <AutoBackup base={base} refresh={refresh} />
       {base.demo && <DemoBanner onDelete={() => setConfirm(true)} busy={busy} />}
       {!base.setupDone && !base.demo && (
         <div className="flex items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-3">
-          <p className="min-w-0 flex-1 text-label font-semibold">Your setup is not finished.</p>
-          <Button size="sm" onClick={() => navigate(`/o/${bid}/setup/${base.setupStep}`)}>Continue setup</Button>
+          <p className="min-w-0 flex-1 text-label font-semibold">{t("setupNotFinished")}</p>
+          <Button size="sm" onClick={() => navigate(`/o/${bid}/setup/${base.setupStep}`)}>{t("continueSetup")}</Button>
         </div>
       )}
     </>
@@ -125,17 +128,17 @@ export default function OwnerLayout() {
         {desktop && (
           <aside className="sticky top-0 flex h-dvh w-[260px] shrink-0 flex-col gap-6 border-r border-border bg-surface px-4 py-8">
             <BrandLockup />
-            <nav aria-label="Main" className="flex flex-col gap-1">
-              {tabs.map((t) => (
+            <nav aria-label={t("mainNav")} className="flex flex-col gap-1">
+              {tabs.map((tab) => (
                 <NavLink
-                  key={t.to}
-                  to={`/o/${bid}/${t.to}`}
+                  key={tab.to}
+                  to={`/o/${bid}/${tab.to}`}
                   className={({ isActive }) =>
-                    cn("flex h-12 items-center gap-3 rounded-[12px] px-3 text-body font-semibold", isActive ? "bg-success-bg text-primary" : "text-muted-foreground hover:bg-surface2")
+                    cn("flex min-h-12 items-center gap-3 rounded-[12px] px-3 text-body font-semibold", isActive ? "bg-success-bg text-primary" : "text-muted-foreground hover:bg-surface2")
                   }
                 >
-                  <t.icon className="size-5" aria-hidden />
-                  {t.label}
+                  <tab.icon className="size-5" aria-hidden />
+                  {t(tab.label)}
                 </NavLink>
               ))}
             </nav>
@@ -148,17 +151,17 @@ export default function OwnerLayout() {
             <Outlet />
           </main>
           {!desktop && (
-            <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-background px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]">
-              {tabs.map((t) => (
+            <nav aria-label={t("mainNav")} className="fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-background px-2 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]">
+              {tabs.map((tab) => (
                 <NavLink
-                  key={t.to}
-                  to={`/o/${bid}/${t.to}`}
+                  key={tab.to}
+                  to={`/o/${bid}/${tab.to}`}
                   className={({ isActive }) =>
-                    cn("flex flex-1 flex-col items-center gap-1 rounded-[14px] py-2 text-meta font-semibold", isActive ? "bg-success-bg text-primary" : "text-muted-foreground")
+                    cn("flex flex-1 flex-col items-center gap-1 rounded-[14px] py-2 text-center text-meta font-semibold", isActive ? "bg-success-bg text-primary" : "text-muted-foreground")
                   }
                 >
-                  <t.icon className="size-5" aria-hidden />
-                  {t.label}
+                  <tab.icon className="size-5" aria-hidden />
+                  {t(tab.label)}
                 </NavLink>
               ))}
             </nav>
@@ -168,9 +171,9 @@ export default function OwnerLayout() {
       <ConfirmDialog
         open={confirm}
         onOpenChange={setConfirm}
-        title="Delete the sample data?"
-        body="The sample dairy, its items, areas and customers will be removed. Your real business is not touched."
-        confirmLabel="Delete sample data"
+        title={t("deleteSampleTitle")}
+        body={t("deleteSampleBody")}
+        confirmLabel={t("deleteSample")}
         destructive
         onConfirm={() => void remove()}
       />

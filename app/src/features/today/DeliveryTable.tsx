@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { rowSelectionFeature, tableFeatures, useTable, type ColumnDef, type RowSelectionState } from "@tanstack/react-table";
 import { useMemo } from "react";
 import { StatusChip } from "@/components/app/StatusChip";
@@ -28,16 +29,17 @@ export function DeliveryTable({
   activeId: string | null;
   onActive: (id: string) => void;
 }) {
+  const { t } = useTranslation(["today", "shared"]);
   const columns = useMemo<ColumnDef<typeof features, DeliveryRow>[]>(
     () => [
-      { id: "customer", header: "Customer", accessorFn: (r) => r.customerName },
-      { id: "flat", header: "Flat", accessorFn: (r) => `${places[r.areaId] ?? ""} ${r.spot}`.trim() },
-      { id: "items", header: "Items", accessorFn: (r) => itemsText(r) },
-      { id: "qty", header: "Qty", accessorFn: (r) => totalQty(r).qty },
-      { id: "status", header: "Status", accessorFn: (r) => r.status },
-      { id: "by", header: "Delivered by", accessorFn: (r) => r.markedBy ?? "" },
+      { id: "customer", header: t("table.customer"), accessorFn: (r) => r.customerName },
+      { id: "flat", header: t("table.flat"), accessorFn: (r) => `${places[r.areaId] ?? ""} ${r.spot}`.trim() },
+      { id: "items", header: t("table.items"), accessorFn: (r) => itemsText(r) },
+      { id: "qty", header: t("table.qty"), accessorFn: (r) => totalQty(r).qty },
+      { id: "status", header: t("table.status"), accessorFn: (r) => r.status },
+      { id: "by", header: t("table.by"), accessorFn: (r) => r.markedBy ?? "" },
     ],
-    [places],
+    [places, t],
   );
   const table = useTable({
     features,
@@ -57,7 +59,7 @@ export function DeliveryTable({
             <th className="w-12 py-3 pl-4">
               <input
                 type="checkbox"
-                aria-label="Select all"
+                aria-label={t("table.selectAll")}
                 className="size-5 accent-primary"
                 checked={rows.length > 0 && rows.every((r) => selection[r.id])}
                 onChange={(e) => onSelection(e.target.checked ? Object.fromEntries(rows.map((r) => [r.id, true])) : {})}
@@ -79,7 +81,7 @@ export function DeliveryTable({
                 className={cn("cursor-pointer border-b border-border last:border-b-0 hover:bg-surface2/60", (activeId === r.id || selection[r.id]) && "bg-success-bg/70")}
               >
                 <td className="py-3 pl-4" onClick={(e) => e.stopPropagation()}>
-                  <input type="checkbox" aria-label={`Select ${r.customerName}`} className="size-5 accent-primary" checked={!!selection[r.id]} onChange={row.getToggleSelectedHandler()} />
+                  <input type="checkbox" aria-label={t("table.select", { name: r.customerName })} className="size-5 accent-primary" checked={!!selection[r.id]} onChange={row.getToggleSelectedHandler()} />
                 </td>
                 <td className="px-2 py-3 text-row font-bold">{r.customerName}</td>
                 <td className="px-2 py-3 text-body text-muted-foreground">{places[r.areaId]} {r.spot}</td>
@@ -90,7 +92,7 @@ export function DeliveryTable({
                   {chip && <span className="mt-1 block text-meta text-muted-foreground">{chip}</span>}
                 </td>
                 <td className="px-2 py-3 text-body text-muted-foreground">
-                  {r.status === "pending" || !r.markedBy ? "—" : `${names[r.markedBy] ?? "Owner"} ${timeOf(r.markedAt)}`}
+                  {r.status === "pending" || !r.markedBy ? "—" : `${names[r.markedBy] ?? t("ownerName")} ${timeOf(r.markedAt)}`}
                 </td>
               </tr>
             );

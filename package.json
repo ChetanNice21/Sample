@@ -12,7 +12,7 @@
     "build": "npm run build -w app && npm run build -w functions",
     "lint": "eslint .",
     "typecheck": "tsc -p shared && tsc -p app && tsc -p functions --noEmit && tsc -p tests",
-    "test": "vitest run --project shared",
+    "test": "vitest run --project shared --project i18n",
     "emulators": "npm run build -w functions && firebase emulators:start --only functions,hosting --project dev",
     "test:rules": "firebase emulators:exec --project demo-doordelee --only firestore,storage \"vitest run --project rules\"",
     "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes --project dev"

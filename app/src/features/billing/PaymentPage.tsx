@@ -6,6 +6,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { ArrowLeft, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { AmountText } from "@/components/app/AmountText";
 import { Chip, ChipGroup } from "@/components/app/ChipGroup";
@@ -26,6 +27,7 @@ type Row = Customer & { id: string };
  * first; partial payments are fine and any extra is kept as an advance. Works offline (saved when back online).
  */
 export default function PaymentPage() {
+  const { t } = useTranslation(["billing", "common"]);
   const { id = "" } = useParams();
   const { base } = useOwner();
   const navigate = useNavigate();
@@ -44,21 +46,22 @@ export default function PaymentPage() {
   const back = () => navigate(`/o/${base.bid}/customers/${id}`);
   const head = (
     <header className="flex items-center gap-3">
-      <Button size="icon-sm" variant="outline" aria-label="Back" onClick={back}><ArrowLeft /></Button>
+      <Button size="icon-sm" variant="outline" aria-label={t("common:back")} onClick={back}><ArrowLeft /></Button>
       <div className="min-w-0">
-        <h1 className="font-display text-heading">Record payment</h1>
+        <h1 className="font-display text-heading">{t("pay.title")}</h1>
         <p className="truncate text-caption text-muted-foreground">{c && c !== "error" ? `${c.name} · ${base.name}` : base.name}</p>
       </div>
     </header>
   );
-  if (c === "error") return <>{head}<EmptyState title="Could not load the customer" body="Check your connection and try again." action={<Button onClick={() => location.reload()}>Try again</Button>} /></>;
-  if (c === null) return <>{head}<p className="py-10 text-center text-muted-foreground">This customer was not found.</p></>;
-  if (!c) return <>{head}<p className="text-muted-foreground" aria-busy>Loading…</p></>;
+  if (c === "error") return <>{head}<EmptyState title={t("pay.loadError")} body={t("checkConnection")} action={<Button onClick={() => location.reload()}>{t("tryAgain")}</Button>} /></>;
+  if (c === null) return <>{head}<p className="py-10 text-center text-muted-foreground">{t("bill.notFound")}</p></>;
+  if (!c) return <>{head}<p className="text-muted-foreground" aria-busy>{t("loading")}</p></>;
   return <>{head}<PaymentForm c={c} onDone={back} /></>;
 }
 
 /** The D3 form for a loaded customer (split out so it can be previewed without Firestore). */
 export function PaymentForm({ c, onDone }: { c: Row; onDone: () => void }) {
+  const { t } = useTranslation("billing");
   const { base } = useOwner();
   const today = todayKey(base.tz);
   const [amount, setAmount] = useState("");
@@ -73,8 +76,8 @@ export function PaymentForm({ c, onDone }: { c: Row; onDone: () => void }) {
   const after = outstanding - (paise ?? 0);
   const preview = paise ? paymentPreview(c.dues, paise) : null;
   const quick = outstanding > 0 ? [
-    { label: `Full ${formatPaise(outstanding)}`, v: outstanding },
-    ...(outstanding >= 200 ? [{ label: `Half ${formatPaise(Math.round(outstanding / 200) * 100)}`, v: Math.round(outstanding / 200) * 100 }] : []),
+    { label: t("pay.full", { amount: formatPaise(outstanding) }), v: outstanding },
+    ...(outstanding >= 200 ? [{ label: t("pay.half", { amount: formatPaise(Math.round(outstanding / 200) * 100) }), v: Math.round(outstanding / 200) * 100 }] : []),
     ...(outstanding > 100000 ? [{ label: "₹1,000", v: 100000 }] : []),
   ] : [];
   const fill = (v: number) => {
@@ -83,10 +86,10 @@ export function PaymentForm({ c, onDone }: { c: Row; onDone: () => void }) {
   };
 
   const save = () => {
-    if (paise == null) return setError("Enter an amount like 1200");
-    if (!paidOn || paidOn > today) return setError("Pick a date that is not in the future");
+    if (paise == null) return setError(t("pay.amountError"));
+    if (!paidOn || paidOn > today) return setError(t("pay.dateError"));
     recordPayment(base.bid, c, { amountPaise: paise, method, paidOn, note: note.trim() });
-    toast.success(`Payment of ${formatPaise(paise)} saved`);
+    toast.success(t("pay.saved", { amount: formatPaise(paise) }));
     onDone();
   };
 
@@ -96,25 +99,25 @@ export function PaymentForm({ c, onDone }: { c: Row; onDone: () => void }) {
       <StepCard>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-caption text-muted-foreground">{outstanding < 0 ? "Advance" : "Outstanding"}</p>
+            <p className="text-caption text-muted-foreground">{outstanding < 0 ? t("pay.advance") : t("pay.outstanding")}</p>
             <AmountText paise={Math.abs(outstanding)} size="amount" tone={outstanding < 0 ? "credit" : "default"} />
           </div>
           {latest && c.dues?.debits[latest] ? (
             <div className="text-right">
-              <p className="text-caption text-muted-foreground">{latest === "before" ? "Earlier dues" : `${periodLabel(latest).split(" ")[0]} bill`}</p>
+              <p className="text-caption text-muted-foreground">{latest === "before" ? periodLabel(latest) : t("pay.monthBill", { month: periodLabel(latest).split(" ")[0] })}</p>
               <AmountText paise={c.dues.debits[latest]!} />
             </div>
           ) : null}
         </div>
       </StepCard>
       <StepCard>
-        <FormField label="Amount received" error={error}>
+        <FormField label={t("pay.amountReceived")} error={error}>
           <Input inputMode="decimal" placeholder="₹ 0" value={amount} onChange={(e) => { setAmount(e.target.value); setError(""); }} />
         </FormField>
         {quick.length > 0 && (
           <div className="flex flex-col gap-2">
-            <p className="text-label font-semibold text-muted-foreground">Quick fill</p>
-            <ChipGroup label="Quick fill">
+            <p className="text-label font-semibold text-muted-foreground">{t("pay.quickFill")}</p>
+            <ChipGroup label={t("pay.quickFill")}>
               {quick.map((q) => <Chip key={q.label} selected={paise === q.v} onClick={() => fill(q.v)}>{q.label}</Chip>)}
             </ChipGroup>
           </div>
@@ -122,30 +125,30 @@ export function PaymentForm({ c, onDone }: { c: Row; onDone: () => void }) {
       </StepCard>
       <StepCard>
         <div className="flex flex-col gap-2">
-          <p className="text-label font-semibold text-muted-foreground">Paid by</p>
-          <SegmentedControl label="Paid by" options={[{ value: "cash", label: "Cash" }, { value: "upi", label: "UPI" }]} value={method} onChange={setMethod} />
+          <p className="text-label font-semibold text-muted-foreground">{t("pay.paidBy")}</p>
+          <SegmentedControl label={t("pay.paidBy")} options={[{ value: "cash", label: t("pay.cash") }, { value: "upi", label: "UPI" }]} value={method} onChange={setMethod} />
         </div>
-        <FormField label="Date">
+        <FormField label={t("pay.date")}>
           <Input type="date" max={today} value={paidOn} onChange={(e) => { setPaidOn(e.target.value); setError(""); }} />
         </FormField>
-        <FormField label="Note (optional)">
-          <Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder="e.g. paid at door" />
+        <FormField label={t("pay.noteLabel")}>
+          <Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder={t("pay.notePlaceholder")} />
         </FormField>
       </StepCard>
       <StepCard>
         <div className="flex items-center justify-between gap-3">
-          <p className="font-display text-row font-bold">{after < 0 ? "Advance after this payment" : "Balance after this payment"}</p>
+          <p className="font-display text-row font-bold">{after < 0 ? t("claim.advanceAfter") : t("pay.balanceAfter")}</p>
           <AmountText paise={Math.abs(after)} tone={after <= 0 ? "credit" : "due"} className="text-row" />
         </div>
         {preview && preview.rows.length > 0 && (
           <p className="text-caption text-muted-foreground">
-            Applies to the oldest dues first: {preview.rows.map((r) => `${r.period === "before" ? "earlier dues" : periodLabel(r.period, false)} ${r.cleared ? "cleared" : `${formatPaise(r.applied)} paid`}`).join(", ")}.
+            {t("pay.applies", { list: preview.rows.map((r) => `${r.period === "before" ? periodLabel(r.period).toLowerCase() : periodLabel(r.period, false)} ${r.cleared ? t("claim.cleared").toLowerCase() : t("pay.amountPaid", { amount: formatPaise(r.applied) })}`).join(", ") })}
           </p>
         )}
-        <p className="text-caption text-muted-foreground">Any balance or advance carries into next month automatically.</p>
+        <p className="text-caption text-muted-foreground">{t("pay.carries")}</p>
       </StepCard>
-      <Button size="lg" onClick={save}><Check aria-hidden /> Save payment</Button>
-      {paidOn !== today && paidOn <= today && <p className="text-caption text-muted-foreground">Recorded as received on {format(parseISO(paidOn), "d MMM yyyy")}.</p>}
+      <Button size="lg" onClick={save}><Check aria-hidden /> {t("pay.save")}</Button>
+      {paidOn !== today && paidOn <= today && <p className="text-caption text-muted-foreground">{t("pay.receivedOn", { date: format(parseISO(paidOn), "d MMM yyyy") })}</p>}
     </div>
   );
 }

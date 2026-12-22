@@ -1,5 +1,7 @@
 import type { JoinArea } from "@doordelee/shared";
+import type { Lang } from "@doordelee/shared";
 import { brand } from "@/config/brand";
+import i18n from "@/i18n";
 import { createJoinCode, lookupJoinCode } from "@/lib/join";
 import type { SetupData } from "./data";
 
@@ -14,11 +16,12 @@ export function whatsappUrl(text: string, phone?: string): string {
   return `https://wa.me/${to}?text=${encodeURIComponent(text)}`;
 }
 
-export const customerInviteText = (businessName: string, code: string) =>
-  `Join ${businessName} on ${brand.name} to see your deliveries and bills: ${joinLink(code)} (code ${code})`;
+/** Invite texts go to other people, so pass the business's bill language (`lang`); without it they use the screen language. */
+export const customerInviteText = (businessName: string, code: string, lang?: Lang) =>
+  i18n.t("setup:inviteCustomer", { business: businessName, app: brand.name, link: joinLink(code), code, lng: lang });
 
-export const staffInviteText = (name: string, businessName: string, code: string) =>
-  `Hi ${name}, join ${businessName} on ${brand.name} as a delivery helper: ${joinLink(code)} (code ${code})`;
+export const staffInviteText = (name: string, businessName: string, code: string, lang?: Lang) =>
+  i18n.t("setup:inviteStaff", { name, business: businessName, app: brand.name, link: joinLink(code), code, lng: lang });
 
 /** Reuses the business's active code of this kind, or makes a new one. Needs a connection. */
 export async function ensureJoinCode(data: SetupData, kind: "customer" | "staff"): Promise<string> {

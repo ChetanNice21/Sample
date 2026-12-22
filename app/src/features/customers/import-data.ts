@@ -2,6 +2,7 @@ import { addressKey, chunks, EMPTY_DUES, type Customer, type ImportWrite } from 
 import { collection, doc, documentId, getDocs, limit, query, serverTimestamp, startAfter, where, writeBatch, type QueryDocumentSnapshot } from "firebase/firestore";
 import { addDueEntries, dropCustomerCache, planDoc } from "./data";
 import { dropDuesCaches } from "@/features/billing/ledger";
+import i18n from "@/i18n";
 import { db } from "@/lib/firebase";
 
 const col = (bid: string, name: string) => collection(db, "businesses", bid, name);
@@ -55,7 +56,7 @@ export async function runImport(bid: string, tz: string, batches: ImportWrite[][
   const p: ImportProgress = { done: 0, total, added: 0, skipped: 0 };
   try {
     for (const rows of batches) {
-      if (signal?.stop) return { ...p, error: "Stopped. Choose the file again to continue with the rest." };
+      if (signal?.stop) return { ...p, error: i18n.t("customers:stopped") };
       let added: number;
       try {
         added = await commitNew(bid, tz, rows);
@@ -109,8 +110,8 @@ async function commitNew(bid: string, tz: string, rows: ImportWrite[]): Promise<
 
 function errorText(e: unknown): string {
   const code = (e as { code?: string })?.code;
-  if (code === "permission-denied") return "Firestore refused a write. Check that the latest security rules are published, then choose the file again.";
-  if (code === "resource-exhausted") return "The free plan's daily write limit is used up. Choose the file again after 1:30 PM.";
-  if (!navigator.onLine) return "The connection dropped. Choose the file again to continue.";
-  return "Something went wrong. Choose the file again to continue; rows already added are skipped.";
+  if (code === "permission-denied") return i18n.t("customers:permDenied");
+  if (code === "resource-exhausted") return i18n.t("customers:quota");
+  if (!navigator.onLine) return i18n.t("customers:connDropped");
+  return i18n.t("customers:wentWrong");
 }

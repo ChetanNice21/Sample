@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { QuantityStepper } from "./QuantityStepper";
@@ -35,6 +36,7 @@ export function TomorrowCard({
   note?: ReactNode;
   className?: string;
 }) {
+  const { t } = useTranslation("shared");
   return (
     <section aria-label={title} className={cn("flex flex-col gap-3 rounded-[14px] border bg-surface p-4", locked ? "border-border" : "border-2 border-primary", className)}>
       <div className="flex items-baseline justify-between gap-3">
@@ -48,7 +50,7 @@ export function TomorrowCard({
         <div key={l.id} className={cn("flex items-center justify-between gap-3", skip && "opacity-50")}>
           <div className="min-w-0">
             <p className="truncate text-row font-semibold">{l.name}</p>
-            <p className="text-caption text-muted-foreground">Usual: {l.usual}</p>
+            <p className="text-caption text-muted-foreground">{t("tomorrow.usual", { usual: l.usual })}</p>
           </div>
           <QuantityStepper value={l.qty} onChange={(v) => onQty(l.id, v)} step={l.step} unit={l.unit} label={l.name} solidPlus disabled={locked || skip} max={l.step * 20} />
         </div>

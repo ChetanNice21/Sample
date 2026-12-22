@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { useOwner } from "@/features/owner/owner-context";
 import { whatsappUrl } from "@/features/setup/share";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { StatusChip } from "@/components/app/StatusChip";
 import { loadBillInputs, markBillSent, prevMonth, type BillInputs } from "./data";
@@ -25,6 +26,7 @@ import { printBill } from "./print";
  */
 export default function BillPage() {
   const { id = "" } = useParams();
+  const { t } = useTranslation(["billing", "common"]);
   const { base } = useOwner();
   const desktop = useIsDesktop();
   const navigate = useNavigate();
@@ -60,58 +62,58 @@ export default function BillPage() {
 
   const head = (
     <header className="flex items-center gap-3">
-      <Button size="icon-sm" variant="outline" aria-label="Back" onClick={back}><ArrowLeft /></Button>
+      <Button size="icon-sm" variant="outline" aria-label={t("common:back")} onClick={back}><ArrowLeft /></Button>
       <div className="min-w-0">
-        <h1 className="font-display text-heading">WhatsApp bill</h1>
+        <h1 className="font-display text-heading">{t("bill.title")}</h1>
         <p className="truncate text-caption text-muted-foreground">{loaded ? `${loaded.customer.name} · ${periodLabel(month)}` : periodLabel(month)}</p>
       </div>
     </header>
   );
 
-  if (data === "error") return <>{head}<EmptyState title="Could not load the bill" body="Check your connection and try again." action={<Button onClick={() => location.reload()}>Try again</Button>} /></>;
-  if (loaded === null) return <>{head}<p className="py-10 text-center text-muted-foreground">This customer was not found.</p></>;
-  if (!loaded || !bill) return <>{head}<p className="text-muted-foreground" aria-busy>Working out the bill…</p></>;
+  if (data === "error") return <>{head}<EmptyState title={t("bill.loadError")} body={t("checkConnection")} action={<Button onClick={() => location.reload()}>{t("tryAgain")}</Button>} /></>;
+  if (loaded === null) return <>{head}<p className="py-10 text-center text-muted-foreground">{t("bill.notFound")}</p></>;
+  if (!loaded || !bill) return <>{head}<p className="text-muted-foreground" aria-busy>{t("bill.working")}</p></>;
 
   const c = loaded.customer;
   const address = customerAddress(base, c);
   const text = billText(base, c, bill);
-  const prevLabel = bill.previous.length ? `Previous dues (${bill.previous.map((r) => periodLabel(r.period, false).split(" ")[0]).join(", ")})` : "Previous dues";
+  const prevLabel = bill.previous.length ? t("bill.prevDuesMonths", { months: bill.previous.map((r) => periodLabel(r.period, false).split(" ")[0]).join(", ") }) : t("bill.prevDues");
   const send = () => {
     window.open(whatsappUrl(text, c.phone ?? undefined), "_blank", "noopener");
     // A stored (closed) bill records when it was sent; an open month has no bill doc yet.
     if (loaded.stored) {
-      markBillSent(base.bid, id, month).catch(() => toast.error("Could not mark the bill as sent."));
+      markBillSent(base.bid, id, month).catch(() => toast.error(t("bill.markSentFailed")));
       setData({ key, v: { ...loaded, sentAt: new Date() } });
     }
   };
 
   const summary = (
-    <section aria-label="This bill" className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4">
-      {desktop && <h2 className="font-display text-group">This bill</h2>}
+    <section aria-label={t("bill.thisBill")} className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4">
+      {desktop && <h2 className="font-display text-group">{t("bill.thisBill")}</h2>}
       <dl className="flex flex-col divide-y divide-border">
         <div className="flex items-center justify-between gap-3 py-3"><dt className="text-body">{prevLabel}</dt><dd><AmountText paise={bill.previousTotal} /></dd></div>
-        <div className="flex items-center justify-between gap-3 py-3"><dt className="text-body">{periodLabel(month).split(" ")[0]} charges</dt><dd><AmountText paise={bill.charges} /></dd></div>
-        {bill.otherCharges > 0 && <div className="flex items-center justify-between gap-3 py-3"><dt className="text-body">Other charges this month</dt><dd><AmountText paise={bill.otherCharges} /></dd></div>}
-        {bill.creditApplied > 0 && <div className="flex items-center justify-between gap-3 py-3"><dt className="text-body">Payments applied</dt><dd><AmountText paise={-bill.creditApplied} tone="credit" /></dd></div>}
-        <div className="flex items-center justify-between gap-3 py-3"><dt className="text-body font-bold">Total payable</dt><dd><AmountText paise={bill.total} /></dd></div>
+        <div className="flex items-center justify-between gap-3 py-3"><dt className="text-body">{t("bill.monthCharges", { month: periodLabel(month).split(" ")[0] })}</dt><dd><AmountText paise={bill.charges} /></dd></div>
+        {bill.otherCharges > 0 && <div className="flex items-center justify-between gap-3 py-3"><dt className="text-body">{t("bill.otherChargesMonth")}</dt><dd><AmountText paise={bill.otherCharges} /></dd></div>}
+        {bill.creditApplied > 0 && <div className="flex items-center justify-between gap-3 py-3"><dt className="text-body">{t("bill.paymentsApplied")}</dt><dd><AmountText paise={-bill.creditApplied} tone="credit" /></dd></div>}
+        <div className="flex items-center justify-between gap-3 py-3"><dt className="text-body font-bold">{t("bill.totalPayable")}</dt><dd><AmountText paise={bill.total} /></dd></div>
       </dl>
-      {unclosedBefore && <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-caption text-warn">{periodLabel(prevMonth(month))} is not closed yet, so its charges are not in previous dues. Close it on the Billing tab.</p>}
-      {loaded.stored && <p className="text-caption text-muted-foreground">{periodLabel(month)} is closed: these charges are the stored bill.</p>}
-      {bill.unpriced > 0 && <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-caption text-warn">{bill.unpriced} delivered item{bill.unpriced === 1 ? " has" : "s have"} no rate on {bill.unpriced === 1 ? "its" : "their"} day, so {bill.unpriced === 1 ? "it is" : "they are"} left out of this bill. {loaded.stored ? "Add the missing amount as an extra charge on the customer." : "Set the rate and open the bill again."}</p>}
-      {!c.phone && <p className="text-caption text-muted-foreground">No phone number saved: WhatsApp will ask who to send it to.</p>}
-      <Button size="lg" onClick={send}><Send aria-hidden /> Send on WhatsApp</Button>
-      <Button size="lg" variant="outline" onClick={() => printBill(`${base.name} bill ${loaded.customer.name} ${month}`)}><Download aria-hidden /> Download PDF with UPI QR</Button>
-      <Button size="lg" variant="outline" onClick={() => navigate(`/o/${base.bid}/customers/${id}/pay`)}><Receipt aria-hidden /> Record a payment</Button>
-      <p className="text-caption text-muted-foreground">PDF: choose "Save as PDF" in the print window.</p>
-      {loaded.sentAt && <StatusChip status="sent" className="self-start">Bill sent {format(loaded.sentAt, "d MMM")}</StatusChip>}
+      {unclosedBefore && <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-caption text-warn">{t("bill.unclosed", { month: periodLabel(prevMonth(month)) })}</p>}
+      {loaded.stored && <p className="text-caption text-muted-foreground">{t("bill.closedNote", { month: periodLabel(month) })}</p>}
+      {bill.unpriced > 0 && <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-caption text-warn">{t("bill.unpriced", { count: bill.unpriced })} {loaded.stored ? t("bill.unpricedFixStored") : t("bill.unpricedFixOpen")}</p>}
+      {!c.phone && <p className="text-caption text-muted-foreground">{t("bill.noPhone")}</p>}
+      <Button size="lg" onClick={send}><Send aria-hidden /> {t("bill.send")}</Button>
+      <Button size="lg" variant="outline" onClick={() => printBill(`${base.name} bill ${loaded.customer.name} ${month}`)}><Download aria-hidden /> {t("bill.pdf")}</Button>
+      <Button size="lg" variant="outline" onClick={() => navigate(`/o/${base.bid}/customers/${id}/pay`)}><Receipt aria-hidden /> {t("bill.recordPayment")}</Button>
+      <p className="text-caption text-muted-foreground">{t("bill.pdfHint")}</p>
+      {loaded.sentAt && <StatusChip status="sent" className="self-start">{t("bill.sentOn", { date: format(loaded.sentAt, "d MMM") })}</StatusChip>}
     </section>
   );
 
   return (
     <>
-      <PrintBill businessName={base.name} upiId={base.upiId} customerName={c.name} address={address} bill={bill} issued={format(new Date(), "d MMM yyyy")} />
+      <PrintBill businessName={base.name} upiId={base.upiId} customerName={c.name} address={address} bill={bill} lang={base.lang} />
       {head}
-      <SegmentedControl label="Bill month" options={options} value={month} onChange={(m) => setParams({ m }, { replace: true })} />
+      <SegmentedControl label={t("bill.billMonth")} options={options} value={month} onChange={(m) => setParams({ m }, { replace: true })} />
       {desktop ? (
         <div className="grid items-start gap-6 grid-cols-2">{summary}<WhatsAppPreview to={c.name} text={text} /></div>
       ) : (

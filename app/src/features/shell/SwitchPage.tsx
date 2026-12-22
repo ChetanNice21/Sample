@@ -1,4 +1,5 @@
 import { Building2, House, LogOut, Plus, Truck } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { BrandLockup } from "@/components/app/BrandLockup";
 import { PublicPage } from "@/components/app/PublicPage";
@@ -9,6 +10,7 @@ import type { Role } from "@doordelee/shared";
 
 /** "Switch role / business": every business owned, every team worked for, every vendor linked. */
 export default function SwitchPage() {
+  const { t } = useTranslation("owner");
   const { user, memberships, links } = useAuth();
   const navigate = useNavigate();
   const go = async (role: Role, bid: string | null, path: string) => {
@@ -23,40 +25,40 @@ export default function SwitchPage() {
       actions={
         <Button variant="ghost" block onClick={() => signOut().then(() => navigate("/welcome", { replace: true }))}>
           <LogOut />
-          Sign out
+          {t("signOut")}
         </Button>
       }
     >
       <BrandLockup />
-      <h1 className="font-display text-heading">Switch role / business</h1>
+      <h1 className="font-display text-heading">{t("switchTitle")}</h1>
       <div className="flex flex-col gap-3">
         {owned.map((m) => (
           <Button key={m.businessId} variant="outline" size="lg" block className={row} onClick={() => go("owner", m.businessId, `/o/${m.businessId}/today`)}>
             <Building2 />
-            {m.businessName || "My business"} · Owner
+            {t("switchOwner", { name: m.businessName || t("myBusiness") })}
           </Button>
         ))}
         {staff.map((m) => (
           <Button key={m.businessId} variant="outline" size="lg" block className={row} onClick={() => go("staff", m.businessId, `/s/${m.businessId}/today`)}>
             <Truck />
-            {m.businessName || "Delivery team"} · Staff
+            {t("switchStaff", { name: m.businessName || t("deliveryTeam") })}
           </Button>
         ))}
         {links.length > 0 && (
           <Button variant="outline" size="lg" block className={row} onClick={() => go("customer", null, "/c/home")}>
             <House />
-            My deliveries · {links.length} vendor{links.length > 1 ? "s" : ""}
+            {t("switchCustomer", { count: links.length })}
           </Button>
         )}
         {owned.length === 0 && (
           <Button variant="outline" size="lg" block className={row} onClick={() => go("owner", null, "/o/setup")}>
             <Plus />
-            Start my delivery business
+            {t("startBusiness")}
           </Button>
         )}
         <Button variant="outline" size="lg" block className={row} onClick={() => navigate("/join")}>
           <Plus />
-          Join a vendor with a code
+          {t("joinVendor")}
         </Button>
       </div>
     </PublicPage>

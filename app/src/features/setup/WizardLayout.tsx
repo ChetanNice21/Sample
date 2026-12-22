@@ -1,13 +1,14 @@
 import { Check, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { BrandLockup } from "@/components/app/BrandLockup";
 import { WizardProgress } from "@/components/app/WizardProgress";
 import { Button } from "@/components/ui/button";
 import { useIsDesktop } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 
-const STEP_NAMES = ["Business", "Items and rates", "Areas", "Delivery", "Customers", "Staff", "Review"] as const;
-const NEXT_LABEL = ["Items", "Areas", "Delivery", "Customers", "Staff", "Review"];
+const STEP_NAMES = ["stepBusiness", "stepItems", "stepAreas", "stepDelivery", "stepCustomers", "stepStaff", "stepReview"] as const;
+const NEXT_LABEL = ["nextItems", "nextAreas", "nextDelivery", "nextCustomers", "nextStaff", "nextReview"] as const;
 const TOTAL = STEP_NAMES.length;
 
 /** One wizard screen: progress, title, body and Back / Next. Phone = single column with a pinned footer; desktop = left stepper. */
@@ -37,15 +38,16 @@ export function WizardLayout({
   busy?: boolean;
   children: ReactNode;
 }) {
+  const { t } = useTranslation(["setup", "common"]);
   const desktop = useIsDesktop();
   const last = step === TOTAL;
-  const nextText = last ? "Open my dashboard" : `Next: ${NEXT_LABEL[step - 1]}`;
+  const nextText = last ? t("openDashboard") : t("nextStep", { name: t(NEXT_LABEL[step - 1]!) });
 
   const buttons = (
     <>
       {!last && (
-        <Button variant="outline" size="lg" onClick={onBack} className={desktop ? "px-8" : "w-[116px]"}>
-          Back
+        <Button variant="outline" size="lg" onClick={onBack} className={desktop ? "px-8" : "min-w-[116px]"}>
+          {t("common:back")}
         </Button>
       )}
       <Button size="lg" onClick={onNext} disabled={busy} className={cn(!desktop && "flex-1")}>
@@ -60,7 +62,7 @@ export function WizardLayout({
       <div className="flex min-h-dvh">
         <aside className="sticky top-0 flex h-dvh w-[300px] shrink-0 flex-col border-r border-border bg-surface px-6 py-8">
           <BrandLockup />
-          <nav aria-label="Setup steps" className="mt-8 flex flex-1 flex-col gap-1">
+          <nav aria-label={t("setupSteps")} className="mt-8 flex flex-1 flex-col gap-1">
             {STEP_NAMES.map((name, i) => {
               const n = i + 1;
               const state = n < step ? "done" : n === step ? "current" : "todo";
@@ -71,7 +73,7 @@ export function WizardLayout({
                   disabled={!canJump && n !== step}
                   onClick={() => onGo(n)}
                   aria-current={state === "current" ? "step" : undefined}
-                  className="flex h-[46px] items-center gap-3 rounded-[10px] text-left text-body outline-none focus-visible:outline-3 focus-visible:outline-success-bg disabled:cursor-default"
+                  className="flex min-h-[46px] items-center gap-3 rounded-[10px] text-left text-body outline-none focus-visible:outline-3 focus-visible:outline-success-bg disabled:cursor-default"
                 >
                   <span
                     className={cn(
@@ -83,13 +85,13 @@ export function WizardLayout({
                   >
                     {state === "done" ? <Check className="size-4" strokeWidth={3} aria-hidden /> : n}
                   </span>
-                  <span className={cn(state === "current" ? "font-bold" : "text-muted-foreground")}>{name}</span>
+                  <span className={cn(state === "current" ? "font-bold" : "text-muted-foreground")}>{t(name)}</span>
                 </button>
               );
             })}
           </nav>
           <button type="button" onClick={onSkipAll} className="self-start text-label font-bold text-primary underline underline-offset-2">
-            Skip setup for now
+            {t("skipSetup")}
           </button>
         </aside>
         <main className="flex-1 px-14 py-10">

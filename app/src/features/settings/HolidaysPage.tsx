@@ -3,6 +3,7 @@ import { parseISO } from "date-fns";
 import { format } from "@/i18n/date";
 import { ArrowLeft, Bell, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { Chip, ChipGroup } from "@/components/app/ChipGroup";
@@ -24,6 +25,7 @@ const card = "flex flex-col gap-3 rounded-[16px] border border-border bg-surface
  * "Holiday" / "Out of stock" row in their calendar, or from a WhatsApp notice the owner shares (no push on the free plan).
  */
 export default function HolidaysPage() {
+  const { t } = useTranslation(["settings", "common"]);
   const { base } = useOwner();
   const navigate = useNavigate();
   const today = todayKey(base.tz);
@@ -43,7 +45,7 @@ export default function HolidaysPage() {
   const list = Array.isArray(rows) ? rows : [];
   const holidays = list.filter((r) => r.kind === "holiday");
   const stockToday = new Map(list.filter((r) => r.kind === "outOfStock" && r.date === today).map((r) => [r.itemId, r]));
-  const itemName = (id: string | null) => (id ? (base.items.find((i) => i.id === id)?.name ?? "One item") : "All customers");
+  const itemName = (id: string | null) => (id ? (base.items.find((i) => i.id === id)?.name ?? t("holOneItem")) : t("holAll"));
   const valid = from >= today && to >= from;
 
   const change = async (days: Promise<string[]>) => {
@@ -54,7 +56,7 @@ export default function HolidaysPage() {
       await load();
       return true;
     } catch {
-      toast.error("Could not save. Check your connection and try again.");
+      toast.error(t("holSaveFailed"));
       return false;
     } finally {
       setBusy(false);
@@ -63,7 +65,7 @@ export default function HolidaysPage() {
 
   const add = async () => {
     const ok = await change(addHolidays(base.bid, { from, to, itemId: scope === "item" ? itemId : null, kind: "holiday" }));
-    if (ok) toast.success("No-delivery day added");
+    if (ok) toast.success(t("holAdded"));
   };
   const remove = (r: HolidayRow) => change(removeHoliday(base.bid, r.id).then(() => [r.date]));
   const toggleStock = (id: string, on: boolean) => {
@@ -73,82 +75,82 @@ export default function HolidaysPage() {
 
   const notice = () => {
     const names = base.items.filter((i) => stockToday.has(i.id)).map((i) => i.name).join(", ");
-    const text = `${base.name}: ${names} is out of stock today. Sorry for the trouble. It will not be delivered or billed today.`;
+    const text = t("holNotice", { shop: base.name, names });
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
   };
 
   const head = (
     <header className="flex items-center gap-3">
-      <Button size="icon-sm" variant="outline" aria-label="Back" onClick={() => navigate(`/o/${base.bid}/settings`)}><ArrowLeft /></Button>
-      <h1 className="font-display text-heading">Holidays and stock</h1>
+      <Button size="icon-sm" variant="outline" aria-label={t("common:back")} onClick={() => navigate(`/o/${base.bid}/settings`)}><ArrowLeft /></Button>
+      <h1 className="font-display text-heading">{t("holTitle")}</h1>
     </header>
   );
-  if (rows === "error") return <>{head}<EmptyState title="Could not load holidays" body="Check your connection and try again." action={<Button onClick={() => { setRows(null); void load(); }}>Try again</Button>} /></>;
+  if (rows === "error") return <>{head}<EmptyState title={t("holLoadFailed")} body={t("checkConnection")} action={<Button onClick={() => { setRows(null); void load(); }}>{t("tryAgain")}</Button>} /></>;
 
   return (
     <>
       {head}
       <div className="grid items-start gap-4 min-[1100px]:grid-cols-2">
-        <section className={card} aria-label="Add a no-delivery day">
+        <section className={card} aria-label={t("holAddTitle")}>
           <div>
-            <h2 className="font-display text-section">Add a no-delivery day</h2>
-            <p className="text-caption text-muted-foreground">Excluded from billing automatically</p>
+            <h2 className="font-display text-section">{t("holAddTitle")}</h2>
+            <p className="text-caption text-muted-foreground">{t("holExcluded")}</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <FormField label="From"><Input type="date" min={today} value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value); }} /></FormField>
-            <FormField label="To"><Input type="date" min={from} value={to} onChange={(e) => setTo(e.target.value)} /></FormField>
+            <FormField label={t("holFrom")}><Input type="date" min={today} value={from} onChange={(e) => { setFrom(e.target.value); if (e.target.value > to) setTo(e.target.value); }} /></FormField>
+            <FormField label={t("holTo")}><Input type="date" min={from} value={to} onChange={(e) => setTo(e.target.value)} /></FormField>
           </div>
           <div className="flex flex-col gap-2">
-            <span className="text-label font-semibold text-muted-foreground">Applies to</span>
-            <ChipGroup label="Applies to">
-              <Chip selected={scope === "all"} onClick={() => setScope("all")}>All customers</Chip>
-              <Chip selected={scope === "item"} onClick={() => setScope("item")}>Only one item</Chip>
+            <span className="text-label font-semibold text-muted-foreground">{t("holAppliesTo")}</span>
+            <ChipGroup label={t("holAppliesTo")}>
+              <Chip selected={scope === "all"} onClick={() => setScope("all")}>{t("holAll")}</Chip>
+              <Chip selected={scope === "item"} onClick={() => setScope("item")}>{t("holOnlyOne")}</Chip>
             </ChipGroup>
             {scope === "item" && (
-              <Select aria-label="Item" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+              <Select aria-label={t("holItem")} value={itemId} onChange={(e) => setItemId(e.target.value)}>
                 {base.items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
               </Select>
             )}
           </div>
-          <Button size="lg" block disabled={!valid || busy || (scope === "item" && !itemId)} onClick={() => void add()}><Plus aria-hidden /> Add holiday</Button>
+          <Button size="lg" block disabled={!valid || busy || (scope === "item" && !itemId)} onClick={() => void add()}><Plus aria-hidden /> {t("holAdd")}</Button>
         </section>
 
         <div className="flex flex-col gap-4">
-          <section className={card} aria-label="Upcoming">
-            <h2 className="font-display text-section">Upcoming</h2>
+          <section className={card} aria-label={t("holUpcoming")}>
+            <h2 className="font-display text-section">{t("holUpcoming")}</h2>
             {rows === null ? (
-              <p className="text-caption text-muted-foreground" aria-busy>Loading…</p>
+              <p className="text-caption text-muted-foreground" aria-busy>{t("holLoading")}</p>
             ) : holidays.length === 0 ? (
-              <p className="text-caption text-muted-foreground">No holidays coming up.</p>
+              <p className="text-caption text-muted-foreground">{t("holNone")}</p>
             ) : (
               <ul className="flex flex-col divide-y divide-border">
                 {holidays.map((r: Holiday & { id: string }) => (
                   <li key={r.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                     <span className="min-w-0">
                       <span className="block text-row font-bold">{nice(r.date)}</span>
-                      <span className="block text-caption text-muted-foreground">{r.itemId ? `${itemName(r.itemId)} only` : "All customers"}</span>
+                      <span className="block text-caption text-muted-foreground">{r.itemId ? t("holItemOnly", { name: itemName(r.itemId) }) : t("holAll")}</span>
                     </span>
-                    <Button size="icon-sm" variant="outline" className="text-danger" aria-label={`Remove ${nice(r.date)}`} disabled={busy} onClick={() => void remove(r)}><Trash2 /></Button>
+                    <Button size="icon-sm" variant="outline" className="text-danger" aria-label={t("holRemove", { date: nice(r.date) })} disabled={busy} onClick={() => void remove(r)}><Trash2 /></Button>
                   </li>
                 ))}
               </ul>
             )}
           </section>
 
-          <section className={card} aria-label="Out of stock today">
+          <section className={card} aria-label={t("holOutTitle")}>
             <div>
-              <h2 className="font-display text-section">Out of stock today</h2>
-              <p className="text-caption text-muted-foreground">Takes the item off today's sheet. It is not billed.</p>
+              <h2 className="font-display text-section">{t("holOutTitle")}</h2>
+              <p className="text-caption text-muted-foreground">{t("holOutHint")}</p>
             </div>
             <ul className="flex flex-col divide-y divide-border">
               {base.items.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
                   <span className="text-row font-bold">{i.name}</span>
-                  <Toggle label={`${i.name} out of stock today`} checked={stockToday.has(i.id)} onChange={(v) => void toggleStock(i.id, v)} />
+                  <Toggle label={t("holOutToggle", { name: i.name })} checked={stockToday.has(i.id)} onChange={(v) => void toggleStock(i.id, v)} />
                 </li>
               ))}
             </ul>
-            <Button variant="secondary" size="lg" block disabled={stockToday.size === 0} onClick={notice}><Bell aria-hidden /> Share out-of-stock notice on WhatsApp</Button>
+            <Button variant="secondary" size="lg" block disabled={stockToday.size === 0} onClick={notice}><Bell aria-hidden /> {t("holShare")}</Button>
           </section>
         </div>
       </div>

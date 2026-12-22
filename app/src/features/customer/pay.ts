@@ -1,5 +1,6 @@
 import { billDocId, claimId, type Customer, type DuesCache, type MonthCharges, type Paise, type PaymentClaim } from "@doordelee/shared";
 import { collection, doc, getDoc, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where } from "firebase/firestore";
+import i18n from "i18next";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { db } from "@/lib/firebase";
@@ -73,7 +74,7 @@ export function sendClaim(v: VendorData, uid: string, customerName: string, d: {
     createdAt: serverTimestamp(),
   }).catch((e) => {
     console.error(e);
-    toast.error(`${v.name} already has this payment. If it was confirmed, it is in your dues; otherwise it is waiting for them.`);
+    toast.error(i18n.t("customer:claimDuplicate", { name: v.name }));
   });
   return id;
 }

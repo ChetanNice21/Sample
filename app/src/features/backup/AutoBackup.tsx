@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { NoticeBanner } from "@/components/app/NoticeBanner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ const tried = new Set<string>();
  * (the Google popup needs a tap).
  */
 export function AutoBackup({ base, refresh }: { base: OwnerBase; refresh: () => void }) {
+  const { t } = useTranslation("backup");
   const navigate = useNavigate();
   const [due, setDue] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -31,7 +33,7 @@ export function AutoBackup({ base, refresh }: { base: OwnerBase; refresh: () => 
     }
     runBackup(backupState(base), { kind: "auto", interactive: false })
       .then(() => {
-        toast.success("Backed up to Google Drive.");
+        toast.success(t("auto.done"));
         refresh();
       })
       .catch((e) => {
@@ -48,12 +50,12 @@ export function AutoBackup({ base, refresh }: { base: OwnerBase; refresh: () => 
     setBusy(true);
     try {
       await runBackup(backupState(base), { kind: "auto", interactive: true });
-      toast.success("Backed up to Google Drive.");
+      toast.success(t("auto.done"));
       setDue(false);
       refresh();
     } catch (e) {
       if (e instanceof BackupCancelled) navigate(`/o/${base.bid}/settings/backup`);
-      else toast.error(e instanceof DriveError ? driveErrorText(e) : "Backup failed. Try again from Settings > Backup and restore.");
+      else toast.error(e instanceof DriveError ? driveErrorText(e) : t("auto.failed"));
     } finally {
       setBusy(false);
     }
@@ -62,12 +64,12 @@ export function AutoBackup({ base, refresh }: { base: OwnerBase; refresh: () => 
     <NoticeBanner
       action={
         <div className="flex gap-2">
-          <Button size="sm" onClick={() => void now()} disabled={busy}>{busy ? "Backing up…" : "Back up now"}</Button>
-          <Button size="sm" variant="outline" onClick={() => setDue(false)}>Later</Button>
+          <Button size="sm" onClick={() => void now()} disabled={busy}>{busy ? t("backingUp") : t("backUpNow")}</Button>
+          <Button size="sm" variant="outline" onClick={() => setDue(false)}>{t("auto.later")}</Button>
         </div>
       }
     >
-      Daily backup is due. It saves a copy to your Google Drive.
+      {t("auto.due")}
     </NoticeBanner>
   );
 }

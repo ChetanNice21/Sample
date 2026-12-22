@@ -19,7 +19,7 @@ const nsOf = (path: string) => path.split("/").pop()!.replace(".json", "");
 export const STORAGE_KEY = "dd.lang";
 const loaded = new Set<Lang>(["en"]);
 
-for (const [path, m] of Object.entries(eager)) i18n.addResourceBundle("en", nsOf(path), m.default, true, true);
+const en = Object.fromEntries(Object.entries(eager).map(([path, m]) => [nsOf(path), m.default]));
 
 /** The language to start in: the saved choice, else the phone's language if it is Hindi or Marathi, else English. */
 export function initialLang(): Lang {
@@ -36,6 +36,7 @@ export function initialLang(): Lang {
 
 void i18n.use(initReactI18next).init({
   lng: "en",
+  resources: { en },
   fallbackLng: "en",
   defaultNS: "common",
   ns: Object.keys(eager).map(nsOf),
@@ -64,7 +65,7 @@ export async function setLanguage(lang: Lang, save = true): Promise<void> {
     lang = "en"; // not cached and offline: stay in English rather than show keys
   }
   await i18n.changeLanguage(lang);
-  document.documentElement.lang = lang;
+  if (typeof document !== "undefined") document.documentElement.lang = lang;
   if (save) {
     try {
       localStorage.setItem(STORAGE_KEY, lang);

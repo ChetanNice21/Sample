@@ -1,1 +1,156 @@
-{}
+{
+  "backingUp": "Backing up…",
+  "backUpNow": "Back up now",
+  "tryAgain": "Try again",
+  "loading": "Loading…",
+  "none": "No backup yet",
+  "settings": "Settings",
+  "title": "Backup and restore",
+  "auto": {
+    "done": "Backed up to Google Drive.",
+    "failed": "Backup failed. Try again from Settings > Backup and restore.",
+    "later": "Later",
+    "due": "Daily backup is due. It saves a copy to your Google Drive."
+  },
+  "err": {
+    "sample": "Sample data is not backed up.",
+    "noBusiness": "Business not found",
+    "fileOpen": "The file could not be opened. Is it a DoorDelee backup?",
+    "notJson": "This is not a DoorDelee backup file (it is not JSON).",
+    "signIn": "Sign in again, then try again.",
+    "demoRestore": "Backups cannot be restored into sample data.",
+    "paused": "A restore is already paused. Resume it first.",
+    "noResume": "There is no restore to resume.",
+    "offline": "Backups and restores need an internet connection.",
+    "denied": "Firestore refused a write. Check that the latest security rules are published, then Resume.",
+    "exhausted": "The free plan's daily limit is used up. Try again after 1:30 PM.",
+    "generic": "Something went wrong. Try again."
+  },
+  "drive": {
+    "needsAccess": "Allow Google Drive access to back up.",
+    "popupBlocked": "The Google window was blocked. Allow pop-ups for this site and try again.",
+    "cancelled": "Google Drive access was not allowed.",
+    "apiOff": "Google Drive is not turned on for this app yet (Google Drive API in the Google Cloud console).",
+    "noScope": "Tick “See, edit, create and delete only the specific Google Drive files you use with this app” in the Google window, then try again.",
+    "full": "Your Google Drive is full. Free some space, then try again.",
+    "notGoogle": "Backups to Google Drive need a Google sign-in.",
+    "offline": "Backups need an internet connection.",
+    "failed": "Could not reach Google Drive. Try again.",
+    "sameAccount": "Pick the same Google account you signed in with."
+  },
+  "step": {
+    "drive": "Connecting to Google Drive…",
+    "readingOf": "Reading {{what}} ({{reads}} reads)",
+    "reading": "Reading your data…",
+    "files": "Making the JSON and Excel files…",
+    "upload": "Saving to Google Drive…",
+    "tidy": "Removing old backups…"
+  },
+  "saved": {
+    "plain": "Backup saved to Google Drive ({{reads}} reads).",
+    "withDeleted_one": "Backup saved to Google Drive ({{reads}} reads, {{count}} old file removed).",
+    "withDeleted_other": "Backup saved to Google Drive ({{reads}} reads, {{count}} old files removed)."
+  },
+  "making": {
+    "json": "Making the backup file…",
+    "xlsx": "Making the Excel file…"
+  },
+  "savedDevice": "Saved to this device (Downloads).",
+  "saveFailed": "Could not save. Check your connection.",
+  "noJson": "This backup has no JSON file.",
+  "otherBusiness": "This file is of another business.",
+  "tooLarge": "This file is too large to be a DoorDelee backup.",
+  "restore": {
+    "safety": "Saving a backup of your current data first…",
+    "plan": "Working out the changes…",
+    "restoring": "Restoring…",
+    "step": "Step {{n}} of {{total}}",
+    "finished": "Restore finished: {{writes}} records written.",
+    "finishedDues_one": "Restore finished: {{writes}} records written, dues of {{count}} customer recalculated.",
+    "finishedDues_other": "Restore finished: {{writes}} records written, dues of {{count}} customers recalculated.",
+    "pausedToast": "Paused after {{writes}} writes to stay inside the free plan's daily limit. Tap Resume tomorrow.",
+    "starting": "Starting the restore…",
+    "resume": "Resume",
+    "stop": "Stop",
+    "stopped": "A restore of the backup from {{when}} stopped at step {{n}} of {{total}}. Resume carries on where it stopped."
+  },
+  "stale_one": "Last backup was {{when}}, {{count}} day ago. Back up now.",
+  "stale_other": "Last backup was {{when}}, {{count}} days ago. Back up now.",
+  "noBackupWarn": "No backup yet. Back up now to keep a copy in your own Google Drive.",
+  "keepOpen": "Keep this page open until it finishes.",
+  "cloud": {
+    "title": "Synced to the cloud",
+    "body": "Every change saves as you go. A new phone or laptop with your login gets all your data.",
+    "demo": "Sample data is not backed up.",
+    "saves": "Saves a copy to your Google Drive, folder “{{folder}}”.",
+    "last": "Last backup: {{when}}.",
+    "lastReads": "Last backup: {{when}} ({{reads}} reads).",
+    "lastShort": "Last backup: {{when}}"
+  },
+  "onOpen": {
+    "title": "Back up on open",
+    "body": "Automatic, once a day: the first time you open DoorDelee",
+    "keeps": "Keeps the last 30 daily backups and one a month for 12 months."
+  },
+  "copy": {
+    "title": "Keep your own copy",
+    "body": "Save a file to this phone or computer",
+    "excel": "Download Excel",
+    "json": "Download full backup (JSON)",
+    "restoreFile": "Restore from a backup file"
+  },
+  "tag": {
+    "safety": "Before restore",
+    "monthly": "Monthly",
+    "auto": "Automatic",
+    "manual": "Manual"
+  },
+  "list": {
+    "title": "Backups",
+    "allow": "Allow Google Drive access to see your backups.",
+    "connect": "Connect Google Drive",
+    "loadError": "Could not load your backups.",
+    "none": "No backups yet.",
+    "summary": "{{customers}} customers · {{deliveries}} deliveries · {{bills}} bills",
+    "details": "Details in the preview"
+  },
+  "confirm": {
+    "title": "Restore this backup?",
+    "lead": "Your data goes back to the backup from {{when}}.",
+    "first": "We will first save a backup of your current data, so you can undo the restore.",
+    "stay": "Records added since the backup stay. Money records (bills, payments) are never deleted or changed.",
+    "action": "Restore"
+  },
+  "full": {
+    "title": "Read everything once?",
+    "body": "This backup reads every record once: about {{reads}} of today's 50,000 free reads, shared by all vendors. Later backups read only what changed.",
+    "confirm": "Back up"
+  },
+  "preview": {
+    "title": "Preview backup",
+    "contents": "Backup contents",
+    "backupOf": "Backup of {{when}}",
+    "customers": "Customers",
+    "deliveries": "Deliveries",
+    "bills": "Bills",
+    "payments": "Payments",
+    "items": "Items",
+    "areas": "Areas",
+    "fromFile": "From a file.",
+    "fromFileOf": "From a file of {{name}}.",
+    "other": "This backup is of another business{{name}}. It can only go into a business with no customers or money records yet, so two vendors' data never mix.",
+    "changes": "What changes if you restore",
+    "checking": "Checking your current data…",
+    "checkFailed": "Could not check your current data (needs a connection).",
+    "custSince": "Customers added since",
+    "moneySince": "Payments and bills since",
+    "marksSince": "Deliveries marked since",
+    "stay": "{{n}} stay",
+    "revert": "Records changed or deleted since the backup go back to it, including delivery marks on its days. We back up your current data first, so you can undo this.",
+    "writes": "Writes at most {{n}} records (only what differs).",
+    "writesPause": "Writes at most {{n}} records (only what differs); above {{limit}} a day it pauses and you resume the next day.",
+    "custIn": "Customers in this backup",
+    "showing": "Showing {{shown}} of {{total}}",
+    "restore": "Restore this backup"
+  }
+}

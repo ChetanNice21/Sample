@@ -3,6 +3,7 @@ import { addDays, parseISO } from "date-fns";
 import { format } from "@/i18n/date";
 import { ArrowLeft, Phone, Plus, Send, X } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { FormField } from "@/components/app/FormField";
@@ -26,6 +27,7 @@ const plusDays = (d: string, n: number) => format(addDays(parseISO(d), n), "yyyy
  * that day's delivery, billed at that day's rate only once delivered.
  */
 export default function OrderPage() {
+  const { t } = useTranslation("customer");
   const { uid, vendor: v, now } = useCustomer();
   const cutoff = v.profile?.cutoff ?? DEFAULT_CUTOFF;
   const earliest = firstOpenDay(cutoff, now);
@@ -59,13 +61,13 @@ export default function OrderPage() {
 
   const futurePlans = v.plans.filter((p) => p.effectiveFrom > day && (p as { by?: string }).by === "customer");
 
-  const closedToast = () => toast.error(`Changes for that day are closed${cutoff ? ` (${formatMinutes(cutoff.cutoffMin)})` : ""}.${v.profile?.phone ? " Please call the vendor." : ""}`);
+  const closedToast = () => toast.error([t("changesClosedDay", { time: formatMinutes(cutoff.cutoffMin) }), v.profile?.phone ? t("pleaseCall") : ""].filter(Boolean).join(" "));
   const savePlan = async () => {
     if (!current) return;
     setBusy(true);
     try {
       await savePlanChange(v, uid, from, current, planLines);
-      toast.success(`New plan saved from ${short(from)}`);
+      toast.success(t("newPlanSaved", { date: short(from) }));
       setPacks({});
     } catch {
       closedToast();
@@ -77,7 +79,7 @@ export default function OrderPage() {
     setBusy(true);
     try {
       await placeOneTimeOrder(v, uid, { date: on, itemId: item.id, packSizeId: pack.id, packs: qty });
-      toast.success(`Ordered for ${short(on)}`);
+      toast.success(t("orderedFor", { date: short(on) }));
     } catch {
       closedToast();
     }
@@ -85,100 +87,100 @@ export default function OrderPage() {
   };
 
   const phone = v.profile?.phone;
-  const waText = `Hello ${v.name}, I would like to change my order.`;
+  const waText = t("waText", { name: v.name });
   return (
     <div className="mx-auto flex w-full max-w-[560px] flex-col gap-4">
       <header className="flex items-center gap-3">
-        <Link to={`/c/home?v=${v.bid}`} aria-label="Back" className="grid size-11 place-items-center rounded-full hover:bg-surface2">
+        <Link to={`/c/home?v=${v.bid}`} aria-label={t("back")} className="grid size-11 place-items-center rounded-full hover:bg-surface2">
           <ArrowLeft className="size-6" />
         </Link>
         <div>
-          <h1 className="font-display text-heading leading-tight">Change my order</h1>
+          <h1 className="font-display text-heading leading-tight">{t("changeMyOrder")}</h1>
           <p className="text-caption text-muted-foreground">{v.name}</p>
         </div>
       </header>
 
-      <section className={card} aria-label="Regular plan">
+      <section className={card} aria-label={t("regularPlan")}>
         <div>
-          <h2 className="font-display text-section">Regular plan</h2>
-          <p className="text-caption text-muted-foreground">Changes your regular order from a date you choose</p>
+          <h2 className="font-display text-section">{t("regularPlan")}</h2>
+          <p className="text-caption text-muted-foreground">{t("regularPlanSub")}</p>
         </div>
         {!current || lines.length === 0 ? (
-          <p className="text-caption text-muted-foreground">{v.name} has not set up a regular order for you yet. Ask them to add one.</p>
+          <p className="text-caption text-muted-foreground">{t("noRegularOrder", { name: v.name })}</p>
         ) : (
           <>
             {lines.map((l) => (
               <div key={l.key} className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-row font-bold">{l.name}</p>
-                  <p className="text-caption text-muted-foreground">Now {formatQty(l.packs * l.step)} {l.unit}</p>
+                  <p className="text-caption text-muted-foreground">{t("nowQty", { qty: `${formatQty(l.packs * l.step)} ${l.unit}` })}</p>
                 </div>
                 <QuantityStepper label={l.name} solidPlus value={packsOf(l.key, l.packs) * l.step} step={l.step} min={0} max={MAX_PACKS * l.step} unit={l.unit} onChange={(q) => setPacks((p) => ({ ...p, [l.key]: Math.round(q / l.step) }))} />
               </div>
             ))}
-            <FormField label="Starting from" error={!planOpen ? `Changes for ${short(from)} closed at ${formatMinutes(cutoff.cutoffMin)}. Pick a later date or call the vendor.` : undefined}>
+            <FormField label={t("startingFrom")} error={!planOpen ? t("fromClosed", { date: short(from), time: formatMinutes(cutoff.cutoffMin) }) : undefined}>
               <Input type="date" min={earliest} value={from} onChange={(e) => setFrom(e.target.value || earliest)} />
             </FormField>
-            <Button size="lg" block disabled={busy || !planChanged || !planOpen || planLines.length === 0} onClick={() => void savePlan()}>Save new plan</Button>
+            <Button size="lg" block disabled={busy || !planChanged || !planOpen || planLines.length === 0} onClick={() => void savePlan()}>{t("saveNewPlan")}</Button>
           </>
         )}
         {futurePlans.map((p) => (
           <div key={p.effectiveFrom} className="flex items-center justify-between gap-3 border-t border-border pt-3">
-            <span className="text-label font-semibold">New plan from {short(p.effectiveFrom)}</span>
+            <span className="text-label font-semibold">{t("newPlanFrom", { date: short(p.effectiveFrom) })}</span>
             {isOpenForChanges(p.effectiveFrom, cutoff, now) && (
-              <Button variant="outline" size="sm" onClick={() => cancelPlanChange(v.bid, `${v.customerId}_${p.effectiveFrom}`).catch(closedToast)}>Cancel</Button>
+              <Button variant="outline" size="sm" onClick={() => cancelPlanChange(v.bid, `${v.customerId}_${p.effectiveFrom}`).catch(closedToast)}>{t("cancel")}</Button>
             )}
           </div>
         ))}
       </section>
 
-      <section className={card} aria-label="One-time order">
+      <section className={card} aria-label={t("oneTimeOrder")}>
         <div>
-          <h2 className="font-display text-section">One-time order</h2>
-          <p className="text-caption text-muted-foreground">For items you order now and then, up to {MAX_PACKS} packs a time</p>
+          <h2 className="font-display text-section">{t("oneTimeOrder")}</h2>
+          <p className="text-caption text-muted-foreground">{t("oneTimeSub", { max: MAX_PACKS })}</p>
         </div>
         {!item || !pack ? (
-          <p className="text-caption text-muted-foreground">{v.name} has no items you can order once yet.</p>
+          <p className="text-caption text-muted-foreground">{t("noOnDemand", { name: v.name })}</p>
         ) : (
           <>
             {sellable.length > 1 && (
-              <Select aria-label="Item" value={item.id} onChange={(e) => { setItemId(e.target.value); setPackId(""); }}>
+              <Select aria-label={t("itemAria")} value={item.id} onChange={(e) => { setItemId(e.target.value); setPackId(""); }}>
                 {sellable.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
               </Select>
             )}
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 {item.packSizes.length > 1 ? (
-                  <Select aria-label="Pack size" value={pack.id} onChange={(e) => setPackId(e.target.value)}>
+                  <Select aria-label={t("packSizeAria")} value={pack.id} onChange={(e) => setPackId(e.target.value)}>
                     {item.packSizes.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
                   </Select>
                 ) : (
                   <p className="text-row font-bold">{item.name} {pack.label}</p>
                 )}
-                <p className="text-caption text-muted-foreground">{rate != null ? `${formatPaise(rate)} each` : "Price set by the vendor"}</p>
+                <p className="text-caption text-muted-foreground">{rate != null ? t("priceEach", { price: formatPaise(rate) }) : t("priceByVendor")}</p>
               </div>
-              <QuantityStepper label="Packs" solidPlus value={qty} step={1} min={1} max={MAX_PACKS} onChange={setQty} />
+              <QuantityStepper label={t("packs")} solidPlus value={qty} step={1} min={1} max={MAX_PACKS} onChange={setQty} />
             </div>
-            <FormField label="Deliver on" error={!orderOpen ? `Orders for ${short(on)} closed at ${formatMinutes(cutoff.cutoffMin)}.` : undefined}>
+            <FormField label={t("deliverOn")} error={!orderOpen ? t("orderClosed", { date: short(on), time: formatMinutes(cutoff.cutoffMin) }) : undefined}>
               <Input type="date" min={earliest} value={on} onChange={(e) => setOn(e.target.value || earliest)} />
             </FormField>
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-row font-bold">Adds to {format(parseISO(on), "MMMM")} bill</span>
+              <span className="text-row font-bold">{t("addsToBill", { month: format(parseISO(on), "MMMM") })}</span>
               <span data-num className="text-row font-bold">{rate != null ? formatPaise(rate * qty) : "-"}</span>
             </div>
-            <Button size="lg" block variant="secondary" disabled={busy || !orderOpen} onClick={() => void place()}><Plus aria-hidden /> Place order</Button>
+            <Button size="lg" block variant="secondary" disabled={busy || !orderOpen} onClick={() => void place()}><Plus aria-hidden /> {t("placeOrder")}</Button>
           </>
         )}
         {orders.length > 0 && (
-          <ul className="flex flex-col gap-2 border-t border-border pt-3" aria-label="Your one-time orders">
+          <ul className="flex flex-col gap-2 border-t border-border pt-3" aria-label={t("yourOneTimeOrders")}>
             {orders.map((o) => {
               const it = v.items.find((i) => i.id === o.itemId);
               const pk = it?.packSizes.find((p) => p.id === o.packSizeId);
               return (
                 <li key={o.id} className="flex items-center justify-between gap-3 text-label font-semibold">
-                  <span>{short(o.date)} · {o.packs} × {it?.name ?? "Item"} {pk?.label ?? ""}</span>
+                  <span>{t("orderLine", { date: short(o.date), packs: o.packs, item: it?.name ?? t("itemFallback"), pack: pk?.label ?? "" })}</span>
                   {isOpenForChanges(o.date, cutoff, now) && (
-                    <Button variant="outline" size="icon-sm" aria-label="Cancel this order" onClick={() => cancelOneTimeOrder(v.bid, o.id).catch(closedToast)}><X /></Button>
+                    <Button variant="outline" size="icon-sm" aria-label={t("cancelThisOrder")} onClick={() => cancelOneTimeOrder(v.bid, o.id).catch(closedToast)}><X /></Button>
                   )}
                 </li>
               );
@@ -187,10 +189,10 @@ export default function OrderPage() {
         )}
       </section>
 
-      <p className="text-caption text-muted-foreground">Orders after {formatMinutes(cutoff.cutoffMin)} the night before are locked. Use Contact vendor.</p>
+      <p className="text-caption text-muted-foreground">{t("lockedNight", { time: formatMinutes(cutoff.cutoffMin) })}</p>
       <div className="grid grid-cols-2 gap-3">
-        <a href={phone ? `tel:${phone}` : undefined} aria-disabled={!phone} className="flex h-12 items-center justify-center gap-2 rounded-[12px] border-[1.5px] border-border font-bold aria-disabled:opacity-45">
-          <Phone className="size-5" aria-hidden /> Call
+        <a href={phone ? `tel:${phone}` : undefined} aria-disabled={!phone} className="flex min-h-12 items-center justify-center gap-2 rounded-[12px] border-[1.5px] border-border py-2 font-bold aria-disabled:opacity-45">
+          <Phone className="size-5" aria-hidden /> {t("call")}
         </a>
         <a href={phone ? whatsappUrl(waText, phone) : undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!phone} className="flex h-12 items-center justify-center gap-2 rounded-[12px] border-[1.5px] border-border font-bold aria-disabled:opacity-45">
           <Send className="size-5" aria-hidden /> WhatsApp

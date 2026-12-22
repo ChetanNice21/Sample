@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { formatQty } from "@doordelee/shared";
 
 /** Horizontal bars, one per item: name and quantity on top, a bar scaled to the largest below. */
@@ -22,9 +23,10 @@ export function ItemBars({ items }: { items: { name: string; qty: number; unit: 
 
 /** Vertical bars for earnings per day; the last one (today) is solid, the others are tinted. */
 export function DayBars({ days }: { days: { key: string; label: string; value: number; title: string }[] }) {
+  const { t } = useTranslation("shared");
   const max = Math.max(1, ...days.map((d) => d.value));
   return (
-    <div className="flex h-40 items-end gap-2" role="img" aria-label={`Earnings per day: ${days.map((d) => `${d.label} ${d.title}`).join(", ")}`}>
+    <div className="flex h-40 items-end gap-2" role="img" aria-label={t("earningsPerDay", { list: days.map((d) => `${d.label} ${d.title}`).join(", ") })}>
       {days.map((d, i) => (
         <div key={d.key} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-1.5 text-center">
           <div

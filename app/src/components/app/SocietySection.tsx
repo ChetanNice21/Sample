@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { ChevronUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -21,6 +22,7 @@ export function SocietySection({
   children: ReactNode;
   className?: string;
 }) {
+  const { t } = useTranslation("shared");
   const [open, setOpen] = useState(defaultOpen);
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
@@ -38,7 +40,7 @@ export function SocietySection({
               role="progressbar"
               aria-valuenow={done}
               aria-valuemax={total}
-              aria-label={`${name} progress`}
+              aria-label={t("societyProgress", { name })}
               className="h-[5px] overflow-hidden rounded-[9px] bg-surface2"
             >
               <span className="block h-full rounded-[9px] bg-primary transition-[width]" style={{ width: `${pct}%` }} />

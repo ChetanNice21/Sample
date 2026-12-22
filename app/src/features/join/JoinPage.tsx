@@ -3,6 +3,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { doc, onSnapshot } from "firebase/firestore";
 import { CircleX, Clock } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useForm, useWatch } from "react-hook-form";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -33,22 +34,23 @@ export default function JoinPage() {
 }
 
 function EnterCode() {
+  const { t } = useTranslation(["join", "common"]);
   const navigate = useNavigate();
   const [value, setValue] = useState("");
   const [error, setError] = useState<string>();
   const go = () => {
     const c = parseJoinInput(value);
-    if (!c) return setError("Enter the 6-digit code from your vendor");
+    if (!c) return setError(t("enterCodeErr"));
     navigate(`/join/${c}`);
   };
   return (
-    <PublicPage actions={<Button size="lg" block onClick={go}>Continue</Button>}>
+    <PublicPage actions={<Button size="lg" block onClick={go}>{t("common:continue")}</Button>}>
       <img src={logoMark} alt="" className="size-14 rounded-[22%]" />
       <div className="flex flex-col gap-2">
-        <h1 className="font-display text-display">Join your vendor</h1>
-        <p className="text-muted-foreground">Enter the code or paste the invite link your vendor sent you.</p>
+        <h1 className="font-display text-display">{t("joinVendorTitle")}</h1>
+        <p className="text-muted-foreground">{t("enterCodeBody")}</p>
       </div>
-      <FormField label="Join code or link" error={error}>
+      <FormField label={t("codeOrLink")} error={error}>
         <Input value={value} onChange={(e) => setValue(e.target.value)} inputMode="numeric" placeholder="482 913" onKeyDown={(e) => e.key === "Enter" && go()} />
       </FormField>
     </PublicPage>
@@ -56,6 +58,7 @@ function EnterCode() {
 }
 
 function JoinWithCode({ code }: { code: string }) {
+  const { t } = useTranslation("join");
   const { user } = useAuth();
   const [info, setInfo] = useState<JoinCodeInfo | null | undefined>(undefined);
 
@@ -65,22 +68,21 @@ function JoinWithCode({ code }: { code: string }) {
   }, [code, user]);
 
   if (!user) return <SignedOut code={code} />;
-  if (info === undefined) return <Intro code={code} title="Checking code…" />;
+  if (info === undefined) return <Intro code={code} title={t("checkingCode")} />;
   if (info === null) return <BadCode />;
   return <RequestForm info={info} />;
 }
 
 function Intro({ code, title, staff }: { code: string; title: string; staff?: boolean }) {
+  const { t } = useTranslation("join");
   return (
     <>
       <img src={logoMark} alt="" className="size-14 rounded-[22%]" />
       <div className="flex flex-col gap-2">
-        <span className="text-label font-semibold text-muted-foreground">You are invited</span>
+        <span className="text-label font-semibold text-muted-foreground">{t("youAreInvited")}</span>
         <h1 className="font-display text-display">{title}</h1>
         <p className="text-muted-foreground">
-          {staff
-            ? "You will see your delivery route each morning and mark deliveries. Nothing else."
-            : "See tomorrow’s order, skip a day, and pay your bill. Your account with this vendor stays separate from any other."}
+          {staff ? t("introStaff") : t("introCustomer")}
         </p>
       </div>
       <CodeCard code={code} />
@@ -89,6 +91,7 @@ function Intro({ code, title, staff }: { code: string; title: string; staff?: bo
 }
 
 function SignedOut({ code }: { code: string }) {
+  const { t } = useTranslation("join");
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const google = async () => {
@@ -103,21 +106,22 @@ function SignedOut({ code }: { code: string }) {
   };
   return (
     <PublicPage actions={<AuthButtons busy={busy} onGoogle={google} onPhone={() => setPhoneOpen(true)} />}>
-      <Intro code={code} title="Join your vendor" />
-      <p className="text-caption text-muted-foreground">Sign in to see who invited you and send your request.</p>
+      <Intro code={code} title={t("joinVendorTitle")} />
+      <p className="text-caption text-muted-foreground">{t("signInToSee")}</p>
       {features.phoneAuth && <PhoneSignInSheet open={phoneOpen} onOpenChange={setPhoneOpen} />}
     </PublicPage>
   );
 }
 
 function BadCode() {
+  const { t } = useTranslation("join");
   const navigate = useNavigate();
   return (
-    <PublicPage actions={<Button size="lg" variant="outline" block onClick={() => navigate("/join")}>Enter another code</Button>}>
+    <PublicPage actions={<Button size="lg" variant="outline" block onClick={() => navigate("/join")}>{t("enterAnother")}</Button>}>
       <EmptyState
         icon={CircleX}
-        title="Code not valid"
-        body="This code is wrong or has expired. Ask your vendor for a new one."
+        title={t("badCodeTitle")}
+        body={t("badCodeBody")}
         className="mt-16 [&>span]:bg-danger-bg [&>span]:text-danger"
       />
     </PublicPage>
@@ -125,6 +129,7 @@ function BadCode() {
 }
 
 function RequestForm({ info }: { info: JoinCodeInfo }) {
+  const { t } = useTranslation("join");
   const { user, links, memberships } = useAuth();
   const navigate = useNavigate();
   const [request, setRequest] = useState<JoinRequest | null | undefined>(undefined);
@@ -145,8 +150,8 @@ function RequestForm({ info }: { info: JoinCodeInfo }) {
   const needsForm = info.kind === "customer" && !info.customerId;
   const schema = z
     .object({
-      name: z.string().trim().min(2, "Enter your name").max(80),
-      areaId: needsForm ? z.string().min(1, "Choose your society or area") : z.string().optional(),
+      name: z.string().trim().min(2, t("nameErr")).max(80),
+      areaId: needsForm ? z.string().min(1, t("areaErr")) : z.string().optional(),
       wingId: z.string().optional(),
       flat: z.string().trim().max(20).optional(),
       houseNo: z.string().trim().max(40).optional(),
@@ -154,9 +159,9 @@ function RequestForm({ info }: { info: JoinCodeInfo }) {
     .superRefine((v, ctx) => {
       const area = info.areas.find((a) => a.id === v.areaId);
       if (!area) return;
-      if (area.wings.length && !v.wingId) ctx.addIssue({ code: "custom", path: ["wingId"], message: "Choose your wing" });
-      if (area.kind === "society" && !v.flat) ctx.addIssue({ code: "custom", path: ["flat"], message: "Enter your flat" });
-      if (area.kind === "houses" && !v.houseNo) ctx.addIssue({ code: "custom", path: ["houseNo"], message: "Enter your house or plot number" });
+      if (area.wings.length && !v.wingId) ctx.addIssue({ code: "custom", path: ["wingId"], message: t("wingErr") });
+      if (area.kind === "society" && !v.flat) ctx.addIssue({ code: "custom", path: ["flat"], message: t("flatErr") });
+      if (area.kind === "houses" && !v.houseNo) ctx.addIssue({ code: "custom", path: ["houseNo"], message: t("houseErr") });
     });
   type Form = z.infer<typeof schema>;
   const form = useForm<Form>({ resolver: zodResolver(schema), defaultValues: { name: user?.displayName ?? "" } });
@@ -173,11 +178,11 @@ function RequestForm({ info }: { info: JoinCodeInfo }) {
 
   if (request?.status === "pending") {
     return (
-      <PublicPage actions={<Button size="lg" variant="outline" block onClick={() => navigate("/switch")}>Switch role / business</Button>}>
+      <PublicPage actions={<Button size="lg" variant="outline" block onClick={() => navigate("/switch")}>{t("switchRole")}</Button>}>
         <EmptyState
           icon={Clock}
-          title="Request sent"
-          body={`${info.businessName} will approve it soon. This page moves on by itself once they do.`}
+          title={t("requestSent")}
+          body={t("requestSentBody", { name: info.businessName })}
           className="mt-16 [&>span]:bg-pending-bg [&>span]:text-pending"
         />
       </PublicPage>
@@ -188,9 +193,9 @@ function RequestForm({ info }: { info: JoinCodeInfo }) {
     setBusy(true);
     try {
       await requestToJoin(info, v);
-      toast.success("Request sent");
+      toast.success(t("requestSent"));
     } catch {
-      toast.error("Could not send. Check your internet and try again.");
+      toast.error(t("sendFailed"));
     } finally {
       setBusy(false);
     }
@@ -201,44 +206,44 @@ function RequestForm({ info }: { info: JoinCodeInfo }) {
     <PublicPage
       actions={
         <Button size="lg" block disabled={busy || request === undefined} onClick={send}>
-          {staff ? "Ask to join the team" : `Ask to join ${info.businessName}`}
+          {staff ? t("askJoinTeam") : t("askJoin", { name: info.businessName })}
         </Button>
       }
     >
-      <Intro code={info.code} title={`Join ${info.businessName}`} staff={staff} />
+      <Intro code={info.code} title={t("joinName", { name: info.businessName })} staff={staff} />
       {request?.status === "rejected" && (
         <p className="flex items-center gap-1.5 text-caption text-danger">
           <CircleX className="size-4" aria-hidden />
-          Your last request was not approved. Check your details and ask again.
+          {t("rejected")}
         </p>
       )}
       <form className="flex flex-col gap-4" onSubmit={(e) => e.preventDefault()} noValidate>
-        <FormField label="Your name" error={errors.name?.message}>
-          <Input {...form.register("name")} placeholder="e.g. Mrs. Nair" autoComplete="name" />
+        <FormField label={t("yourName")} error={errors.name?.message}>
+          <Input {...form.register("name")} placeholder={t("namePh")} autoComplete="name" />
         </FormField>
         {needsForm && (
           <>
             <div className="grid grid-cols-[1fr_110px] gap-3">
-              <FormField label={area?.kind === "houses" ? "Area" : "Society"} error={errors.areaId?.message}>
+              <FormField label={area?.kind === "houses" ? t("area") : t("society")} error={errors.areaId?.message}>
                 <Select {...form.register("areaId")} defaultValue="">
-                  <option value="" disabled>Choose</option>
+                  <option value="" disabled>{t("choose")}</option>
                   {info.areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                 </Select>
               </FormField>
               {area?.kind === "houses" ? (
-                <FormField label="House no." error={errors.houseNo?.message}>
+                <FormField label={t("houseNo")} error={errors.houseNo?.message}>
                   <Input {...form.register("houseNo")} placeholder="12" />
                 </FormField>
               ) : (
-                <FormField label="Flat" error={errors.flat?.message}>
+                <FormField label={t("flat")} error={errors.flat?.message}>
                   <Input {...form.register("flat")} placeholder="C-3" autoCapitalize="characters" />
                 </FormField>
               )}
             </div>
             {!!area?.wings.length && (
-              <FormField label="Wing / building" error={errors.wingId?.message}>
+              <FormField label={t("wingBuilding")} error={errors.wingId?.message}>
                 <Select {...form.register("wingId")} defaultValue="">
-                  <option value="" disabled>Choose</option>
+                  <option value="" disabled>{t("choose")}</option>
                   {area.wings.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                 </Select>
               </FormField>

@@ -2,6 +2,7 @@ import { offerStatus, type OfferAudience, type OfferStatus } from "@doordelee/sh
 import { parseISO } from "date-fns";
 import { format } from "@/i18n/date";
 import { Megaphone, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { Chip, ChipGroup } from "@/components/app/ChipGroup";
@@ -14,18 +15,14 @@ import { cn } from "@/lib/utils";
 import { loadOwnerOffers, offerCounts, type OfferRow } from "./data";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
 
-const FILTERS: { value: "all" | OfferStatus; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "active", label: "Active" },
-  { value: "scheduled", label: "Scheduled" },
-  { value: "expired", label: "Expired" },
-];
+const FILTERS: ("all" | OfferStatus)[] = ["all", "active", "scheduled", "expired"];
 
-const audienceLabel = (a: OfferAudience, reach: number) => (a.kind === "all" ? "all customers" : `${reach} customer${reach === 1 ? "" : "s"}`);
 const nice = (d: string) => format(parseISO(d), "d MMM");
 
 /** One offer with its results. Counts are two small queries over the per-customer view docs, skipped while scheduled. */
 function OfferCard({ o, bid, now }: { o: OfferRow; bid: string; now: Date }) {
+  const { t } = useTranslation("offers");
+  const audienceLabel = (a: OfferAudience, reach: number) => (a.kind === "all" ? t("allCustomersLower") : t("customerCount", { count: reach }));
   const status = offerStatus(o, now);
   const [counts, setCounts] = useState<{ seen: number; ordered: number } | "error" | null>(null);
   useEffect(() => {
@@ -37,7 +34,7 @@ function OfferCard({ o, bid, now }: { o: OfferRow; bid: string; now: Date }) {
     };
   }, [bid, o.id, status]);
   const c = counts && counts !== "error" ? counts : null;
-  const when = status === "scheduled" ? `${format(o.startsAt, "EEE d MMM, h:mm a")}` : status === "expired" ? `Ended ${nice(o.validTill)}` : `Till ${nice(o.validTill)}`;
+  const when = status === "scheduled" ? format(o.startsAt, "EEE d MMM, h:mm a") : status === "expired" ? t("ended", { date: nice(o.validTill) }) : t("till", { date: nice(o.validTill) });
   const pct = c && o.reach > 0 ? Math.min(100, Math.round((c.seen / o.reach) * 100)) : 0;
   return (
     <Link to={o.id} className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4 hover:bg-surface2/40">
@@ -46,16 +43,16 @@ function OfferCard({ o, bid, now }: { o: OfferRow; bid: string; now: Date }) {
           <h2 className="text-row font-bold">{o.title}</h2>
           <p className="text-caption text-muted-foreground">{when} · {audienceLabel(o.audience, o.reach)}</p>
         </div>
-        {status === "scheduled" ? <StatusChip tone="warn">Scheduled</StatusChip> : status === "active" ? <StatusChip tone="success">Active</StatusChip> : <StatusChip tone="pending">Expired</StatusChip>}
+        {status === "scheduled" ? <StatusChip tone="warn">{t("scheduled")}</StatusChip> : status === "active" ? <StatusChip tone="success">{t("active")}</StatusChip> : <StatusChip tone="pending">{t("expired")}</StatusChip>}
       </div>
       <div className="grid grid-cols-[1.2fr_1fr] gap-2">
         <div className="rounded-[12px] bg-surface2 px-3 py-2.5">
-          <p data-num className="font-display text-section leading-tight">{status === "scheduled" ? 0 : (c?.seen ?? "-")} of {o.reach}</p>
-          <p className="text-meta text-muted-foreground">customers saw it</p>
+          <p data-num className="font-display text-section leading-tight">{t("seenOf", { seen: status === "scheduled" ? 0 : (c?.seen ?? "-"), reach: o.reach })}</p>
+          <p className="text-meta text-muted-foreground">{t("customersSaw")}</p>
         </div>
         <div className="rounded-[12px] bg-surface2 px-3 py-2.5">
           <p data-num className="font-display text-section leading-tight">{status === "scheduled" ? 0 : (c?.ordered ?? "-")}</p>
-          <p className="text-meta text-muted-foreground">ordered</p>
+          <p className="text-meta text-muted-foreground">{t("ordered")}</p>
         </div>
       </div>
       <div className="h-2 overflow-hidden rounded-full bg-surface2" role="presentation"><div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} /></div>
@@ -65,6 +62,7 @@ function OfferCard({ o, bid, now }: { o: OfferRow; bid: string; now: Date }) {
 
 /** OFL_m / OFL_d: all offers with Active / Scheduled / Expired filters and seen / ordered counts. */
 export default function OffersPage() {
+  const { t } = useTranslation(["offers", "shared"]);
   const { base } = useOwner();
   const navigate = useNavigate();
   const desktop = useIsDesktop();
@@ -85,23 +83,23 @@ export default function OffersPage() {
     <>
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-heading leading-tight">{desktop ? "Offers and announcements" : "Offers"}</h1>
-          <p className="text-caption text-muted-foreground">{desktop ? "See who saw each offer and who ordered" : "Seen and ordered"}</p>
+          <h1 className="font-display text-heading leading-tight">{desktop ? t("titleDesktop") : t("title")}</h1>
+          <p className="text-caption text-muted-foreground">{desktop ? t("subtitleDesktop") : t("subtitle")}</p>
         </div>
-        <Button onClick={() => navigate("new")}><Plus aria-hidden /> New offer</Button>
+        <Button onClick={() => navigate("new")}><Plus aria-hidden /> {t("newOffer")}</Button>
       </header>
-      <ChipGroup label="Filter">
-        {FILTERS.map((f) => <Chip key={f.value} selected={filter === f.value} onClick={() => setFilter(f.value)}>{f.label}</Chip>)}
+      <ChipGroup label={t("filter")}>
+        {FILTERS.map((f) => <Chip key={f} selected={filter === f} onClick={() => setFilter(f)}>{t(`filter_${f}`)}</Chip>)}
       </ChipGroup>
-      {rows === null && <div className="h-40 animate-pulse rounded-[16px] bg-surface2" aria-busy aria-label="Loading offers" />}
-      {rows === "error" && <EmptyState icon={Megaphone} title="Could not load offers" body="Check your connection and try again." action={<Button onClick={load}>Try again</Button>} />}
+      {rows === null && <div className="h-40 animate-pulse rounded-[16px] bg-surface2" aria-busy aria-label={t("loading")} />}
+      {rows === "error" && <EmptyState icon={Megaphone} title={t("loadFailedTitle")} body={t("loadFailedBody")} action={<Button onClick={load}>{t("shared:actions.retry")}</Button>} />}
       {Array.isArray(rows) && list.length === 0 && (
-        <EmptyState icon={Megaphone} title={rows.length === 0 ? "No offers yet" : "Nothing here"} body={rows.length === 0 ? "Tell your customers about a special. They see it on their home screen." : "No offers match this filter."} action={rows.length === 0 ? <Button onClick={() => navigate("new")}><Plus aria-hidden /> New offer</Button> : undefined} />
+        <EmptyState icon={Megaphone} title={rows.length === 0 ? t("emptyTitle") : t("nothingHere")} body={rows.length === 0 ? t("emptyBody") : t("noMatch")} action={rows.length === 0 ? <Button onClick={() => navigate("new")}><Plus aria-hidden /> {t("newOffer")}</Button> : undefined} />
       )}
       <div className={cn("grid gap-3", desktop && "grid-cols-2 items-start gap-6")}>
         {list.map((o) => <OfferCard key={o.id} o={o} bid={base.bid} now={now} />)}
       </div>
-      {more && <Button variant="outline" block onClick={() => void next()}>Show more</Button>}
+      {more && <Button variant="outline" block onClick={() => void next()}>{t("showMore")}</Button>}
     </>
   );
 }

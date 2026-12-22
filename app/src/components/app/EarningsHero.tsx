@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { CheckCircle2 } from "lucide-react";
 import { AmountText } from "./AmountText";
 
@@ -17,10 +18,11 @@ export function EarningsHero({
   skipped: number;
   note?: string;
 }) {
+  const { t } = useTranslation("shared");
   const tiles = [
-    { n: delivered, label: "Delivered", cls: "bg-success-bg text-success" },
-    { n: pending, label: "Pending", cls: "bg-surface2 text-muted-foreground" },
-    { n: skipped, label: "Skipped", cls: "bg-warn-bg text-warn" },
+    { n: delivered, label: t("status.delivered"), cls: "bg-success-bg text-success" },
+    { n: pending, label: t("status.pending"), cls: "bg-surface2 text-muted-foreground" },
+    { n: skipped, label: t("status.skipped"), cls: "bg-warn-bg text-warn" },
   ];
   return (
     <section aria-label={label} className="rounded-[20px] bg-hero p-4 text-on-hero">

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { formatQty, type DeliveryLine, type DeliveryLogEntry } from "@doordelee/shared";
 import { addDays, parseISO } from "date-fns";
 import { format } from "@/i18n/date";
@@ -10,7 +11,7 @@ import { StatusChip } from "@/components/app/StatusChip";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/firebase";
 import type { DeliveryRow } from "./data";
-import { describeLog } from "./helpers";
+import { clockTime, describeLog } from "./helpers";
 
 /** Desktop right panel (TD_d): today's items with steppers, Delivered / Not delivered, dues and recent deliveries. */
 export function DeliveryDetailPanel({
@@ -28,6 +29,7 @@ export function DeliveryDetailPanel({
   onDelivered: () => void;
   onNotDelivered: () => void;
 }) {
+  const { t } = useTranslation(["today", "shared"]);
   const [due, setDue] = useState<number | null>(null);
   const [recent, setRecent] = useState<{ date: string; status: string }[]>([]);
   const [history, setHistory] = useState<string[] | "loading" | "error" | null>(null);
@@ -40,7 +42,7 @@ export function DeliveryDetailPanel({
           s.docs
             .map((d) => d.data() as DeliveryLogEntry)
             .sort((a, b) => ((b.at as { toMillis?: () => number })?.toMillis?.() ?? 0) - ((a.at as { toMillis?: () => number })?.toMillis?.() ?? 0))
-            .map((e) => `${new Date((e.at as { toMillis: () => number }).toMillis()).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toUpperCase()}  ${describeLog(e)}`),
+            .map((e) => `${clockTime(new Date((e.at as { toMillis: () => number }).toMillis()), "Asia/Kolkata")}  ${describeLog(e)}`),
         ),
       )
       .catch(() => setHistory("error"));
@@ -62,14 +64,14 @@ export function DeliveryDetailPanel({
 
   const setQty = (i: number, v: number) => onPartial(row.lines.map((l, j) => (j === i ? { ...l, delivered: v === l.qty ? null : v } : l)));
   return (
-    <aside aria-label="Selected delivery" className="flex flex-col gap-4 rounded-[14px] border border-border bg-surface p-4">
+    <aside aria-label={t("panel.aria")} className="flex flex-col gap-4 rounded-[14px] border border-border bg-surface p-4">
       <div>
-        <p className="text-meta font-bold tracking-[0.08em] text-muted-foreground uppercase">Selected</p>
+        <p className="text-meta font-bold tracking-[0.08em] text-muted-foreground uppercase">{t("panel.selected")}</p>
         <h2 className="font-display text-heading">{row.customerName}</h2>
         <p className="flex items-center gap-1 text-caption text-muted-foreground"><MapPin className="size-4" aria-hidden /> {place}</p>
       </div>
       <hr className="border-border" />
-      <p className="text-label font-semibold text-muted-foreground">Today's items</p>
+      <p className="text-label font-semibold text-muted-foreground">{t("panel.todaysItems")}</p>
       {row.lines.map((l, i) => (
         <div key={l.itemId + l.packSizeId} className="flex items-center justify-between gap-3">
           <span className="text-body font-bold">{l.itemName}</span>
@@ -78,20 +80,20 @@ export function DeliveryDetailPanel({
       ))}
       {row.extras.map((e, i) => (
         <p key={i} className="text-caption font-semibold text-warn">
-          + {formatQty(e.qty)} {e.unit} {e.itemName} {e.orderId ? "(one-time order by the customer)" : "extra"}
+          + {formatQty(e.qty)} {e.unit} {e.itemName} {e.orderId ? t("panel.oneTimeOrder") : t("panel.extra")}
         </p>
       ))}
-      <Button size="lg" onClick={onDelivered}><Check aria-hidden /> Delivered</Button>
-      <Button size="lg" variant="outline" onClick={onNotDelivered}><CircleX aria-hidden /> Not delivered</Button>
+      <Button size="lg" onClick={onDelivered}><Check aria-hidden /> {t("panel.delivered")}</Button>
+      <Button size="lg" variant="outline" onClick={onNotDelivered}><CircleX aria-hidden /> {t("shared:status.notDelivered")}</Button>
       <hr className="border-border" />
       <div>
-        <p className="text-label font-semibold text-muted-foreground">Dues</p>
-        {due == null ? <p className="text-caption text-muted-foreground">Loading…</p> : <AmountText paise={due} size="amount" tone={due > 0 ? "due" : "default"} />}
+        <p className="text-label font-semibold text-muted-foreground">{t("panel.dues")}</p>
+        {due == null ? <p className="text-caption text-muted-foreground">{t("shared:actions.loading")}</p> : <AmountText paise={due} size="amount" tone={due > 0 ? "due" : "default"} />}
       </div>
       <hr className="border-border" />
       <div className="flex flex-col gap-2">
-        <p className="text-label font-semibold text-muted-foreground">Recent deliveries</p>
-        {recent.length === 0 && <p className="text-caption text-muted-foreground">Nothing recorded yet.</p>}
+        <p className="text-label font-semibold text-muted-foreground">{t("panel.recent")}</p>
+        {recent.length === 0 && <p className="text-caption text-muted-foreground">{t("panel.nothingRecorded")}</p>}
         {recent.map((r) => (
           <div key={r.date} className="flex items-center justify-between">
             <span className="text-body">{format(parseISO(r.date), "EEE d MMM")}</span>
@@ -101,11 +103,11 @@ export function DeliveryDetailPanel({
       </div>
       <hr className="border-border" />
       <div className="flex flex-col gap-2">
-        <p className="text-label font-semibold text-muted-foreground">Change history</p>
-        {history === null && <Button size="sm" variant="outline" className="self-start" onClick={showHistory}><History aria-hidden /> Show who marked it</Button>}
-        {history === "loading" && <p className="text-caption text-muted-foreground">Loading…</p>}
-        {history === "error" && <p className="text-caption text-danger">Could not load. Check your connection.</p>}
-        {Array.isArray(history) && history.length === 0 && <p className="text-caption text-muted-foreground">No changes recorded for this delivery.</p>}
+        <p className="text-label font-semibold text-muted-foreground">{t("changeHistory")}</p>
+        {history === null && <Button size="sm" variant="outline" className="self-start" onClick={showHistory}><History aria-hidden /> {t("panel.showWho")}</Button>}
+        {history === "loading" && <p className="text-caption text-muted-foreground">{t("shared:actions.loading")}</p>}
+        {history === "error" && <p className="text-caption text-danger">{t("panel.loadError")}</p>}
+        {Array.isArray(history) && history.length === 0 && <p className="text-caption text-muted-foreground">{t("panel.noChanges")}</p>}
         {Array.isArray(history) && history.map((h, i) => <p key={i} className="text-caption">{h}</p>)}
       </div>
     </aside>

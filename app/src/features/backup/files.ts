@@ -1,5 +1,6 @@
 import { backupCounts, tsMillis, validateBackup, type BackupFile, type Doc } from "@doordelee/shared";
 import { format } from "@/i18n/date";
+import i18n from "i18next";
 
 /**
  * Backup files: the JSON (the restorable copy, gzip-compressed on Drive with the browser's own CompressionStream)
@@ -21,13 +22,13 @@ export async function parseBackupBytes(buf: ArrayBuffer): Promise<{ file: Backup
   try {
     text = head[0] === 0x1f && head[1] === 0x8b ? await (await pipe(buf, new DecompressionStream("gzip"))).text() : new TextDecoder().decode(buf);
   } catch {
-    throw new Error("The file could not be opened. Is it a DoorDelee backup?");
+    throw new Error(i18n.t("backup:err.fileOpen"));
   }
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    throw new Error("This is not a DoorDelee backup file (it is not JSON).");
+    throw new Error(i18n.t("backup:err.notJson"));
   }
   const r = validateBackup(json);
   if (!r.ok) throw new Error(r.errors.join(" "));

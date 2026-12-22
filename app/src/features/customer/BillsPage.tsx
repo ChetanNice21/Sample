@@ -2,6 +2,7 @@ import { amountToPay, duesEntries, formatPaise, pendingClaimsPaise, withDues } f
 import { billLineText, periodLabel } from "@/i18n/format";
 import { Check, IndianRupee } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { AmountText } from "@/components/app/AmountText";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import { latestBilledMonth, useMyBill, useMyClaims, useMyDues } from "./pay";
  * Cost: the customer doc (live) and one bill doc read; no ledger or delivery reads.
  */
 export default function BillsPage() {
+  const { t } = useTranslation("customer");
   const { uid, name, vendor: v, now } = useCustomer();
   const dues = useMyDues(v);
   const claims = useMyClaims(v.bid, uid);
@@ -31,52 +33,52 @@ export default function BillsPage() {
   const previous = useMemo(() => (bill ? bill.previous : month ? [] : withDues({ month: "9999-12", lines: [], skippedDays: [], unpriced: 0, charges: 0 }, duesEntries(dues.dues)).previous), [bill, month, dues.dues]);
   const pay = amountToPay(dues.duePaise, pending);
   return (
-    <CustomerPage title="Bills">
-      <section className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4" aria-label={`Total payable to ${v.name}`}>
-        <p className="text-meta font-bold tracking-wide text-muted-foreground uppercase">Total payable to {v.name}</p>
+    <CustomerPage title={t("tabBills")}>
+      <section className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4" aria-label={t("totalPayable", { name: v.name })}>
+        <p className="text-meta font-bold tracking-wide text-muted-foreground uppercase">{t("totalPayable", { name: v.name })}</p>
         {dues.ready ? <AmountText paise={Math.max(dues.duePaise, 0)} className="font-display text-[40px] leading-none" /> : <div className="h-10 w-40 animate-pulse rounded-[8px] bg-surface2" aria-busy />}
-        {dues.error && <p className="text-caption text-danger">Could not load your dues. Check your connection.</p>}
-        {pending > 0 && <p className="text-caption text-muted-foreground">{formatPaise(pending)} you sent is waiting for {v.name} to confirm.</p>}
-        {dues.ready && dues.duePaise < 0 && <p className="text-caption text-success">{formatPaise(-dues.duePaise)} paid in advance.</p>}
+        {dues.error && <p className="text-caption text-danger">{t("duesLoadError")}</p>}
+        {pending > 0 && <p className="text-caption text-muted-foreground">{t("waitingSent", { amount: formatPaise(pending), name: v.name })}</p>}
+        {dues.ready && dues.duePaise < 0 && <p className="text-caption text-success">{t("paidAdvance", { amount: formatPaise(-dues.duePaise) })}</p>}
         <div className="grid grid-cols-2 gap-3">
-          <Button size="lg" nativeButton={false} render={<Link to={`/c/pay?v=${v.bid}`} />}><IndianRupee aria-hidden /> Pay now</Button>
-          <Button size="lg" variant="secondary" onClick={() => setSheet(true)}><Check aria-hidden /> I have paid</Button>
+          <Button size="lg" nativeButton={false} render={<Link to={`/c/pay?v=${v.bid}`} />}><IndianRupee aria-hidden /> {t("payNowBtn")}</Button>
+          <Button size="lg" variant="secondary" onClick={() => setSheet(true)}><Check aria-hidden /> {t("iHavePaid")}</Button>
         </div>
-        {bill && bill.previousTotal > 0 && <p className="text-caption text-muted-foreground">Previous unpaid {formatPaise(bill.previousTotal)} + {periodLabel(bill.month).split(" ")[0]} {formatPaise(bill.charges + bill.otherCharges - bill.creditApplied)}</p>}
-        <p className="text-meta text-muted-foreground">Includes bills {v.name} has closed. This month's deliveries are added when they close the month.</p>
+        {bill && bill.previousTotal > 0 && <p className="text-caption text-muted-foreground">{t("previousPlusMonth", { prev: formatPaise(bill.previousTotal), month: periodLabel(bill.month).split(" ")[0], amount: formatPaise(bill.charges + bill.otherCharges - bill.creditApplied) })}</p>}
+        <p className="text-meta text-muted-foreground">{t("billsIncludes", { name: v.name })}</p>
       </section>
       {previous.length > 0 && (
-        <section aria-label="Previous unpaid dues" className="flex flex-col gap-1 rounded-[16px] border border-border bg-surface p-4">
-          <h2 className="font-display text-group">Previous unpaid dues</h2>
-          <p className="text-caption text-muted-foreground">Month by month, oldest first</p>
+        <section aria-label={t("prevDues")} className="flex flex-col gap-1 rounded-[16px] border border-border bg-surface p-4">
+          <h2 className="font-display text-group">{t("prevDues")}</h2>
+          <p className="text-caption text-muted-foreground">{t("prevDuesSub")}</p>
           <ul className="mt-2 flex flex-col divide-y divide-border">
             {previous.map((r) => (
               <li key={r.period} className="flex items-start justify-between gap-3 py-3">
                 <span className="min-w-0">
                   <span className="block text-row">{periodLabel(r.period)}</span>
-                  <span className="block text-caption text-muted-foreground">{r.paid > 0 ? `${formatPaise(r.billed)} billed, ${formatPaise(r.paid)} paid` : "Nothing paid yet"}</span>
+                  <span className="block text-caption text-muted-foreground">{r.paid > 0 ? t("billedPaid", { billed: formatPaise(r.billed), paid: formatPaise(r.paid) }) : t("nothingPaid")}</span>
                 </span>
                 <AmountText paise={r.due} className="text-row" />
               </li>
             ))}
-            <li className="flex items-center justify-between gap-3 py-3 font-bold"><span>Previous dues total</span><AmountText paise={previous.reduce((n, r) => n + r.due, 0)} className="text-row" /></li>
+            <li className="flex items-center justify-between gap-3 py-3 font-bold"><span>{t("prevTotal")}</span><AmountText paise={previous.reduce((n, r) => n + r.due, 0)} className="text-row" /></li>
           </ul>
         </section>
       )}
       {bill && (
-        <section aria-label={`${periodLabel(bill.month)} charges`} className="flex flex-col gap-1 rounded-[16px] border border-border bg-surface p-4">
-          <h2 className="font-display text-group">{periodLabel(bill.month)} charges</h2>
+        <section aria-label={t("chargesHeading", { period: periodLabel(bill.month) })} className="flex flex-col gap-1 rounded-[16px] border border-border bg-surface p-4">
+          <h2 className="font-display text-group">{t("chargesHeading", { period: periodLabel(bill.month) })}</h2>
           <ul className="mt-2 flex flex-col divide-y divide-border">
-            {bill.lines.length === 0 && <li className="py-3 text-caption text-muted-foreground">No deliveries that month.</li>}
+            {bill.lines.length === 0 && <li className="py-3 text-caption text-muted-foreground">{t("noDeliveriesMonth")}</li>}
             {bill.lines.map((l) => {
               const [what, amount] = billLineText(l).split(" = ");
               return <li key={`${l.extra}|${l.name}|${l.packLabel}|${l.rate}`} className="flex items-start justify-between gap-3 py-3"><span className="text-row">{what}</span><span className="text-row">{amount}</span></li>;
             })}
-            {bill.skippedDays.length > 0 && <li className="flex items-start justify-between gap-3 py-3"><span className="text-row">Skipped {bill.skippedDays.length} day{bill.skippedDays.length === 1 ? "" : "s"} ({bill.skippedDays.join(", ")})</span><span className="text-row text-muted-foreground">Not charged</span></li>}
-            {bill.otherCharges > 0 && <li className="flex items-start justify-between gap-3 py-3"><span className="text-row">Other charges</span><AmountText paise={bill.otherCharges} className="text-row" /></li>}
-            <li className="flex items-center justify-between gap-3 py-3 font-bold"><span>{periodLabel(bill.month).split(" ")[0]} total</span><AmountText paise={bill.charges} className="text-row" /></li>
+            {bill.skippedDays.length > 0 && <li className="flex items-start justify-between gap-3 py-3"><span className="text-row">{t("skippedDaysLine", { count: bill.skippedDays.length, days: bill.skippedDays.join(", ") })}</span><span className="text-row text-muted-foreground">{t("notCharged")}</span></li>}
+            {bill.otherCharges > 0 && <li className="flex items-start justify-between gap-3 py-3"><span className="text-row">{t("otherCharges")}</span><AmountText paise={bill.otherCharges} className="text-row" /></li>}
+            <li className="flex items-center justify-between gap-3 py-3 font-bold"><span>{t("monthTotal", { month: periodLabel(bill.month).split(" ")[0] })}</span><AmountText paise={bill.charges} className="text-row" /></li>
           </ul>
-          {bill.creditApplied > 0 && <p className="text-caption text-success">{formatPaise(bill.creditApplied)} paid in advance was taken off this month.</p>}
+          {bill.creditApplied > 0 && <p className="text-caption text-success">{t("creditApplied", { amount: formatPaise(bill.creditApplied) })}</p>}
         </section>
       )}
       <MyClaimsList claims={claims} />

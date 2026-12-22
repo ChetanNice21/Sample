@@ -23,6 +23,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { toast } from "sonner";
+import i18n from "@/i18n";
 import { rememberRole } from "@/lib/auth-actions";
 import { readCache } from "@/lib/cache";
 import { auth, db } from "@/lib/firebase";
@@ -77,7 +78,7 @@ function uid(): string {
 export function track(p: Promise<unknown>) {
   p.catch((e) => {
     console.error(e);
-    toast.error("Could not save. Check your connection and try again.");
+    toast.error(i18n.t("setup:saveFailed"));
   });
 }
 

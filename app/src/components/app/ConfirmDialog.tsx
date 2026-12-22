@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, type ReactNode } from "react";
 import {
   AlertDialog,
@@ -17,7 +18,7 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   body,
-  confirmLabel = "Confirm",
+  confirmLabel,
   destructive,
   typeToConfirm,
   onConfirm,
@@ -31,6 +32,7 @@ export function ConfirmDialog({
   typeToConfirm?: string;
   onConfirm: () => void;
 }) {
+  const { t } = useTranslation(["shared", "common"]);
   const [typed, setTyped] = useState("");
   const ok = !typeToConfirm || typed.trim().toLowerCase() === typeToConfirm.toLowerCase();
   return (
@@ -48,12 +50,12 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         {typeToConfirm && (
           <label className="flex flex-col gap-1.5 text-label font-semibold">
-            Type “{typeToConfirm}” to confirm
+            {t("confirm.typeToConfirm", { word: typeToConfirm })}
             <Input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
           </label>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel render={<Button variant="secondary" />}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel render={<Button variant="secondary" />}>{t("common:cancel")}</AlertDialogCancel>
           <Button
             variant={destructive ? "destructive" : "default"}
             disabled={!ok}
@@ -62,7 +64,7 @@ export function ConfirmDialog({
               onOpenChange(false);
             }}
           >
-            {confirmLabel}
+            {confirmLabel ?? t("actions.confirm")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

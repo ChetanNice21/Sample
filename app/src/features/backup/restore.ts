@@ -17,6 +17,7 @@ import { backupBaseName, JSON_MIME, saveToDevice } from "./files";
 import { idbDel, idbGet, idbSet } from "./idb";
 import { runBackup, type BackupState, type BackupStep } from "./run";
 import { takeSnapshot } from "./snapshot";
+import i18n from "i18next";
 
 /**
  * Restore (no Cloud Functions): a safety backup of the business as it is now comes first, then the backup is turned
@@ -61,8 +62,8 @@ export type RestoreStep = { step: "safety"; backup?: BackupStep } | { step: "pla
  */
 export async function startRestore(s: BackupState, src: BackupFile, onStep: (st: RestoreStep) => void): Promise<RestoreJob> {
   const uid = auth.currentUser?.uid;
-  if (!uid) throw new Error("Sign in again, then try again.");
-  if (s.demo) throw new Error("Backups cannot be restored into sample data.");
+  if (!uid) throw new Error(i18n.t("backup:err.signIn"));
+  if (s.demo) throw new Error(i18n.t("backup:err.demoRestore"));
   if (!navigator.onLine) throw new Error("offline");
   // Drive access first, straight from the tap (a popup after other awaits is blocked). Without Drive, the safety
   // copy is saved on this device instead.
@@ -73,7 +74,7 @@ export async function startRestore(s: BackupState, src: BackupFile, onStep: (st:
     if (!(e instanceof DriveError) || e.code === "offline") throw e;
     where = "device";
   }
-  if (await loadRestoreJob(s.bid)) throw new Error("A restore is already paused. Resume it first.");
+  if (await loadRestoreJob(s.bid)) throw new Error(i18n.t("backup:err.paused"));
 
   // 1. Safety backup of the business as it is now. It is also the "now" the restore is planned against.
   onStep({ step: "safety" });
@@ -134,7 +135,7 @@ async function alreadyWritten(bid: string, ops: RestoreOp[]): Promise<boolean> {
 export async function continueRestore(bid: string, onStep: (st: RestoreStep) => void, resumed = true): Promise<RestoreJob> {
   const job = await loadRestoreJob(bid);
   const stored = await idbGet<Stored>(opsKey(bid));
-  if (!job || !stored) throw new Error("There is no restore to resume.");
+  if (!job || !stored) throw new Error(i18n.t("backup:err.noResume"));
   if (!navigator.onLine) throw new Error("offline");
   const day = todayKey();
   if (job.day !== day) {

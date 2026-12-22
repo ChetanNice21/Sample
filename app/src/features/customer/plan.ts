@@ -1,7 +1,8 @@
-import { SCHEDULE_LABEL, formatQty, holidayOn, isPausedOn, isScheduledOn, isoWeekday, type Plan, type PlanLine, type ScheduleKind } from "@doordelee/shared";
+import i18n from "i18next";
+import { formatQty, holidayOn, isPausedOn, isScheduledOn, isoWeekday, type Plan, type PlanLine, type ScheduleKind } from "@doordelee/shared";
 import type { VendorData } from "./context";
 
-const WHEN: Record<ScheduleKind, string> = { daily: "daily", alternate: "on alternate days", weekdays: "on weekdays", sundays: "on Sundays" };
+const whenText = (kind: ScheduleKind) => i18n.t(`customer:when_${kind}`);
 
 export type DayLine = {
   id: string;
@@ -50,7 +51,6 @@ export function dayView(v: VendorData, day: string): DayView {
     const c = change?.lines.find((x) => x.itemId === l.itemId && x.packSizeId === l.packSizeId);
     lines.push({ id: `${l.itemId}:${l.packSizeId}`, itemId: l.itemId, packSizeId: l.packSizeId, name: item.name, unit: item.unit, step: pack.qty, regularPacks: l.qty, packs: c ? c.qty : l.qty });
   }
-  const when = plan ? WHEN[plan.schedule.kind] ?? SCHEDULE_LABEL[plan.schedule.kind].toLowerCase() : "";
   const itemsOff = !!plan && plan.items.length > 0 && lines.length === 0 && plan.items.some((l) => h.itemIds.has(l.itemId));
   const closed = h.all ? h.all.kind : itemsOff ? (h.kindOf.get(plan!.items[0]!.itemId) ?? "holiday") : null;
   return {
@@ -61,7 +61,7 @@ export function dayView(v: VendorData, day: string): DayView {
     skip: !!change?.skip,
     lines,
     changed: !!change,
-    usualText: (l) => `${formatQty(l.regularPacks * l.step)} ${l.unit} ${when}`,
+    usualText: (l) => `${formatQty(l.regularPacks * l.step)} ${l.unit} ${plan ? whenText(plan.schedule.kind) : ""}`,
   };
 }
 

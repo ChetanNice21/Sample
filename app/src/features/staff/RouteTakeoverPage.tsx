@@ -2,6 +2,7 @@ import { today as todayKey } from "@doordelee/shared";
 import { ArrowLeft, UserCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/app/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import { loadHelpers, takeOverRoute, type Helper } from "./data";
  * (history says who). While it lasts the helper's marks are refused by the rules; "Give back" ends it.
  */
 export default function RouteTakeoverPage() {
+  const { t } = useTranslation(["staff", "common", "shared"]);
   const { uid: helperUid = "" } = useParams();
   const { base } = useOwner();
   const navigate = useNavigate();
@@ -29,9 +31,9 @@ export default function RouteTakeoverPage() {
       .catch(() => setHelper("error"));
   }, [base.bid, helperUid]);
 
-  if (helper === null) return <p className="text-caption text-muted-foreground">Loading…</p>;
+  if (helper === null) return <p className="text-caption text-muted-foreground">{t("shared:actions.loading")}</p>;
   if (helper === "error") {
-    return <EmptyState title="Helper not found" body="They may have been removed, or you are offline." action={<Button nativeButton={false} render={<Link to="../settings/helpers" />}>Back to helpers</Button>} />;
+    return <EmptyState title={t("notFoundTitle")} body={t("notFoundBody")} action={<Button nativeButton={false} render={<Link to="../settings/helpers" />}>{t("backToHelpers")}</Button>} />;
   }
   const covering = helper.takeoverDate === today;
   const change = async (give: boolean) => {
@@ -40,11 +42,11 @@ export default function RouteTakeoverPage() {
       await takeOverRoute(base.bid, helper, today, give);
       setHelper({ ...helper, takeoverDate: give ? null : today });
       if (give) {
-        toast.success(`${helper.name ?? "Helper"}'s route is back with them`);
+        toast.success(t("routeBack", { name: helper.name ?? t("helper") }));
         navigate("../settings/helpers");
       }
     } catch {
-      toast.error("Could not save. Check your connection and try again.");
+      toast.error(t("saveFailed"));
     } finally {
       setBusy(false);
     }
@@ -56,7 +58,7 @@ export default function RouteTakeoverPage() {
       uid={me?.uid ?? ""}
       mode="owner"
       actorName={me?.displayName ?? "Owner"}
-      helperName={helper.name ?? "Helper"}
+      helperName={helper.name ?? t("helper")}
       bizName={base.name}
       areaIds={helper.areaIds}
       areas={base.areas}
@@ -64,15 +66,15 @@ export default function RouteTakeoverPage() {
       ownerUid={me?.uid ?? null}
       banner={
         <div role="note" className="flex flex-wrap items-center gap-3 bg-banner px-4 py-3 text-label font-semibold text-on-banner md:rounded-[12px]">
-          <Button size="icon-sm" variant="outline" aria-label="Back" className="border-on-banner/40 bg-transparent text-on-banner" nativeButton={false} render={<Link to="../settings/helpers" />}><ArrowLeft /></Button>
+          <Button size="icon-sm" variant="outline" aria-label={t("common:back")} className="border-on-banner/40 bg-transparent text-on-banner" nativeButton={false} render={<Link to="../settings/helpers" />}><ArrowLeft /></Button>
           <UserCheck className="size-5 shrink-0" aria-hidden />
           <span className="min-w-0 flex-1">
-            {covering ? `You are covering ${helper.name ?? "the helper"}'s route today. Their marks are switched off.` : `${helper.name ?? "The helper"} still marks this route. Take it over to stop their marks for today.`}
+            {covering ? t("coveringBanner", { name: helper.name ?? t("theHelper") }) : t("notCoveringBanner", { name: helper.name ?? t("theHelper") })}
           </span>
           {covering ? (
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void change(true)}>Give it back</Button>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void change(true)}>{t("giveBack")}</Button>
           ) : (
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void change(false)}>Take over today</Button>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void change(false)}>{t("takeOver")}</Button>
           )}
         </div>
       }

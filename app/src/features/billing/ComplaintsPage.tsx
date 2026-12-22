@@ -5,6 +5,7 @@ import { collection, doc, getDoc, limit, onSnapshot, query, where } from "fireba
 import { ArrowLeft, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/app/BottomSheet";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -41,26 +42,27 @@ function useOpenComplaints(bid: string) {
  * and can be changed for a short delivery.
  */
 export default function ComplaintsPage() {
+  const { t } = useTranslation(["billing", "common"]);
   const { base } = useOwner();
   const navigate = useNavigate();
   const state = useOpenComplaints(base.bid);
   const [open, setOpen] = useState<Row | null>(null);
   const head = (
     <header className="flex items-center gap-3">
-      <Button size="icon-sm" variant="ghost" aria-label="Back" onClick={() => navigate(`/o/${base.bid}/dashboard`)}><ArrowLeft /></Button>
+      <Button size="icon-sm" variant="ghost" aria-label={t("common:back")} onClick={() => navigate(`/o/${base.bid}/dashboard`)}><ArrowLeft /></Button>
       <div className="min-w-0">
-        <h1 className="font-display text-heading">Not received</h1>
-        <p className="truncate text-caption text-muted-foreground">Customers who say a delivery did not arrive</p>
+        <h1 className="font-display text-heading">{t("complaints.title")}</h1>
+        <p className="truncate text-caption text-muted-foreground">{t("complaints.sub")}</p>
       </div>
     </header>
   );
-  if (state?.error) return <>{head}<EmptyState title="Could not load complaints" body="Check your connection and try again." action={<Button onClick={() => location.reload()}>Try again</Button>} /></>;
-  if (!state) return <>{head}<p className="text-muted-foreground" aria-busy>Loading…</p></>;
+  if (state?.error) return <>{head}<EmptyState title={t("complaints.loadError")} body={t("checkConnection")} action={<Button onClick={() => location.reload()}>{t("tryAgain")}</Button>} /></>;
+  if (!state) return <>{head}<p className="text-muted-foreground" aria-busy>{t("loading")}</p></>;
   return (
     <>
       {head}
       {state.rows.length === 0 ? (
-        <EmptyState title="No complaints" body="Nothing is waiting. New ones appear here and on the dashboard." />
+        <EmptyState title={t("complaints.none")} body={t("complaints.noneBody")} />
       ) : (
         <div className="rounded-[14px] border border-border bg-surface px-4">
           {state.rows.map((r) => (
@@ -74,13 +76,14 @@ export default function ComplaintsPage() {
 }
 
 function AttentionRowButton({ onClick, title, sub }: { onClick: () => void; title: string; sub: string }) {
+  const { t } = useTranslation("billing");
   return (
     <button type="button" onClick={onClick} className="flex min-h-14 w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
       <span className="min-w-0 flex-1">
         <span className="block text-row font-bold">{title}</span>
         <span className="block truncate text-caption text-muted-foreground">{sub}</span>
       </span>
-      <span className="text-label font-bold text-primary">Open</span>
+      <span className="text-label font-bold text-primary">{t("page.open")}</span>
     </button>
   );
 }
@@ -88,6 +91,7 @@ function AttentionRowButton({ onClick, title, sub }: { onClick: () => void; titl
 type Loaded = { customer: (Customer & { id: string }) | null; delivery: Delivery | null; worth: number };
 
 function ResolveSheet({ row, onClose }: { row: Row | null; onClose: () => void }) {
+  const { t } = useTranslation("billing");
   const { base } = useOwner();
   const [data, setData] = useState<Loaded | "error" | null>(null);
   const [amount, setAmount] = useState("");
@@ -125,12 +129,12 @@ function ResolveSheet({ row, onClose }: { row: Row | null; onClose: () => void }
     const problem = creditProblem(data.delivery, data.worth, paise);
     if (problem) return setError(problem);
     creditComplaint(base.bid, data.customer, row, paise, what);
-    toast.success(`${formatPaise(paise)} credited to ${row.customerName}`);
+    toast.success(t("complaints.credited", { amount: formatPaise(paise), name: row.customerName }));
     onClose();
   };
   const dismiss = () => {
     dismissComplaint(base.bid, row.id);
-    toast.success("Complaint closed");
+    toast.success(t("complaints.closed"));
     onClose();
   };
   const ready = data && data !== "error";
@@ -144,27 +148,27 @@ function ResolveSheet({ row, onClose }: { row: Row | null; onClose: () => void }
       description={`${row.reason}${row.note ? `: ${row.note}` : ""}`}
       footer={
         <>
-          <Button size="lg" block disabled={!ready || !data.customer || !!blocked} onClick={credit}><Check aria-hidden /> Credit the day</Button>
-          <Button size="lg" block variant="outline" onClick={dismiss}>Close without credit</Button>
+          <Button size="lg" block disabled={!ready || !data.customer || !!blocked} onClick={credit}><Check aria-hidden /> {t("complaints.credit")}</Button>
+          <Button size="lg" block variant="outline" onClick={dismiss}>{t("complaints.closeNoCredit")}</Button>
         </>
       }
     >
       <div className="flex flex-col gap-3 px-4 pb-2 sm:px-0">
-        {data === "error" && <p role="alert" className="text-caption text-danger">Could not load the delivery. Check your connection.</p>}
-        {data === null && <p className="text-caption text-muted-foreground" aria-busy>Loading…</p>}
+        {data === "error" && <p role="alert" className="text-caption text-danger">{t("complaints.deliveryError")}</p>}
+        {data === null && <p className="text-caption text-muted-foreground" aria-busy>{t("loading")}</p>}
         {ready && (
           <>
             <p className="text-caption text-muted-foreground">
               {data.delivery
-                ? `${what || "No items"} · marked ${data.delivery.status === "notDelivered" ? "not delivered" : data.delivery.status}${data.worth ? `, billed ${formatPaise(data.worth)}` : ""}`
-                : "No delivery record for that day."}
+                ? `${what || t("complaints.noItems")} · ${t("complaints.marked", { status: t(`complaints.st.${data.delivery.status}`) })}${data.worth ? `, ${t("complaints.billed", { amount: formatPaise(data.worth) })}` : ""}`
+                : t("complaints.noRecord")}
             </p>
-            {!data.customer && <p className="text-caption text-danger">This customer was removed, so a credit cannot be added. Close the complaint.</p>}
+            {!data.customer && <p className="text-caption text-danger">{t("complaints.removed")}</p>}
             {blocked && <p role="alert" className="text-caption text-danger">{blocked}</p>}
-            <FormField label="Credit amount" error={error}>
-              <Input inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setError(""); }} placeholder="e.g. 60" />
+            <FormField label={t("complaints.amount")} error={error}>
+              <Input inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setError(""); }} placeholder={t("complaints.amountPlaceholder")} />
             </FormField>
-            <p className="text-meta text-muted-foreground">Written to the ledger as a credit for {format(parseISO(row.date), "MMMM")}. It lowers what the customer owes. The day stays marked delivered and can no longer be changed on Today.</p>
+            <p className="text-meta text-muted-foreground">{t("complaints.ledgerNote", { month: format(parseISO(row.date), "MMMM") })}</p>
           </>
         )}
       </div>

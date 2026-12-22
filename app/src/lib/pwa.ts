@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import { registerSW } from "virtual:pwa-register";
 import { toast } from "sonner";
 
@@ -6,9 +7,9 @@ export function setupPwa() {
   if (!("serviceWorker" in navigator) || import.meta.env.DEV) return;
   const update = registerSW({
     onNeedRefresh() {
-      toast("A new version is ready", {
+      toast(i18n.t("shared:pwa.newVersion"), {
         duration: Infinity,
-        action: { label: "Reload", onClick: () => void update(true) },
+        action: { label: i18n.t("shared:actions.reload"), onClick: () => void update(true) },
       });
     },
   });

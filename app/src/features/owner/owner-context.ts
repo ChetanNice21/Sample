@@ -10,6 +10,8 @@ export type OwnerBase = {
   staffInvites: StaffInvite[];
   tz: string;
   upiId: string;
+  /** The vendor's language: the bill text sent to customers uses it (not the screen language). */
+  lang: "en" | "hi" | "mr";
   delivery: DeliverySettings | null;
   /** Last month whose bills are closed into the ledger (YYYY-MM), or null. */
   closedThrough: string | null;

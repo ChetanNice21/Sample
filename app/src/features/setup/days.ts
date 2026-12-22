@@ -1,21 +1,18 @@
-export const DAYS = [
-  { n: 1, letter: "M", name: "Monday" },
-  { n: 2, letter: "T", name: "Tuesday" },
-  { n: 3, letter: "W", name: "Wednesday" },
-  { n: 4, letter: "T", name: "Thursday" },
-  { n: 5, letter: "F", name: "Friday" },
-  { n: 6, letter: "S", name: "Saturday" },
-  { n: 7, letter: "S", name: "Sunday" },
-];
+import i18n from "@/i18n";
+
+export const DAYS = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ n }));
+type DayN = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** Day names in the screen language (call at render time). */
+export const dayName = (n: number) => i18n.t(`setup:dayName${n as DayN}`);
+export const dayShort = (n: number) => i18n.t(`setup:dayShort${n as DayN}`);
+export const dayLetter = (n: number) => i18n.t(`setup:dayLetter${n as DayN}`);
 
 /** "Every day", "Every day except Sunday", "Mon to Sat" or a list. */
 export function describeDays(days: number[]): string {
   const sorted = [...days].sort();
-  if (sorted.length === 7) return "Every day";
-  if (sorted.length === 6) return `Every day except ${DAYS.find((d) => !sorted.includes(d.n))!.name}`;
-  if (!sorted.length) return "No days selected";
+  if (sorted.length === 7) return i18n.t("setup:everyDay");
+  if (sorted.length === 6) return i18n.t("setup:everyDayExcept", { day: dayName(DAYS.find((d) => !sorted.includes(d.n))!.n) });
+  if (!sorted.length) return i18n.t("setup:noDays");
   const contiguous = sorted.every((d, i) => i === 0 || d === sorted[i - 1]! + 1);
-  const short = (n: number) => DAYS[n - 1]!.name.slice(0, 3);
-  return contiguous && sorted.length > 2 ? `${short(sorted[0]!)} to ${short(sorted.at(-1)!)}` : sorted.map(short).join(", ");
+  return contiguous && sorted.length > 2 ? i18n.t("setup:timeRange", { from: dayShort(sorted[0]!), to: dayShort(sorted.at(-1)!) }) : sorted.map(dayShort).join(", ");
 }
-

@@ -33,6 +33,7 @@ import {
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import i18n from "i18next";
 
 /**
  * Reads one business for a backup, always from the server (a partial offline cache must never become a backup),
@@ -68,9 +69,9 @@ export async function takeSnapshot(
   if (!navigator.onLine) throw new Error("offline");
   const now = new Date();
   const bizSnap = await getDocFromServer(doc(db, "businesses", bid));
-  if (!bizSnap.exists()) throw new Error("Business not found");
+  if (!bizSnap.exists()) throw new Error(i18n.t("backup:err.noBusiness"));
   const business = encodeDoc(bizSnap.data());
-  if (business.demo === true) throw new Error("Sample data is not backed up");
+  if (business.demo === true) throw new Error(i18n.t("backup:err.sample"));
   const tz = typeof business.tz === "string" ? business.tz : undefined;
   const today = todayKey(tz, now);
   const prev = opts.prev && canBuildOn(opts.prev, bid, now).ok ? opts.prev : null;

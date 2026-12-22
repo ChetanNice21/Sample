@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import { type Area, type Member } from "@doordelee/shared";
 import { collection, doc, getDoc, getDocs, onSnapshot } from "firebase/firestore";
 import { useEffect, useState } from "react";
@@ -36,7 +37,7 @@ export default function StaffTodayPage() {
       bid={bid}
       uid={uid}
       mode="staff"
-      actorName={member.name ?? auth.currentUser?.displayName ?? "Helper"}
+      actorName={member.name ?? auth.currentUser?.displayName ?? i18n.t("today:helperName")}
       helperName={member.name ?? ""}
       bizName={profile.name || member.businessName || ""}
       areaIds={member.areaIds ?? []}

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { features } from "@/config/features";
@@ -15,18 +16,19 @@ export function AuthButtons({
   onPhone: () => void;
   busy?: boolean;
 }) {
+  const { t } = useTranslation("shared");
   return (
     <div className="flex flex-col gap-3">
       <Button size="lg" block onClick={onGoogle} disabled={busy}>
         <span aria-hidden className="grid size-6 place-items-center rounded-full bg-surface text-[15px] font-bold text-primary">
           G
         </span>
-        Continue with Google
+        {t("auth.google")}
       </Button>
       {features.phoneAuth && (
       <Button size="lg" variant="outline" block onClick={onPhone} disabled={busy} className="bg-surface">
         <Phone />
-        Use phone number and OTP
+        {t("auth.phone")}
       </Button>
       )}
     </div>

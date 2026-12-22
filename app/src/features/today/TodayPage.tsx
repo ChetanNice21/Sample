@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { tomorrow as tomorrowKey, type ItemCost, type Rate, type DeliveryExtra, type DeliveryLine, type NotDeliveredReason } from "@doordelee/shared";
 import type { RowSelectionState } from "@tanstack/react-table";
 import { parseISO } from "date-fns";
@@ -18,6 +19,7 @@ import { ReasonSheet } from "@/components/app/ReasonSheet";
 import { Select } from "@/components/app/SelectField";
 import { SelectionBar } from "@/components/app/SelectionBar";
 import { SocietySection } from "@/components/app/SocietySection";
+import { reasonLabel } from "@/components/app/status";
 import { StatusChip } from "@/components/app/StatusChip";
 import { SyncIndicator } from "@/components/app/SyncIndicator";
 import { undoToast } from "@/components/app/undoToast";
@@ -40,11 +42,12 @@ const PAGE_ROWS = 40;
 
 /** Owner Today: loading summary, societies in route order, tap to deliver, exceptions, and the desktop table. */
 export default function TodayPage() {
+  const { t } = useTranslation(["today", "shared", "common"]);
   const { base } = useOwner();
   const desktop = useIsDesktop();
   const uid = auth.currentUser?.uid ?? "";
   // Marks made here are the owner's; the change history records this name.
-  useEffect(() => setMarkActor(auth.currentUser?.displayName ?? "Owner", "owner"), []);
+  useEffect(() => setMarkActor(auth.currentUser?.displayName ?? "Owner", "owner"), []); // stored name: data, not translated
   const { date, minutes } = useToday(base.tz);
   const { rows, ready, error, capped } = useDeliveries(base.bid, date, null);
   const sync = useSyncState(rows);
@@ -70,9 +73,9 @@ export default function TodayPage() {
   useEffect(() => {
     void readCache
       .get(`members:${base.bid}`, 10 * MINUTE, () => getDocs(collection(db, "businesses", base.bid, "members")))
-      .then((s) => setNames(Object.fromEntries(s.docs.map((d) => [d.id, d.id === uid ? "You" : (d.get("name") as string) || "Helper"]))))
+      .then((s) => setNames(Object.fromEntries(s.docs.map((d) => [d.id, d.id === uid ? t("you") : (d.get("name") as string) || t("helperName")]))))
       .catch(() => undefined);
-  }, [base.bid, uid]);
+  }, [base.bid, uid, t]);
 
   // Create-missing-only. Writes are not awaited, so this finishes offline too; rules reject any overwrite.
   // Today's rows from the live listener are passed in, so the build does not read the day's deliveries again.
@@ -158,22 +161,22 @@ export default function TodayPage() {
   // ---- actions ----
   const deliver = (r: DeliveryRow) => {
     markDelivery(base.bid, r.id, uid, { status: "delivered" });
-    undoToast(`${r.customerName} marked delivered`, () => markDelivery(base.bid, r.id, uid, { status: "pending" }));
+    undoToast(t("toastDelivered", { name: r.customerName }), () => markDelivery(base.bid, r.id, uid, { status: "pending" }));
   };
   const toPending = (r: DeliveryRow) => {
     markDelivery(base.bid, r.id, uid, { status: "pending" });
-    undoToast(`${r.customerName} marked pending`);
+    undoToast(t("toastPending", { name: r.customerName }));
   };
   const tap = (r: DeliveryRow) => (r.status === "pending" ? deliver(r) : toPending(r));
   const notDelivered = (ids: string[], reason: NotDeliveredReason, note: string | null) => {
     markMany(base.bid, ids, uid, { status: "notDelivered", reason, note });
-    undoToast(ids.length === 1 ? `${byId.get(ids[0]!)?.customerName} marked not delivered` : `${ids.length} marked not delivered`, () => markMany(base.bid, ids, uid, { status: "pending" }));
+    undoToast(ids.length === 1 ? t("toastNotDelivered", { name: byId.get(ids[0]!)?.customerName ?? "" }) : t("toastManyNotDelivered", { count: ids.length }), () => markMany(base.bid, ids, uid, { status: "pending" }));
     setSelection({});
   };
   const markAll = (aid: string) => {
     const ids = rows.filter((r) => r.areaId === aid && r.status === "pending").map((r) => r.id);
     markMany(base.bid, ids, uid, { status: "delivered" });
-    undoToast(`${ids.length} marked delivered in ${places[aid]}`, () => markMany(base.bid, ids, uid, { status: "pending" }));
+    undoToast(t("toastAreaDelivered", { count: ids.length, place: places[aid] ?? "" }), () => markMany(base.bid, ids, uid, { status: "pending" }));
   };
   const partial = (r: DeliveryRow, lines: DeliveryLine[], mark = true) => saveException(base.bid, r.id, uid, { lines, extras: r.extras, mark: mark ? { status: "delivered" } : undefined });
   const extra = (r: DeliveryRow, extras: DeliveryExtra[]) => saveException(base.bid, r.id, uid, { lines: r.lines, extras });
@@ -190,9 +193,9 @@ export default function TodayPage() {
   const empty =
     ready && rows.length === 0 ? (
       <EmptyState
-        title={building ? "Building today's sheet…" : "No deliveries today"}
-        body={building ? "Reading your customers and their plans." : "Nobody is scheduled today. Add customers with a default order, or build the sheet again."}
-        action={!building && <Button onClick={() => void build(date)}><RefreshCw aria-hidden /> Build today's sheet</Button>}
+        title={building ? t("building") : t("noDeliveries")}
+        body={building ? t("buildingBody") : t("noDeliveriesBody")}
+        action={!building && <Button onClick={() => void build(date)}><RefreshCw aria-hidden /> {t("buildSheet")}</Button>}
       />
     ) : null;
 
@@ -202,9 +205,9 @@ export default function TodayPage() {
 
   const filterControls = (
     <>
-      <ChipGroup label="Show">
-        <Chip selected={filter === "pending"} onClick={() => setFilter("pending")}>Pending {pending}</Chip>
-        <Chip selected={filter === "all"} onClick={() => setFilter("all")}>All {rows.length}</Chip>
+      <ChipGroup label={t("show")}>
+        <Chip selected={filter === "pending"} onClick={() => setFilter("pending")}>{t("pendingChip", { count: pending })}</Chip>
+        <Chip selected={filter === "all"} onClick={() => setFilter("all")}>{t("allChip", { count: rows.length })}</Chip>
       </ChipGroup>
     </>
   );
@@ -215,29 +218,29 @@ export default function TodayPage() {
       <>
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="font-display text-display">Today's deliveries</h1>
+            <h1 className="font-display text-display">{t("titleDesktop")}</h1>
             <p className="text-caption text-muted-foreground">{date2}</p>
           </div>
           <div className="flex items-center gap-3">
             <SyncIndicator state={sync} />
-            <Button size="sm" variant="outline" nativeButton={false} render={<Link to={`/o/${base.bid}/settings/helpers`} />}><Truck aria-hidden /> Helper routes</Button>
-            <Button size="sm" variant="outline" nativeButton={false} render={<Link to={`/o/${base.bid}/history`} />}><History aria-hidden /> History</Button>
-            <Button size="sm" variant="outline" onClick={() => void build(date)} disabled={building}><RefreshCw aria-hidden /> Refresh sheet</Button>
+            <Button size="sm" variant="outline" nativeButton={false} render={<Link to={`/o/${base.bid}/settings/helpers`} />}><Truck aria-hidden /> {t("helperRoutes")}</Button>
+            <Button size="sm" variant="outline" nativeButton={false} render={<Link to={`/o/${base.bid}/history`} />}><History aria-hidden /> {t("history")}</Button>
+            <Button size="sm" variant="outline" onClick={() => void build(date)} disabled={building}><RefreshCw aria-hidden /> {t("refreshSheet")}</Button>
           </div>
         </header>
         {hero}
         <div className="flex flex-wrap items-center gap-2">
           {filterControls}
-          <Select aria-label="Society" className="!h-11 !w-auto rounded-full" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
-            <option value="">Society: All</option>
+          <Select aria-label={t("society")} className="!h-11 !w-auto rounded-full" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+            <option value="">{t("societyAll")}</option>
             {base.areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </Select>
-          <Select aria-label="Item" className="!h-11 !w-auto rounded-full" value={itemId} onChange={(e) => setItemId(e.target.value)}>
-            <option value="">Item: All</option>
+          <Select aria-label={t("item")} className="!h-11 !w-auto rounded-full" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+            <option value="">{t("itemAll")}</option>
             {base.items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
           </Select>
         </div>
-        {error && <EmptyState title="Could not load today" body="Check your connection. Marks you make are saved on this device." />}
+        {error && <EmptyState title={t("couldNotLoad")} body={t("couldNotLoadBody")} />}
         {empty}
         {selected.length > 0 && (
           <SelectionBar
@@ -245,7 +248,7 @@ export default function TodayPage() {
             onClear={() => setSelection({})}
             onDelivered={() => {
               markMany(base.bid, selected, uid, { status: "delivered" });
-              undoToast(`${selected.length} marked delivered`, () => markMany(base.bid, selected, uid, { status: "pending" }));
+              undoToast(t("toastManyDelivered", { count: selected.length }), () => markMany(base.bid, selected, uid, { status: "pending" }));
               setSelection({});
             }}
             onNotDelivered={() => setReasonFor(selected)}
@@ -265,11 +268,11 @@ export default function TodayPage() {
                 onNotDelivered={() => setReasonFor([activeRow.id])}
               />
             ) : (
-              <p className="rounded-[14px] border border-dashed border-border p-6 text-center text-caption text-muted-foreground">Select a row to see items, dues and recent deliveries.</p>
+              <p className="rounded-[14px] border border-dashed border-border p-6 text-center text-caption text-muted-foreground">{t("selectRow")}</p>
             )}
           </div>
         )}
-        {capped && <p className="text-caption text-warn">Showing the first 1000 deliveries.</p>}
+        {capped && <p className="text-caption text-warn">{t("capped")}</p>}
         <ReasonSheet open={!!reasonFor} onOpenChange={(o) => !o && setReasonFor(null)} onConfirm={(r, n) => notDelivered(reasonFor!, r, n)} />
       </>
     );
@@ -282,21 +285,21 @@ export default function TodayPage() {
           <BrandLockup size="sm" />
           <div className="flex items-center gap-2">
             <SyncIndicator state={sync} />
-            <Button size="icon-sm" variant="outline" aria-label="Change history" nativeButton={false} render={<Link to={`/o/${base.bid}/history`} />}><History /></Button>
-            <Button size="icon-sm" variant="outline" aria-label="Dashboard" nativeButton={false} render={<Link to={`/o/${base.bid}/dashboard`} />}><BarChart3 /></Button>
+            <Button size="icon-sm" variant="outline" aria-label={t("changeHistory")} nativeButton={false} render={<Link to={`/o/${base.bid}/history`} />}><History /></Button>
+            <Button size="icon-sm" variant="outline" aria-label={t("dashboard")} nativeButton={false} render={<Link to={`/o/${base.bid}/dashboard`} />}><BarChart3 /></Button>
           </div>
         </div>
-        <h1 className="font-display text-display">Today</h1>
+        <h1 className="font-display text-display">{t("titleMobile")}</h1>
         <p className="text-caption text-muted-foreground">{date2}</p>
       </header>
       {hero}
       <div className="flex flex-wrap gap-2">
         {filterControls}
-        <Chip onClick={() => setFiltersOpen(true)}><Filter className="size-4" aria-hidden /> Filters{(itemId || areaId) && " · on"}</Chip>
+        <Chip onClick={() => setFiltersOpen(true)}><Filter className="size-4" aria-hidden /> {itemId || areaId ? t("filtersOn") : t("filters")}</Chip>
       </div>
-      {error && <EmptyState title="Could not load today" body="Check your connection. Marks you make are saved on this device." />}
+      {error && <EmptyState title={t("couldNotLoad")} body={t("couldNotLoadBody")} />}
       {empty}
-      {rows.length > 0 && visible.length === 0 && filter === "pending" && <EmptyState title="All done" body="Every delivery today is marked." />}
+      {rows.length > 0 && visible.length === 0 && filter === "pending" && <EmptyState title={t("allDone")} body={t("allDoneBody")} />}
       {groups.map(({ area, rows: list }) => {
         const all = rows.filter((r) => r.areaId === area.id && r.status !== "skipped");
         const limitN = shown[area.id] ?? PAGE_ROWS;
@@ -307,32 +310,32 @@ export default function TodayPage() {
             done={all.filter((r) => r.status === "delivered").length}
             total={all.length}
             menu={
-              <Button size="icon-sm" variant="ghost" aria-label={`Mark all delivered in ${area.name}`} onClick={() => setMarkAllFor(area.id)}><CheckCheck /></Button>
+              <Button size="icon-sm" variant="ghost" aria-label={t("markAllIn", { name: area.name })} onClick={() => setMarkAllFor(area.id)}><CheckCheck /></Button>
             }
           >
             {list.slice(0, limitN).map((r) => <OwnerRow key={r.id} r={r} names={names} place={place(r)} onTap={() => tap(r)} onNot={() => setReasonFor([r.id])} onLong={() => setExceptionFor(r.id)} onMore={() => setExceptionFor(r.id)} />)}
-            {list.length > limitN && <Button variant="ghost" block onClick={() => setShown((s) => ({ ...s, [area.id]: limitN + PAGE_ROWS }))}>Show more ({list.length - limitN})</Button>}
+            {list.length > limitN && <Button variant="ghost" block onClick={() => setShown((s) => ({ ...s, [area.id]: limitN + PAGE_ROWS }))}>{t("showMore", { count: list.length - limitN })}</Button>}
           </SocietySection>
         );
       })}
       {skipped.length > 0 && (
-        <SocietySection name="Skipped today" done={0} total={skipped.length} defaultOpen={false}>
+        <SocietySection name={t("skippedToday")} done={0} total={skipped.length} defaultOpen={false}>
           {skipped.map((r) => <OwnerRow key={r.id} r={r} names={names} place={place(r)} onTap={() => tap(r)} onLong={() => setExceptionFor(r.id)} />)}
         </SocietySection>
       )}
-      {capped && <p className="text-caption text-warn">Showing the first 1000 deliveries.</p>}
+      {capped && <p className="text-caption text-warn">{t("capped")}</p>}
 
-      <BottomSheet open={filtersOpen} onOpenChange={setFiltersOpen} title="Filters">
+      <BottomSheet open={filtersOpen} onOpenChange={setFiltersOpen} title={t("filters")}>
         <div className="flex flex-col gap-3 px-4 pb-4">
-          <Select aria-label="Item" value={itemId} onChange={(e) => setItemId(e.target.value)}>
-            <option value="">All items</option>
+          <Select aria-label={t("item")} value={itemId} onChange={(e) => setItemId(e.target.value)}>
+            <option value="">{t("allItems")}</option>
             {base.items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
           </Select>
-          <Select aria-label="Route" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
-            <option value="">All routes</option>
+          <Select aria-label={t("route")} value={areaId} onChange={(e) => setAreaId(e.target.value)}>
+            <option value="">{t("allRoutes")}</option>
             {base.areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </Select>
-          <Button size="lg" onClick={() => setFiltersOpen(false)}>Done</Button>
+          <Button size="lg" onClick={() => setFiltersOpen(false)}>{t("shared:actions.done")}</Button>
         </div>
       </BottomSheet>
       <ReasonSheet open={!!reasonFor} onOpenChange={(o) => !o && setReasonFor(null)} onConfirm={(r, n) => notDelivered(reasonFor!, r, n)} />
@@ -353,9 +356,9 @@ export default function TodayPage() {
       <ConfirmDialog
         open={!!markAllFor}
         onOpenChange={(o) => !o && setMarkAllFor(null)}
-        title={`Mark all delivered in ${markAllFor ? places[markAllFor] : ""}?`}
-        body={`${rows.filter((r) => r.areaId === markAllFor && r.status === "pending").length} pending deliveries will be marked delivered. You can undo right after.`}
-        confirmLabel="Mark all delivered"
+        title={t("markAllTitle", { place: markAllFor ? places[markAllFor] : "" })}
+        body={t("markAllBody", { count: rows.filter((r) => r.areaId === markAllFor && r.status === "pending").length })}
+        confirmLabel={t("markAllConfirm")}
         onConfirm={() => markAllFor && markAll(markAllFor)}
       />
     </>
@@ -363,17 +366,18 @@ export default function TodayPage() {
 }
 
 function OwnerRow({ r, names, place, onTap, onNot, onLong, onMore }: { r: DeliveryRow; names: Record<string, string>; place: string; onTap: () => void; onNot?: () => void; onLong: () => void; onMore?: () => void }) {
-  const t = totalQty(r);
-  const who = r.status !== "pending" && r.markedBy ? `${timeOf(r.markedAt)} · ${names[r.markedBy] ?? "Owner"}` : "";
-  const meta = r.status === "notDelivered" ? `${r.reason ?? "Not delivered"} · ${timeOf(r.markedAt)}` : r.status === "delivered" ? who : r.status === "skipped" ? "Skipped by customer" : `${place} · ${itemsText(r)}`;
+  const { t } = useTranslation(["today", "shared"]);
+  const q = totalQty(r);
+  const who = r.status !== "pending" && r.markedBy ? `${timeOf(r.markedAt)} · ${names[r.markedBy] ?? t("ownerName")}` : "";
+  const meta = r.status === "notDelivered" ? `${r.reason ? reasonLabel(r.reason) : t("shared:status.notDelivered")} · ${timeOf(r.markedAt)}` : r.status === "delivered" ? who : r.status === "skipped" ? t("skippedByCustomer") : `${place} · ${itemsText(r)}`;
   const chip = changeChip(r);
   void onMore;
   return (
     <DeliveryCard
       name={r.customerName}
       meta={meta}
-      qty={t.qty}
-      unit={t.unit}
+      qty={q.qty}
+      unit={q.unit}
       status={cardStatus(r)}
       chip={chip ? <StatusChip tone="warn">{chip}</StatusChip> : undefined}
       onTap={onTap}

@@ -1,1 +1,66 @@
-{}
+{
+  "title": "Dashboard",
+  "checkConnection": "Check your connection and try again.",
+  "tryAgain": "Try again",
+  "loading": "Loading…",
+  "loadError": "Could not load the dashboard",
+  "house": "House {{no}}",
+  "period": "Period",
+  "noNumbers": "No numbers yet for this period. Open Today and mark deliveries; the totals appear a few seconds later.",
+  "tab": {
+    "today": "Today",
+    "week": "Week",
+    "month": "Month"
+  },
+  "earned": {
+    "today": "Earned today",
+    "week": "Earned, last 7 days",
+    "month": "Earned in {{month}}"
+  },
+  "unpriced_one": "{{count}} delivered item has no rate, so it is not counted. Set the rates in Settings.",
+  "unpriced_other": "{{count}} delivered items have no rate, so they are not counted. Set the rates in Settings.",
+  "profit": {
+    "title": "Estimated profit",
+    "today": "Estimated profit today",
+    "week": "Estimated profit, last 7 days",
+    "month": "Estimated profit in {{month}}",
+    "line": "Earned {{earned}}, minus cost {{cost}}",
+    "note": "Estimate: revenue minus the purchase cost of what was delivered.",
+    "left": "{{amount}} from items with no cost is left out.",
+    "days": "Counts {{days}} of {{of}} days (costs were added later).",
+    "optional": "Optional: add what you pay for items to see estimated profit here."
+  },
+  "items": {
+    "today": "Delivered today by item",
+    "week": "Delivered this week by item",
+    "month": "Delivered this month by item",
+    "none": "Nothing delivered yet."
+  },
+  "chart": {
+    "title": "Daily earnings",
+    "last7": "Last 7 days · today {{amount}}"
+  },
+  "collections": {
+    "title": "Collections · {{month}}",
+    "billed": "Billed",
+    "collected": "Collected",
+    "outstanding": "Outstanding",
+    "pct": "{{pct}}% collected",
+    "note": "Billed is this month's deliveries so far. Outstanding also counts earlier dues from the ledger.",
+    "overdue_one": "{{count}} customer owes for 2+ months (Billing, \"Due 2+ months\")",
+    "overdue_other": "{{count}} customers owe for 2+ months (Billing, \"Due 2+ months\")",
+    "none": "No customer owes anything from earlier."
+  },
+  "attention": {
+    "title": "Needs your attention",
+    "complaints_one": "{{count}} \"Not received\" complaint",
+    "complaints_other": "{{count}} \"Not received\" complaints",
+    "claims_one": "{{count}} payment to confirm (\"I have paid\")",
+    "claims_other": "{{count}} payments to confirm (\"I have paid\")",
+    "changes_one": "{{count}} customer changed tomorrow's order",
+    "changes_other": "{{count}} customers changed tomorrow's order",
+    "joins_one": "{{count}} new join request",
+    "joins_other": "{{count}} new join requests",
+    "clear": "All clear. Payment claims, \"Not received\" complaints, changed orders and join requests show here."
+  }
+}

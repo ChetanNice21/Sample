@@ -3,6 +3,7 @@ import { addMonths } from "date-fns";
 import { format } from "@/i18n/date";
 import { ArrowLeft, Check, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { FormField } from "@/components/app/FormField";
@@ -29,6 +30,7 @@ const months = () => {
 
 /** Add customer (W5 flat version, AC_h_m house or plot version, AC_d desktop) and edit details. */
 export default function CustomerFormPage() {
+  const { t } = useTranslation(["customers", "common"]);
   const { id } = useParams();
   const { base } = useOwner();
   const navigate = useNavigate();
@@ -85,7 +87,7 @@ export default function CustomerFormPage() {
   // Warn when someone already lives at this address.
   useEffect(() => {
     let live = true;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       void findAtSameAddress(base.bid, where, id).then((hit) => {
         if (!live) return;
         setDup(hit);
@@ -94,30 +96,30 @@ export default function CustomerFormPage() {
     }, 350);
     return () => {
       live = false;
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [base.bid, where, id]);
 
   const wingName = area?.wings.find((w) => w.id === wingId)?.name;
-  const dupAt = dup && [area?.name, wingName && `Wing ${wingName}`, dup.flat ? `flat ${dup.flat}` : dup.houseNo ? `house ${dup.houseNo}` : ""].filter(Boolean).join(", ");
+  const dupAt = dup && [area?.name, wingName && t("wingN", { name: wingName }), dup.flat ? t("flatN", { n: dup.flat }) : dup.houseNo ? t("houseN", { n: dup.houseNo }) : ""].filter(Boolean).join(", ");
 
   const save = () => {
     const errs: Record<string, string> = {};
-    if (name.trim().length < 2) errs.name = "Enter the customer's name";
-    if (phone && !/^[6-9]\d{9}$/.test(phone)) errs.phone = "Enter a 10-digit mobile number";
-    if (!areaId) errs.area = kind === "flat" ? "Choose the society" : "Choose the area";
-    if (kind === "flat" && area?.wings.length && !wingId) errs.wing = "Choose the wing or building";
-    if (kind === "flat" && !flat.trim()) errs.flat = "Enter the flat number";
-    if (kind === "house" && !houseNo.trim()) errs.houseNo = "Enter the house or plot number";
+    if (name.trim().length < 2) errs.name = t("errName");
+    if (phone && !/^[6-9]\d{9}$/.test(phone)) errs.phone = t("errPhone");
+    if (!areaId) errs.area = kind === "flat" ? t("errSociety") : t("errArea");
+    if (kind === "flat" && area?.wings.length && !wingId) errs.wing = t("errWing");
+    if (kind === "flat" && !flat.trim()) errs.flat = t("errFlat");
+    if (kind === "house" && !houseNo.trim()) errs.houseNo = t("errHouse");
     let due: DueDraft | null = null;
     if (!editing && dueAmount.trim()) {
       const paise = parseRupees(dueAmount);
-      if (paise == null) errs.due = "Enter an amount like 1200";
+      if (paise == null) errs.due = t("errAmount");
       else due = { amountPaise: paise, period: duePeriod, note: dueNote.trim() };
     }
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    if (dup && !dupOk) return void toast.error("Someone already lives at this address. Tap Add anyway to save.");
+    if (dup && !dupOk) return void toast.error(t("dupToast"));
     setSaving(true);
     const input = {
       name: name.trim(),
@@ -133,18 +135,18 @@ export default function CustomerFormPage() {
       navigate(`/o/${base.bid}/customers/${id}`);
     } else {
       const cid = createCustomer(base.bid, base.tz, input, schedule, lines, due ? [due] : []);
-      toast.success(`${input.name} added`);
+      toast.success(t("customerAdded", { name: input.name }));
       navigate(`/o/${base.bid}/customers/${cid}`);
     }
   };
 
-  if (!loaded) return <p className="text-muted-foreground" aria-busy>Loading…</p>;
+  if (!loaded) return <p className="text-muted-foreground" aria-busy>{t("loading")}</p>;
 
   return (
     <>
       <div className="flex items-center gap-3">
-        <Button size="icon-sm" variant="outline" aria-label="Back" onClick={() => navigate(-1)}><ArrowLeft /></Button>
-        <h1 className="font-display text-heading">{editing ? "Edit customer" : "Add customer"}</h1>
+        <Button size="icon-sm" variant="outline" aria-label={t("common:back")} onClick={() => navigate(-1)}><ArrowLeft /></Button>
+        <h1 className="font-display text-heading">{editing ? t("editCustomer") : t("addCustomer")}</h1>
       </div>
 
       {!editing && <AddTabs bid={base.bid} current="manual" />}
@@ -152,52 +154,52 @@ export default function CustomerFormPage() {
       <div className="grid items-start gap-4 min-[1200px]:grid-cols-2">
         <div className="flex flex-col gap-4">
           <StepCard>
-            <FormField label="Customer name" error={errors.name}>
-              <Input placeholder="e.g. Mr. Patil" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+            <FormField label={t("customerName")} error={errors.name}>
+              <Input placeholder={t("namePh")} value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
             </FormField>
-            <FormField label="Phone number (optional)" error={errors.phone} hint="Customers without a phone are fine. You can still send bills on WhatsApp later.">
-              <Input inputMode="numeric" maxLength={10} placeholder="10-digit mobile" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))} />
+            <FormField label={t("phoneOptional")} error={errors.phone} hint={t("phoneHint")}>
+              <Input inputMode="numeric" maxLength={10} placeholder={t("phonePh")} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))} />
             </FormField>
           </StepCard>
 
-          <StepCard title="Where do they live?">
+          <StepCard title={t("whereLive")}>
             <SegmentedControl
-              label="Kind of home"
-              options={[{ value: "flat", label: "Flat in a society" }, { value: "house", label: "House or plot" }]}
+              label={t("kindOfHome")}
+              options={[{ value: "flat", label: t("flatInSociety") }, { value: "house", label: t("houseOrPlot") }]}
               value={kind}
               onChange={(k) => { setKind(k); setAreaId(""); setWingId(""); }}
             />
             {areas.length === 0 ? (
               <p className="text-caption text-muted-foreground">
-                No {kind === "flat" ? "societies" : "house areas"} yet. <Link className="font-bold text-primary underline" to={`/o/${base.bid}/setup/3`}>Add one in setup</Link>.
+                {kind === "flat" ? t("noSocieties") : t("noHouseAreas")} <Link className="font-bold text-primary underline" to={`/o/${base.bid}/setup/3`}>{t("addOneInSetup")}</Link>{t("period")}
               </p>
             ) : (
               <>
-                <FormField label={kind === "flat" ? "Society" : "Area"} error={errors.area}>
+                <FormField label={kind === "flat" ? t("society") : t("area")} error={errors.area}>
                   <Select value={areaId} onChange={(e) => { setAreaId(e.target.value); setWingId(""); }}>
-                    <option value="">Select…</option>
+                    <option value="">{t("select")}</option>
                     {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                   </Select>
                 </FormField>
                 {kind === "flat" && area && area.wings.length > 0 && (
-                  <FormField label="Wing or building" error={errors.wing} hint="Lists only the wings you added for this society.">
+                  <FormField label={t("wingLabel")} error={errors.wing} hint={t("wingHint")}>
                     <Select value={wingId} onChange={(e) => setWingId(e.target.value)}>
-                      <option value="">Select…</option>
+                      <option value="">{t("select")}</option>
                       {area.wings.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
                     </Select>
                   </FormField>
                 )}
                 {kind === "flat" ? (
-                  <FormField label="Flat number" error={errors.flat}>
-                    <Input value={flat} onChange={(e) => setFlat(e.target.value)} placeholder="e.g. 302" />
+                  <FormField label={t("flatNumber")} error={errors.flat}>
+                    <Input value={flat} onChange={(e) => setFlat(e.target.value)} placeholder={t("flatPh")} />
                   </FormField>
                 ) : (
                   <>
-                    <FormField label="House or plot number" error={errors.houseNo}>
-                      <Input value={houseNo} onChange={(e) => setHouseNo(e.target.value)} placeholder="e.g. 14" />
+                    <FormField label={t("houseNumber")} error={errors.houseNo}>
+                      <Input value={houseNo} onChange={(e) => setHouseNo(e.target.value)} placeholder={t("housePh")} />
                     </FormField>
-                    <FormField label="Address or landmark (optional)">
-                      <Input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="e.g. next to the temple" />
+                    <FormField label={t("addressLabel")}>
+                      <Input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t("addressPh")} />
                     </FormField>
                   </>
                 )}
@@ -207,12 +209,12 @@ export default function CustomerFormPage() {
               <div role="alert" className="flex flex-col gap-3 rounded-[12px] bg-warn-bg p-3 text-warn">
                 <p className="flex items-start gap-2.5 text-label font-bold">
                   <TriangleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
-                  {dup.name} already lives at {dupAt}.
+                  {t("dupAlert", { name: dup.name, at: dupAt })}
                 </p>
                 <div className="grid grid-cols-2 gap-3">
-                  <Button variant="outline" onClick={() => navigate(`/o/${base.bid}/customers/${dup.id}`)}>View {dup.name.split(" ")[0]}</Button>
+                  <Button variant="outline" onClick={() => navigate(`/o/${base.bid}/customers/${dup.id}`)}>{t("viewFirst", { name: dup.name.split(" ")[0]! })}</Button>
                   <Button variant="secondary" className="bg-success-bg text-primary" onClick={() => setDupOk(true)} aria-pressed={dupOk}>
-                    {dupOk ? <><Check aria-hidden /> Okay</> : "Add anyway"}
+                    {dupOk ? <><Check aria-hidden /> {t("okay")}</> : t("addAnyway")}
                   </Button>
                 </div>
               </div>
@@ -222,23 +224,23 @@ export default function CustomerFormPage() {
 
         {!editing && (
           <div className="flex flex-col gap-4">
-            <StepCard title="Default order" hint="What they get on every scheduled day. You can change it later.">
+            <StepCard title={t("defaultOrder")} hint={t("defaultOrderHint")}>
               <PlanEditor items={base.items} lines={lines} schedule={schedule} onLines={setLines} onSchedule={setSchedule} />
             </StepCard>
-            <StepCard title="Previous dues (optional)" hint="Moving from a paper diary? Add what they already owe. You can add more later from their page.">
+            <StepCard title={t("prevDues")} hint={t("prevDuesHint")}>
               <div className="grid grid-cols-2 gap-3">
-                <FormField label="Amount" error={errors.due}>
+                <FormField label={t("amount")} error={errors.due}>
                   <Input inputMode="decimal" placeholder="₹ 0" value={dueAmount} onChange={(e) => setDueAmount(e.target.value)} />
                 </FormField>
-                <FormField label="For month">
+                <FormField label={t("forMonth")}>
                   <Select value={duePeriod} onChange={(e) => setDuePeriod(e.target.value)}>
-                    <option value="before">Before using DoorDelee</option>
+                    <option value="before">{t("beforeUsing")}</option>
                     {months().map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
                   </Select>
                 </FormField>
               </div>
-              <FormField label="Note (optional)">
-                <Input placeholder="e.g. pending since Diwali" value={dueNote} onChange={(e) => setDueNote(e.target.value)} />
+              <FormField label={t("noteOptional")}>
+                <Input placeholder={t("noteDuePh")} value={dueNote} onChange={(e) => setDueNote(e.target.value)} />
               </FormField>
             </StepCard>
           </div>
@@ -247,7 +249,7 @@ export default function CustomerFormPage() {
 
       <div className="sticky bottom-[72px] min-[1200px]:static">
         <Button size="lg" block onClick={save} disabled={saving} className="min-[1200px]:w-auto min-[1200px]:px-10">
-          <Check aria-hidden /> Save customer
+          <Check aria-hidden /> {t("saveCustomer")}
         </Button>
       </div>
     </>

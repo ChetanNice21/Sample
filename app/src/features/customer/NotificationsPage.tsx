@@ -4,7 +4,9 @@ import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { isToday, isYesterday } from "date-fns";
 import { format } from "@/i18n/date";
 import { ArrowLeft, Bell, Check, Receipt, TriangleAlert } from "lucide-react";
+import i18n from "i18next";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Chip, ChipGroup } from "@/components/app/ChipGroup";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -22,8 +24,8 @@ type Item = { id: string; kind: Kind; at: number; title: string; body: string; i
 
 const when = (at: number) => {
   const d = new Date(at);
-  if (Date.now() - at < 3_600_000 && Date.now() >= at) return "Now";
-  return isToday(d) ? format(d, "h:mm a") : isYesterday(d) ? "Yesterday" : format(d, "d MMM");
+  if (Date.now() - at < 3_600_000 && Date.now() >= at) return i18n.t("customer:now");
+  return isToday(d) ? format(d, "h:mm a") : isYesterday(d) ? i18n.t("customer:yesterday") : format(d, "d MMM");
 };
 const ts = (t: unknown) => (t as { toMillis?: () => number } | null | undefined)?.toMillis?.() ?? 0;
 
@@ -48,6 +50,7 @@ function useRecentBills(bid: string, uid: string) {
  * than the last time this list was opened on this device. Paginated by 10; offers can be muted per vendor.
  */
 export default function NotificationsPage() {
+  const { t } = useTranslation("customer");
   const { uid, vendor: v, offers, muted, setMuted, seenAt, markSeen } = useCustomer();
   const [tab, setTab] = useState<"all" | "offer" | "other">("all");
   const [shown, setShown] = useState(PAGE);
@@ -63,13 +66,13 @@ export default function NotificationsPage() {
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
     for (const o of offers.filter((x) => x.bid === v.bid)) {
-      out.push({ id: `o-${o.id}`, kind: "offer", at: o.startsAt.getTime(), title: o.title, body: [o.offerText, `Till ${format(new Date(`${o.validTill}T00:00:00`), "EEE d MMM")}`].filter(Boolean).join(" · "), icon: <OfferGlyph color={o.color} icon={o.icon} /> });
+      out.push({ id: `o-${o.id}`, kind: "offer", at: o.startsAt.getTime(), title: o.title, body: [o.offerText, t("offerTill", { date: format(new Date(`${o.validTill}T00:00:00`), "EEE d MMM") })].filter(Boolean).join(" · "), icon: <OfferGlyph color={o.color} icon={o.icon} /> });
     }
-    for (const b of bills) out.push({ id: `b-${b.id}`, kind: "bill", at: b.at, title: "Bill ready", body: `${b.month ? periodLabel(b.month) : "Monthly"} bill from ${v.name}`, icon: <Glyph><Receipt className="size-5" aria-hidden /></Glyph> });
+    for (const b of bills) out.push({ id: `b-${b.id}`, kind: "bill", at: b.at, title: t("billReady"), body: b.month ? t("billFrom", { period: periodLabel(b.month), name: v.name }) : t("billFromMonthly", { name: v.name }), icon: <Glyph><Receipt className="size-5" aria-hidden /></Glyph> });
     for (const c of claims.filter((x) => x.status !== "claimed")) out.push(claimItem(c));
-    for (const h of v.holidays.filter((x) => x.createdAt)) out.push({ id: `h-${h.date}-${h.itemId}`, kind: "delivery", at: ts(h.createdAt), title: h.kind === "holiday" ? "Holiday" : "Out of stock", body: `${h.kind === "holiday" ? "No delivery" : "Not available"} on ${format(new Date(`${h.date}T00:00:00`), "EEE d MMM")}`, icon: <Glyph warn><TriangleAlert className="size-5" aria-hidden /></Glyph> });
+    for (const h of v.holidays.filter((x) => x.createdAt)) out.push({ id: `h-${h.date}-${h.itemId}`, kind: "delivery", at: ts(h.createdAt), title: h.kind === "holiday" ? t("holiday") : t("outOfStock"), body: t(h.kind === "holiday" ? "holNoDelivery" : "holNotAvailable", { date: format(new Date(`${h.date}T00:00:00`), "EEE d MMM") }), icon: <Glyph warn><TriangleAlert className="size-5" aria-hidden /></Glyph> });
     return out.filter((i) => i.at > 0).sort((a, b) => b.at - a.at);
-  }, [offers, bills, claims, v]);
+  }, [offers, bills, claims, v, t]);
 
   const list = items.filter((i) => tab === "all" || (tab === "offer" ? i.kind === "offer" : i.kind !== "offer"));
   const unread = items.filter((i) => i.at > lastSeen).length;
@@ -77,34 +80,34 @@ export default function NotificationsPage() {
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-col gap-4">
       <header className="flex items-center gap-3">
-        <Link to={`/c/home?v=${v.bid}`} aria-label="Back" className="grid size-11 place-items-center rounded-full hover:bg-surface2"><ArrowLeft className="size-6" /></Link>
+        <Link to={`/c/home?v=${v.bid}`} aria-label={t("back")} className="grid size-11 place-items-center rounded-full hover:bg-surface2"><ArrowLeft className="size-6" /></Link>
         <div>
-          <h1 className="font-display text-heading leading-tight">Notifications</h1>
-          <p className="text-caption text-muted-foreground">{unread > 0 ? `${unread} unread` : "All caught up"}</p>
+          <h1 className="font-display text-heading leading-tight">{t("notifications")}</h1>
+          <p className="text-caption text-muted-foreground">{unread > 0 ? t("unreadCount", { count: unread }) : t("allCaughtUp")}</p>
         </div>
       </header>
-      <ChipGroup label="Filter">
-        <Chip selected={tab === "all"} onClick={() => setTab("all")}>All</Chip>
-        <Chip selected={tab === "offer"} onClick={() => setTab("offer")}>Offers</Chip>
-        <Chip selected={tab === "other"} onClick={() => setTab("other")}>Delivery and bills</Chip>
+      <ChipGroup label={t("filter")}>
+        <Chip selected={tab === "all"} onClick={() => setTab("all")}>{t("filterAll")}</Chip>
+        <Chip selected={tab === "offer"} onClick={() => setTab("offer")}>{t("tabOffers")}</Chip>
+        <Chip selected={tab === "other"} onClick={() => setTab("other")}>{t("filterOther")}</Chip>
       </ChipGroup>
       <section className="flex flex-col gap-2 rounded-[16px] border border-border bg-surface p-4">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-row font-bold">Offers from {v.name}</h2>
-            <p className="text-caption text-muted-foreground">Turn off to stop offer notifications</p>
+            <h2 className="text-row font-bold">{t("offersFromName", { name: v.name })}</h2>
+            <p className="text-caption text-muted-foreground">{t("turnOffOffers")}</p>
           </div>
-          <Toggle label={`Offers from ${v.name}`} checked={!isMuted} onChange={(on) => setMuted(v.bid, !on)} />
+          <Toggle label={t("offersFromName", { name: v.name })} checked={!isMuted} onChange={(on) => setMuted(v.bid, !on)} />
         </div>
-        <p className="text-caption text-muted-foreground">Delivery and bill notifications always come through.</p>
+        <p className="text-caption text-muted-foreground">{t("alwaysComeThrough")}</p>
       </section>
       {list.length === 0 ? (
-        <EmptyState icon={Bell} title="Nothing yet" body="Offers, bills and delivery updates from your vendor will show here." />
+        <EmptyState icon={Bell} title={t("nothingYet")} body={t("nothingYetBody")} />
       ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-[16px] border border-border bg-surface" aria-label="Notifications">
+        <ul className="flex flex-col divide-y divide-border rounded-[16px] border border-border bg-surface" aria-label={t("notifications")}>
           {list.slice(0, shown).map((i) => (
             <li key={i.id} className="flex items-start gap-3 p-4">
-              <span className={cn("mt-4 size-2 shrink-0 rounded-full", i.at > lastSeen ? "bg-primary" : "bg-transparent")} aria-label={i.at > lastSeen ? "Unread" : undefined} />
+              <span className={cn("mt-4 size-2 shrink-0 rounded-full", i.at > lastSeen ? "bg-primary" : "bg-transparent")} aria-label={i.at > lastSeen ? t("unread") : undefined} />
               {i.icon}
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
@@ -117,8 +120,8 @@ export default function NotificationsPage() {
           ))}
         </ul>
       )}
-      {list.length > shown && <Button variant="outline" block onClick={() => setShown((n) => n + PAGE)}>Show more</Button>}
-      <p className="text-center text-meta text-muted-foreground">Expired offers are removed on their own. {isMuted ? "Offers are muted on this phone." : ""}</p>
+      {list.length > shown && <Button variant="outline" block onClick={() => setShown((n) => n + PAGE)}>{t("showMore")}</Button>}
+      <p className="text-center text-meta text-muted-foreground">{t("expiredRemoved")} {isMuted ? t("mutedHere") : ""}</p>
     </div>
   );
 }
@@ -133,8 +136,8 @@ function claimItem(c: PaymentClaim & { id: string }): Item {
     id: `p-${c.id}`,
     kind: "bill",
     at: ts(c.decidedAt) || ts(c.createdAt),
-    title: ok ? "Payment confirmed" : "Payment not received",
-    body: ok ? `${formatPaise(c.confirmedPaise ?? c.amountPaise)} received` : (c.rejectReason ?? `The vendor did not receive ${formatPaise(c.amountPaise)}`),
+    title: ok ? i18n.t("customer:payConfirmed") : i18n.t("customer:payNotReceived"),
+    body: ok ? i18n.t("customer:amountReceived", { amount: formatPaise(c.confirmedPaise ?? c.amountPaise) }) : (c.rejectReason ?? i18n.t("customer:vendorDidNotReceive", { amount: formatPaise(c.amountPaise) })),
     icon: <Glyph warn={!ok}>{ok ? <Check className="size-5" aria-hidden /> : <TriangleAlert className="size-5" aria-hidden />}</Glyph>,
   };
 }
