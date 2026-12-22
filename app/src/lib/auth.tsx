@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AuthContext } from "./auth-context";
 import type { UserDataPatch } from "./auth-data";
 import { wasSignedIn, writeSignedInHint } from "./auth-hint";
+import { needsEmailVerification } from "./email-auth";
 import { tryStaleReload } from "./stale-chunk";
 
 type UserData = { uid: string; profile: UserProfile | null; memberships: Member[]; links: CustomerLink[]; loaded: number };
@@ -62,6 +63,9 @@ function whenAuthDue(run: () => void): () => void {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [data, setData] = useState<UserData | null>(null);
+  // An unverified email + password account may read nothing (firestore.rules), so its data is not watched until the
+  // email is verified. onIdTokenChanged (not onAuthStateChanged) sees the fresh token "I have verified" fetches.
+  const [gated, setGated] = useState(false);
 
   useEffect(() => {
     let unsub: (() => void) | null = null;
@@ -69,10 +73,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const cancel = whenAuthDue(() =>
       loadThen(
         () => Promise.all([loadAuth(), import("firebase/auth")]),
-        ([{ auth }, { onAuthStateChanged }]) => {
-          unsub = onAuthStateChanged(auth, (u) => {
+        ([{ auth }, { onIdTokenChanged }]) => {
+          unsub = onIdTokenChanged(auth, (u) => {
             writeSignedInHint(!!u);
             setUser(u);
+            setGated(needsEmailVerification(u));
           });
         },
         () => dead,
@@ -86,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || gated) return;
     const uid = user.uid;
     const patch = (bit: number, p: UserDataPatch) =>
       setData((d) => {
@@ -106,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       dead = true;
       unsub?.();
     };
-  }, [user]);
+  }, [user, gated]);
 
   const value = useMemo(() => {
     const d = user && data?.uid === user.uid ? data : null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authErrorKind, forgotSchema, needsEmailVerification, offersGoogle, signInSchema, signUpSchema } from "./email-auth";
+import { authErrorKind, forgotSchema, LINK_NEEDED, needsEmailVerification, offersGoogle, sameEmail, signInSchema, signUpSchema } from "./email-auth";
 
 const msgs = (r: { success: boolean; error?: { issues: { message: string }[] } }) => r.error?.issues.map((i) => i.message) ?? [];
 
@@ -69,4 +69,17 @@ describe("needsEmailVerification", () => {
     expect(needsEmailVerification(null)).toBe(false);
     expect(needsEmailVerification(undefined)).toBe(false);
   });
+});
+
+describe("account linking guard", () => {
+  it("links only the same mailbox", () => {
+    expect(sameEmail("Asha@Example.com ", "asha@example.com")).toBe(true);
+    expect(sameEmail("asha@example.com", "asha2@example.com")).toBe(false);
+  });
+  it("never matches a missing or empty email", () => {
+    expect(sameEmail(null, "asha@example.com")).toBe(false);
+    expect(sameEmail("", "")).toBe(false);
+    expect(sameEmail(undefined, undefined)).toBe(false);
+  });
+  it("the link error is the account-exists code", () => expect(LINK_NEEDED).toBe("auth/account-exists-with-different-credential"));
 });

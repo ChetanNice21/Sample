@@ -13,6 +13,7 @@ import { CreateAccountSheet } from "./CreateAccountSheet";
 import { EmailSignIn } from "./EmailSignIn";
 import { ForgotPasswordSheet } from "./ForgotPasswordSheet";
 import { features } from "@/config/features";
+import { LINK_NEEDED } from "@/lib/email-auth";
 import { PublicPage } from "@/components/app/PublicPage";
 import { Button } from "@/components/ui/button";
 import { homePath } from "@/lib/home-path";
@@ -56,7 +57,10 @@ export default function WelcomePage() {
       await signInWithGoogle();
     } catch (e) {
       setChosen(false);
-      if ((e as { code?: string } | null)?.code !== "auth/popup-closed-by-user") toast.error(t("common:signInFailed"));
+      const code = (e as { code?: string } | null)?.code;
+      // Same email already has a password account: sign in with it below and Google gets linked (lib/auth-actions.ts).
+      if (code === LINK_NEEDED) toast.info(t("linkGoogle"), { duration: 10_000 });
+      else if (code !== "auth/popup-closed-by-user") toast.error(t("common:signInFailed"));
     } finally {
       setBusy(false);
     }

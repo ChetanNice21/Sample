@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { features } from "@/config/features";
 import { rememberRole, signInWithGoogle } from "@/lib/auth-actions";
+import { LINK_NEEDED } from "@/lib/email-auth";
 import { useAuth } from "@/lib/auth-context";
 import { db } from "@/lib/firebase";
 import { lookupJoinCode, requestToJoin, type JoinCodeInfo } from "@/lib/join";
@@ -91,15 +92,16 @@ function Intro({ code, title, staff }: { code: string; title: string; staff?: bo
 }
 
 function SignedOut({ code }: { code: string }) {
-  const { t } = useTranslation("join");
+  const { t } = useTranslation(["join", "auth"]);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const google = async () => {
     setBusy(true);
     try {
       await signInWithGoogle();
-    } catch {
-      // Popup closed: stay on this page.
+    } catch (e) {
+      // Popup closed: stay on this page. Same email with a password account: sign in on Welcome to link Google.
+      if ((e as { code?: string } | null)?.code === LINK_NEEDED) toast.info(t("auth:linkGoogle"), { duration: 10_000 });
     } finally {
       setBusy(false);
     }

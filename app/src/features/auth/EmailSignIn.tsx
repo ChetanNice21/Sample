@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { FormField } from "@/components/app/FormField";
 import { PasswordField } from "@/components/app/PasswordField";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,8 @@ export function EmailSignIn({
     onStart();
     try {
       const { signInWithEmail } = await import("@/lib/auth-actions");
-      await signInWithEmail(v.email, v.password);
+      const { linkedGoogle } = await signInWithEmail(v.email, v.password);
+      if (linkedGoogle) toast.success(t("linkedGoogle"));
     } catch (e) {
       const code = errorCode(e);
       logAuthError(code);

@@ -63,6 +63,18 @@ export function authErrorKind(code: unknown): AuthErrorKind {
   }
 }
 
+/**
+ * Google sign-in for an email that already has an email + password account (Firebase "one account per email"). The
+ * person proves the password account is theirs by signing in with it; then Google is linked (lib/auth-actions.ts).
+ */
+export const LINK_NEEDED = "auth/account-exists-with-different-credential";
+
+/** Same mailbox: emails compare without case or surrounding spaces. Empty or missing never matches. */
+export function sameEmail(a: string | null | undefined, b: string | null | undefined): boolean {
+  const x = a?.trim().toLowerCase();
+  return !!x && x === b?.trim().toLowerCase();
+}
+
 /** Kinds where the account may really be a Google one, so "Continue with Google" is offered next to the message. */
 export const offersGoogle = (k: AuthErrorKind) => k === "wrongCredentials" || k === "emailInUse";
 
