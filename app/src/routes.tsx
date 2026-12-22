@@ -21,6 +21,8 @@ const BulkSendPage = lazy(() => import("@/features/billing/BulkSendPage"));
 const BillPage = lazy(() => import("@/features/billing/BillPage"));
 const DashboardPage = lazy(() => import("@/features/dashboard/DashboardPage"));
 const CustomersPage = lazy(() => import("@/features/customers/CustomersPage"));
+const CustomerImportPage = lazy(() => import("@/features/customers/ImportPage"));
+const ExportPage = lazy(() => import("@/features/settings/ExportPage"));
 const CustomerFormPage = lazy(() => import("@/features/customers/CustomerFormPage"));
 const CustomerLayout = lazy(() => import("@/features/customer/CustomerLayout"));
 const CustomerHomePage = lazy(() => import("@/features/customer/HomePage"));
@@ -88,6 +90,7 @@ export const router = createBrowserRouter([
           { path: "today", element: <TodayPage /> },
           { path: "customers", element: <CustomersPage /> },
           { path: "customers/new", element: <CustomerFormPage /> },
+          { path: "customers/import", element: <CustomerImportPage /> },
           { path: "customers/:id", element: <CustomerDetailPage /> },
           { path: "customers/:id/edit", element: <CustomerFormPage /> },
           { path: "customers/:id/bill", element: <BillPage /> },
@@ -100,6 +103,7 @@ export const router = createBrowserRouter([
           { path: "settings/rates", element: <RatesPage /> },
           { path: "settings/holidays", element: <HolidaysPage /> },
           { path: "settings/profit", element: <ProfitPage /> },
+          { path: "settings/export", element: <ExportPage /> },
           { path: "settings/backup", element: <BackupPage /> },
           { path: "settings/helpers", element: <HelpersPage /> },
           { path: "route/:uid", element: <RouteTakeoverPage /> },

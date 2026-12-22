@@ -53,6 +53,12 @@ export class TtlCache {
     return value;
   }
 
+  /** True when `key` holds a value younger than `ttlMs` (no load is started). */
+  has(key: string, ttlMs: number): boolean {
+    const hit = this.store.get(key);
+    return !!hit && this.now() - hit.at < ttlMs;
+  }
+
   /** Forgets every key that starts with `prefix` (all keys when empty). */
   drop(prefix = "") {
     for (const k of [...this.store.keys()]) if (k.startsWith(prefix)) this.store.delete(k);

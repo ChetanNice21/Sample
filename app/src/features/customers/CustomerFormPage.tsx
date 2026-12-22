@@ -15,6 +15,7 @@ import { db } from "@/lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import type { Customer } from "@doordelee/shared";
 import { createCustomer, findAtSameAddress, updateCustomer, type CustomerRow, type DueDraft } from "./data";
+import { AddTabs } from "./AddTabs";
 import { PlanEditor } from "./PlanEditor";
 
 const months = () => {
@@ -144,6 +145,8 @@ export default function CustomerFormPage() {
         <Button size="icon-sm" variant="outline" aria-label="Back" onClick={() => navigate(-1)}><ArrowLeft /></Button>
         <h1 className="font-display text-heading">{editing ? "Edit customer" : "Add customer"}</h1>
       </div>
+
+      {!editing && <AddTabs bid={base.bid} current="manual" />}
 
       <div className="grid items-start gap-4 min-[1200px]:grid-cols-2">
         <div className="flex flex-col gap-4">

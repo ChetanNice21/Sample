@@ -26,3 +26,6 @@ Written at the end of Prompt 2 (2026-12-21). Items already explained in `docs/LA
 - Staff hero (two columns of load only, no counter or progress), dark brown helper banner with light text (new `banner` tokens, light and dark), ST_d desktop layout (sidebar with Today, wide cards, chips right of the hero, Synced chip beside the title), society sections per area and wing, "Delivered by Ramesh / the owner / a colleague" lines.
 - Staff route takeover by the owner, change history, per-helper invite links (this file's "Take over a staff route" and LATER 25).
 - Still off from ST_d/D6: Chip shows a check icon the design does not; the design's hero shows pack counts ("4 Curd 400 g") where ours shows quantity and unit; the order of done cards differs (ours: pending first, then by flat).
+
+## Fixed in Phase 3 Step 4 (2026-12-22)
+- Add customer now has the design's tabs (Add manually, Import) and an Import screen; Settings has Export data. "Import and export (CSV, Excel)" from the brief is built. Still off: the third tab, Invite, is not on the tab bar (the join code is in Settings); no board exists for the import and export screens, they use the shell styles.

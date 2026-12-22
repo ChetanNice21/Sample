@@ -26,6 +26,8 @@ Every Phase 2 feature runs on the free Spark plan. Summary of the rows below:
 
 - **Step 3 (one-time orders, purchase cost and profit, 2026-12-22):** new row in section A (profit estimate from stored daily summaries, free alternative built; what it gives up is in the row). One-time orders needed nothing paid.
 
+- **Step 4 (CSV and Excel import and export, 2026-12-22):** no paid feature involved, no row changed. Free versions of things a server would do: (a) import runs on the owner's device in batches of 50 (200 customers a run) instead of a server job, so it needs the app open and online, and "never overwrite" relies on an id look-up before each batch rather than a create-only rule (see LATER 41); (b) exports read from Firestore on the device and are capped at 10,000 documents each (a server export could stream a whole year to a file).
+
 ## A. Needs the Firebase Blaze plan (pay as you go, card required, free allowance included)
 
 | Feature | Why it needs paid | Free alternative used now | Marking | Do it when | Status |

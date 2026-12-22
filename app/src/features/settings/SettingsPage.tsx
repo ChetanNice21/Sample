@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { AlertTriangle, CalendarOff, ChevronRight, CloudUpload, History, Tags, TrendingUp, Truck } from "lucide-react";
+import { AlertTriangle, CalendarOff, ChevronRight, CloudUpload, FileSpreadsheet, History, Tags, TrendingUp, Truck } from "lucide-react";
 import { Link } from "react-router";
 import { backupStale } from "@/features/backup/status";
 import { useOwner } from "@/features/owner/owner-context";
@@ -62,6 +62,16 @@ export default function SettingsPage() {
             <span className="min-w-0 flex-1">
               <span className="block text-body font-semibold">Change history</span>
               <span className="block text-caption text-muted-foreground">Who marked what, and when</span>
+            </span>
+            <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+          </Link>
+        </li>
+        <li>
+          <Link to="export" className="flex items-center gap-3 p-4">
+            <FileSpreadsheet className="size-5 text-primary" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block text-body font-semibold">Export data</span>
+              <span className="block text-caption text-muted-foreground">Customers, deliveries, bills and payments as CSV or Excel</span>
             </span>
             <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
           </Link>

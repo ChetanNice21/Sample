@@ -109,7 +109,7 @@ export async function findAtSameAddress(bid: string, w: Where, ignoreId?: string
 
 export type CustomerInput = Pick<Customer, "name" | "phone" | "areaId" | "wingId" | "flat" | "houseNo" | "address">;
 
-function planDoc(bid: string, customerId: string, tz: string, schedule: Schedule, items: PlanLine[], customerUid?: string | null): [string, Plan] {
+export function planDoc(bid: string, customerId: string, tz: string, schedule: Schedule, items: PlanLine[], customerUid?: string | null): [string, Plan] {
   const from = today(tz);
   return [
     `${customerId}_${from}`,
@@ -125,7 +125,7 @@ function planDoc(bid: string, customerId: string, tz: string, schedule: Schedule
 }
 
 /** Opening dues become ledger entries with deterministic ids, so a retry never doubles them; the dues cache moves with them. */
-function addDueEntries(batch: ReturnType<typeof writeBatch>, bid: string, c: LedgerCustomer, dues: DueDraft[], startAt: number): DuesCache | null | undefined {
+export function addDueEntries(batch: ReturnType<typeof writeBatch>, bid: string, c: LedgerCustomer, dues: DueDraft[], startAt: number): DuesCache | null | undefined {
   let cache = c.dues;
   dues.forEach((d, i) => {
     cache = addEntry(batch, bid, { ...c, dues: cache }, { id: `open_${c.id}_${startAt + i}`, type: "openingDue", amountPaise: d.amountPaise, period: d.period, note: d.note || null });
