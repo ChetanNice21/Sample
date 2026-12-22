@@ -319,3 +319,17 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **Why skipped:** needs CI, a real Firebase project session or real phones.
 - **When:** the "STOP HERE AND TEST" round (PROGRESS section 3).
 - **How:** push to GitHub so `.github/workflows/rules-tests.yml` runs; follow RUNBOOK on real phones.
+
+## Email sign-in and themes (E1, E2)
+
+### 47. Email sign-in: left over
+- **What:** (a) sign-up still says "this email already has an account", so an email can be probed there (sign-in and reset do not reveal it); (b) verification and reset emails use Firebase's own sender, which has a daily limit and may land in spam; (c) docs/DEPLOY.md step 3 still says to enable Google only, but production needs Email/Password and enumeration protection too; (d) there is no delete-account feature; (e) nothing was tried in a browser with a real account.
+- **Why skipped:** (a) needs a server; (b) custom SMTP may cost money (PAID_FEATURES); (d) was not part of E1; (e) needs the Firebase console setup.
+- **When:** (c) and (e) before launch; (b) if emails land in spam; (a) and (d) when needed.
+- **How:** (c) edit the DEPLOY step; (e) follow PENDING.md A4; (b) Firebase console > Authentication > Templates > SMTP settings.
+
+### 48. Themes: left over
+- **What:** (a) signed-in screens were not checked in the new themes (only Welcome and the design-system page were); (b) the PNGs in design/png still show green, while the default is now Indigo; (c) the installed app's icon and splash colour stay Indigo whatever theme is picked, because the manifest is static; (d) the E1 and E2 texts are missing from docs/TRANSLATION_REVIEW.md; (e) three Playwright files in `.playwright-mcp/` were committed by accident in 12305f3.
+- **Why skipped:** (a) needs a signed-in session; (b) and (c) are accepted differences; (d) and (e) were missed.
+- **When:** (a) in the test round; (d) before the translation review; (e) any time.
+- **How:** (a) PENDING.md A4; (d) `node app/scripts/gen-translation-review.mjs`; (e) `git rm -r .playwright-mcp` and add the folder to .gitignore.
