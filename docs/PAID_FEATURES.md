@@ -31,6 +31,8 @@ Every Phase 2 feature runs on the free Spark plan. Summary of the rows below:
 - **Step 8 (performance, 2026-12-22):** no paid feature involved, no row changed. Everything is static files on free Hosting plus the browser cache; no CDN, server rendering or image service was needed. What the free version gives up: no server-side rendering (needs Cloud Functions or Cloud Run, both Blaze), so on a weak connection (Lighthouse slow 4G) the first screen paints in about 2.7 s; on typical 4G it is about 1 s (docs/PERFORMANCE.md). Hosting transfer is in FREE_PLAN_BUDGET.md section 18.
 - **Step 9 (final review, 2026-12-22):** no row's status changed; every row was re-checked. Final numbers: FREE_PLAN_BUDGET.md section 19. One new "watch" item: **stored data** (1 GiB free). Phase 3's change history (one small doc per mark) roughly doubles the document count, so 5 vendors of 200 customers reach 1 GiB in about 13-18 months; the free answer is pruning old history and archiving old deliveries after a backup (LATER 45), the paid one is Blaze (section C). Still **REQUIRED before public launch:** the join-code guessing limit (section A; the owner approving every request is the free guard). Still REQUIRED only for customers without Gmail: phone OTP. Everything else in the app runs on the free Spark plan.
 
+- **Email + password sign-in (2026-12-22):** free on the Spark plan. Verification and password-reset emails are sent by Firebase's own mail service from a `noreply@<project>.firebaseapp.com` address, within a free daily sending limit (on the order of hundreds to about a thousand a day; check the current numbers on the Firebase Auth "limits" page before launch). Enough for this app: one email per sign-up and per reset. **Optional, paid:** a custom SMTP sender (your own domain, better inbox delivery; Firebase console > Authentication > Templates > SMTP settings, the mail provider may charge) and SMS sign-in (row "Phone OTP sign-in" below). Neither is needed now.
+
 ## A. Needs the Firebase Blaze plan (pay as you go, card required, free allowance included)
 
 | Feature | Why it needs paid | Free alternative used now | Marking | Do it when | Status |
@@ -58,6 +60,7 @@ Every Phase 2 feature runs on the free Spark plan. Summary of the rows below:
 | Play Store listing (installable app listing) | One-time Google developer fee | Install the PWA from the browser | OPTIONAL | Only if you want a store presence |
 | Error and crash monitoring beyond free tiers | Monitoring service | Browser console and manual testing | OPTIONAL | After launch, if bugs are hard to find |
 | Email or SMS fallback for alerts | Email or SMS provider | None | OPTIONAL | Not planned |
+| Custom SMTP for sign-in emails (verification, password reset) | A mail provider (SendGrid, SES, your domain host) may charge | Firebase's built-in sender (free daily limit) | OPTIONAL | If emails land in spam or the free limit is reached | NOT BUILT (nothing to build: a console setting) |
 
 ## C. Costs that appear as you grow (no upgrade needed, but watch them)
 

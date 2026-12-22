@@ -1,8 +1,8 @@
-# Rules and indexes to paste (final list, Phase 3 Step 9)
+# Rules and indexes to paste (final list, email sign-in security 2026-12-22)
 
-One clean list for the Firebase console, in paste order. **Final check: Phase 3 Step 9 (2026-12-22) made no rules or
-index change** (it added negative rules tests only). Last rules change: Phase 3 Step 5 (customer `createdAt` and
-`source` set once). If you pasted after Phase 3 Step 5, there is nothing new to paste; otherwise do steps 1 to 4 once.
+One clean list for the Firebase console, in paste order. **Last rules change: email sign-in security (2026-12-22):
+`signedIn()` now also requires a verified email or a phone OTP sign-in. Paste the whole rules again.** No index change.
+If you pasted after Phase 3 Step 5, only step 1 below is new; otherwise do steps 1 to 4 once.
 
 `firestore.rules` and `firestore.indexes.json` in git are the source of truth. The full copy at the end of this file is
 the current `firestore.rules` (Phase 3 Step 9); if they ever differ, paste the file. No Firebase CLI login is used:
@@ -12,7 +12,7 @@ everything is pasted or clicked. The step-by-step history is in the two tables b
 
 1. **Rules:** Firebase console > Firestore Database > Rules. Select all, paste the whole block in section "The full
    rules" below (or the whole `firestore.rules` file), click **Publish**. This one paste covers every unpasted change
-   (Prompt 2 Steps 3, 5, 5 review and 6, Phase 2 Steps 2, 3, 5, 6 and 8, and Phase 3 Steps 2, 3 and 5).
+   (Prompt 2 Steps 3, 5, 5 review and 6, Phase 2 Steps 2, 3, 5, 6 and 8, Phase 3 Steps 2, 3 and 5, and email sign-in security).
 2. **Composite indexes:** Firestore Database > Indexes > Composite > Create index. One at a time, exactly as listed:
 
    | # | Collection ID | Query scope | Fields (in this order) | Needed by | Required? |
@@ -90,10 +90,11 @@ everything is pasted or clicked. The step-by-step history is in the two tables b
 | 7 Design polish | None | None |
 | 8 Performance | None | None |
 | 9 Final review | **None** (rules checked against every test; added negative tests "Phase 3 Step 9: what nobody may do": staff writes and reads, customers deciding money, join request edits, unpaired payments and credits, another vendor and the Phase 3 collections; CI only) | None (every query checked: single-field ranges or indexes #1 and #2) |
+| Email sign-in security (2026-12-22) | **Paste the whole `firestore.rules` again** (one change). `signedIn()`, which every rule starts from, now also needs a trusted identity: `email_verified == true` in the token (Google always; email + password only after the link in the email is opened) or `sign_in_provider == 'phone'` (OTP). An unverified email + password account is treated as signed out everywhere: no business, staff or customer data, no join codes or join requests, not even its own `users/{uid}`. Nothing is matched by email: access stays by uid, and customers still join only by the owner approving a join-code request (no auto-link by email exists). Nothing was loosened. Why: anyone can create an email account with someone else's address. `storage.rules` got the same check (only matters once Storage is turned on). Rules tests: "email + password sign-in: only verified identities touch data" and the storage test (CI only); every existing test now signs in as a verified Google user. | None |
 
 ## The full rules
 
-Current `firestore.rules` (Phase 3 Step 9). Select all inside the block, paste into Firestore > Rules, Publish.
+Current `firestore.rules` (email sign-in security, 2026-12-22). Select all inside the block, paste into Firestore > Rules, Publish.
 
 ```
 rules_version = '2';
@@ -106,11 +107,19 @@ rules_version = '2';
 // - Customer: only docs whose customerUid is theirs, plus public info of vendors they are linked to.
 // - Joining (Phase 1, no Cloud Functions): look up joinCodes/{code} by get, write a join request,
 //   the owner approves it in one batch (customer + link, or staff member doc).
+// - Every rule starts from signedIn(), which also requires a verified email or a phone OTP sign-in.
 // Tests: tests/rules/firestore.test.ts (run with `npm run test:rules`).
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function signedIn() { return request.auth != null; }
+    // A trusted identity: a verified email (Google always is; email + password only after the link in the email is
+    // opened) or a phone proved by OTP. An unverified email + password account is treated as signed out everywhere:
+    // it can read or write nothing, not even its own users/{uid} doc, until it verifies. Never match people by email.
+    function trustedIdentity() {
+      return request.auth.token.get('email_verified', false) == true
+        || request.auth.token.get('firebase', {}).get('sign_in_provider', '') == 'phone';
+    }
+    function signedIn() { return request.auth != null && trustedIdentity(); }
     function me() { return request.auth.uid; }
     function bizPath(bid) { return /databases/$(database)/documents/businesses/$(bid); }
     function memberPath(bid) { return /databases/$(database)/documents/businesses/$(bid)/members/$(me()); }
