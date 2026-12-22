@@ -2,16 +2,14 @@ import { randomInt } from "node:crypto";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { HttpsError, onCall, type CallableRequest } from "firebase-functions/https";
 import { db } from "./admin.js";
+import { requireTrustedUid } from "./identity.js";
 import { linkCustomer } from "./link.js";
 import { rateLimit } from "./rateLimit.js";
 
 const CODE_RE = /^\d{6}$/;
 const STAFF_CODE_DAYS = 7;
 
-function requireUid(req: CallableRequest): string {
-  if (!req.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
-  return req.auth.uid;
-}
+const requireUid = (req: CallableRequest): string => requireTrustedUid(req);
 
 function str(v: unknown, max = 80): string | null {
   if (typeof v !== "string") return null;

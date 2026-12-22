@@ -2,16 +2,18 @@ import { FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/https";
 import { logger } from "firebase-functions";
 import { db } from "./admin.js";
+import { requireTrustedUid } from "./identity.js";
 import { linkCustomer } from "./link.js";
 
 /**
  * Called after every sign-in. Records phoneVerified from the auth token (only phone OTP sign-in
  * sets token.phone_number), then auto-links customer records with that exact verified phone.
- * An unverified phone (e.g. typed in after Google sign-in) never links anything.
+ * An unverified phone (e.g. typed in after Google sign-in) never links anything, and nothing ever links by email.
+ * An unverified email + password account is refused outright (same test as the rules).
  */
 export const syncProfile = onCall(async (req) => {
+  const uid = requireTrustedUid(req);
   if (!req.auth) throw new HttpsError("unauthenticated", "Please sign in first.");
-  const uid = req.auth.uid;
   const phone = (req.auth.token.phone_number as string | undefined) ?? null;
   const userRef = db.doc(`users/${uid}`);
   const user = await userRef.get();
