@@ -1,10 +1,13 @@
 import i18n from "i18next";
 import { registerSW } from "virtual:pwa-register";
 import { toast } from "sonner";
+import { recoverFromStaleChunks } from "./stale-chunk";
 
 /** Registers the service worker; offers a reload when a new version is waiting. */
 export function setupPwa() {
-  if (!("serviceWorker" in navigator) || import.meta.env.DEV) return;
+  if (import.meta.env.DEV) return;
+  recoverFromStaleChunks();
+  if (!("serviceWorker" in navigator)) return;
   const update = registerSW({
     onNeedRefresh() {
       toast(i18n.t("shared:pwa.newVersion"), {

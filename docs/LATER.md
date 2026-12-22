@@ -144,10 +144,16 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **How:** install with an exact version (`.npmrc` has `save-exact`), then check that typescript-eslint and React 19 support it.
 
 ### 21. Bundle size
-- **What:** the PWA precache is about 1.9 MB, mostly the Firebase SDK.
-- **Why skipped:** optimising early is premature.
-- **When:** Step 8 (Lighthouse pass).
-- **How:** split by route, lazy-load Storage and Functions, and check the Firestore lite build where a screen does not need it.
+- **Done in Phase 3 Step 8 (2026-12-22):** Firebase out of the first download, English text split, Devanagari fonts only
+  when used, vendor chunks, service worker caps (docs/PERFORMANCE.md). Welcome: Lighthouse 70 to 88 on slow 4G, largest
+  paint 0.99 s on typical 4G.
+- **Still open:** (a) the Firestore SDK (174 KB gzip) is needed by every signed-in screen; the Firestore lite build has no
+  offline cache or listeners, so it does not fit. (b) The precache stays complete (about 0.9 MB per device, once) so
+  every screen works offline after an update. (c) On Lighthouse's slow-4G preset the first paint is 2.7 to 3.9 s; React,
+  the router and i18next (117 KB gzip) set the floor. (d) Motion could move to `LazyMotion` (about 10 KB). (e) Signed-in
+  screens were compared by download size only (Google sign-in cannot be automated in Lighthouse); measure Today on a
+  real phone (Chrome remote debugging, Performance panel) before launch.
+- **When:** before launch for (e); the rest only if real phones show a slow first screen.
 
 ### 22. Real iPhone test
 - **What:** sign-in, Firestore persistence and push on iOS.
@@ -283,7 +289,7 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **How:** an import function with a server-side `create` check per row (the rules part is done: Step 5).
 
 ## Hindi and Marathi (Phase 3 Step 6)
-- **What (42):** (a) AI-written translations need a native review: docs/TRANSLATION_REVIEW.md (regenerate with `node app/scripts/gen-translation-review.mjs`). (b) Still English: messages returned by shared helpers (`creditProblem`, `offerProblem`, `validateBackup`, import row problems, `claimError` source text) and the design-system dev page. (c) Marathi dates use Hindi's patterns with Marathi month and day names (date-fns 4 has no Marathi locale). (d) Hi/mr screens for Today, Customers, Billing and the customer app were not screenshot-compared (need a signed-in session). (e) English text is in the main bundle (24 KB gzip); lazy-load per route if the first screen is slow (Step 8). (f) Devanagari digits are not offered.
+- **What (42):** (a) AI-written translations need a native review: docs/TRANSLATION_REVIEW.md (regenerate with `node app/scripts/gen-translation-review.mjs`). (b) Still English: messages returned by shared helpers (`creditProblem`, `offerProblem`, `validateBackup`, import row problems, `claimError` source text) and the design-system dev page. (c) Marathi dates use Hindi's patterns with Marathi month and day names (date-fns 4 has no Marathi locale). (d) Hi/mr screens for Today, Customers, Billing and the customer app were not screenshot-compared (need a signed-in session). (e) Done in Phase 3 Step 8: only the shell's English text is in the main bundle; the rest loads with the first screen. (f) Devanagari digits are not offered.
 - **Why skipped:** needs a native speaker and a signed-in test run; (b) needs changing shared function results to keys.
 - **When:** before launch to Hindi or Marathi vendors.
 - **How:** have a speaker edit the JSON files and regenerate the table; return error codes from shared helpers and translate them in the app.

@@ -1,5 +1,4 @@
 import type { Role } from "@doordelee/shared";
-import { FirebaseError } from "firebase/app";
 import { House, ListChecks } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
@@ -9,11 +8,11 @@ import { AuthButtons } from "@/components/app/AuthButtons";
 import { BrandLockup } from "@/components/app/BrandLockup";
 import { LanguageChips } from "@/components/app/LanguageChips";
 import { ChoiceCard } from "@/components/app/ChoiceCard";
-import { PhoneSignInSheet } from "@/components/app/PhoneSignInSheet";
+import { LazyPhoneSignInSheet as PhoneSignInSheet } from "@/components/app/LazyPhoneSignInSheet";
 import { features } from "@/config/features";
 import { PublicPage } from "@/components/app/PublicPage";
 import { Button } from "@/components/ui/button";
-import { homePath, rememberRole, signInWithGoogle } from "@/lib/auth-actions";
+import { homePath } from "@/lib/home-path";
 import { useAuth } from "@/lib/auth-context";
 
 type Choice = Extract<Role, "owner" | "customer">;
@@ -31,7 +30,7 @@ export default function WelcomePage() {
   // After signing in from this page, remember the choice and go home.
   useEffect(() => {
     if (!user || !ready || !chosen) return;
-    void rememberRole(user.uid, role);
+    void import("@/lib/auth-actions").then(({ rememberRole }) => rememberRole(user.uid, role));
     navigate(homePath(role, memberships, links), { replace: true });
   }, [user, ready, chosen, role, memberships, links, navigate]);
 
@@ -43,10 +42,12 @@ export default function WelcomePage() {
     setChosen(true);
     setBusy(true);
     try {
+      // Loaded on demand (already in memory by now: lib/auth.tsx fetches Auth right after the first paint).
+      const { signInWithGoogle } = await import("@/lib/auth-actions");
       await signInWithGoogle();
     } catch (e) {
       setChosen(false);
-      if (!(e instanceof FirebaseError && e.code === "auth/popup-closed-by-user")) toast.error(t("common:signInFailed"));
+      if ((e as { code?: string } | null)?.code !== "auth/popup-closed-by-user") toast.error(t("common:signInFailed"));
     } finally {
       setBusy(false);
     }

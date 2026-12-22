@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import i18n, { setLanguage } from "./index";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import i18n, { loadEnglish, NAMESPACES, setLanguage } from "./index";
 import { format } from "./date";
 
 describe("i18n runtime", () => {
@@ -24,5 +26,12 @@ describe("i18n runtime", () => {
     await setLanguage("mr", false);
     expect(format(d, "d MMMM yyyy")).toBe("22 डिसेंबर 2026");
     await setLanguage("en", false);
+  });
+  it("lists every namespace, and loads the screens' English text on demand", async () => {
+    const files = readdirSync(join(__dirname, "../locales/en")).map((f) => f.replace(".json", "")).sort();
+    expect([...NAMESPACES].sort()).toEqual(files);
+    await loadEnglish();
+    for (const ns of NAMESPACES) expect(i18n.hasResourceBundle("en", ns), ns).toBe(true);
+    expect(i18n.t("today:you")).toBe("You");
   });
 });

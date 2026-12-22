@@ -1,54 +1,111 @@
 import type { CustomerLink, Member, UserProfile } from "@doordelee/shared";
-import { onAuthStateChanged, type User } from "firebase/auth";
-import { collection, collectionGroup, doc, onSnapshot, query, serverTimestamp, setDoc, where } from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
+import type { User } from "firebase/auth";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { features } from "@/config/features";
 import { AuthContext } from "./auth-context";
-import { auth, db, functions } from "./firebase";
+import type { UserDataPatch } from "./auth-data";
+import { wasSignedIn, writeSignedInHint } from "./auth-hint";
+import { tryStaleReload } from "./stale-chunk";
 
 type UserData = { uid: string; profile: UserProfile | null; memberships: Member[]; links: CustomerLink[]; loaded: number };
+
+const loadAuth = () => import("./firebase-app");
+const loadUserData = () => import("./auth-data");
+const hinted = wasSignedIn;
+if (hinted) {
+  void loadAuth();
+  void loadUserData();
+}
+
+/**
+ * Runs `use` with a lazily loaded module. If the download fails (flaky network, or a release replaced the file), the
+ * page reloads once when online (lib/stale-chunk.ts guards against loops); otherwise it retries with a growing pause, so
+ * the app never stays blank waiting for a session that cannot load.
+ */
+function loadThen<T>(load: () => Promise<T>, use: (m: T) => void, isDead: () => boolean, attempt = 0): void {
+  load().then(
+    (m) => {
+      if (!isDead()) use(m);
+    },
+    () => {
+      if (isDead() || tryStaleReload()) return;
+      setTimeout(() => {
+        if (!isDead()) loadThen(load, use, isDead, attempt + 1);
+      }, Math.min(30_000, 2_000 * 2 ** attempt));
+    },
+  );
+}
+
+/** "/" and the public screens that render without the session. Protected screens always start Auth at once. */
+const MAY_DEFER_AUTH = /^\/(welcome|pay|design-system)?(\/|$)/;
+
+/**
+ * Starts Auth now, unless this device was not signed in last time and the first screen is "/" (which then almost
+ * always leads to Welcome, prefetched by routes.tsx) or a public screen (Welcome, Pay): then just after the first paint,
+ * so Auth does not compete with that screen's download.
+ */
+function whenAuthDue(run: () => void): () => void {
+  if (hinted || !MAY_DEFER_AUTH.test(location.pathname) || typeof requestIdleCallback !== "function") {
+    const t = setTimeout(run, 0);
+    return () => clearTimeout(t);
+  }
+  let id = 0;
+  const idle = () => (id = requestIdleCallback(run, { timeout: 1000 }));
+  if (document.readyState === "complete") idle();
+  else addEventListener("load", idle, { once: true });
+  return () => {
+    removeEventListener("load", idle);
+    if (id) cancelIdleCallback(id);
+  };
+}
 
 /** Session plus the signed-in user's profile, memberships (owner/staff) and vendor links, all live. */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [data, setData] = useState<UserData | null>(null);
 
-  useEffect(() => onAuthStateChanged(auth, setUser), []);
+  useEffect(() => {
+    let unsub: (() => void) | null = null;
+    let dead = false;
+    const cancel = whenAuthDue(() =>
+      loadThen(
+        () => Promise.all([loadAuth(), import("firebase/auth")]),
+        ([{ auth }, { onAuthStateChanged }]) => {
+          unsub = onAuthStateChanged(auth, (u) => {
+            writeSignedInHint(!!u);
+            setUser(u);
+          });
+        },
+        () => dead,
+      ),
+    );
+    return () => {
+      dead = true;
+      cancel();
+      unsub?.();
+    };
+  }, []);
 
   useEffect(() => {
     if (!user) return;
     const uid = user.uid;
-    const patch = (bit: number, p: Partial<UserData>) =>
+    const patch = (bit: number, p: UserDataPatch) =>
       setData((d) => {
         const base = d?.uid === uid ? d : { uid, profile: null, memberships: [], links: [], loaded: 0 };
         return { ...base, ...p, loaded: base.loaded | bit };
       });
-    // Phase 2+: the server records phoneVerified from the token and auto-links by verified phone.
-    if (features.functions) httpsCallable(functions, "syncProfile")().catch(() => {});
-    let created = false;
-    const unsubs = [
-      onSnapshot(doc(db, "users", uid), { includeMetadataChanges: true }, (s) => {
-        // First sign-in: create the profile once the server confirms it does not exist.
-        if (!s.exists() && !s.metadata.fromCache && !created) {
-          created = true;
-          void setDoc(doc(db, "users", uid), {
-            displayName: user.displayName ?? null,
-            phone: null,
-            phoneVerified: false,
-            lastRole: null,
-            lastBusinessId: null,
-            createdAt: serverTimestamp(),
-          });
-        }
-        patch(1, { profile: (s.data() as UserProfile | undefined) ?? null });
-      }),
-      onSnapshot(query(collectionGroup(db, "members"), where("uid", "==", uid)), (s) =>
-        patch(2, { memberships: s.docs.map((d) => d.data() as Member).filter((m) => m.status === "active") }),
-      ),
-      onSnapshot(collection(db, "users", uid, "links"), (s) => patch(4, { links: s.docs.map((d) => d.data() as CustomerLink) })),
-    ];
-    return () => unsubs.forEach((u) => u());
+    let unsub: (() => void) | null = null;
+    let dead = false;
+    loadThen(
+      loadUserData,
+      ({ watchUserData }) => {
+        unsub = watchUserData(user, patch);
+      },
+      () => dead,
+    );
+    return () => {
+      dead = true;
+      unsub?.();
+    };
   }, [user]);
 
   const value = useMemo(() => {

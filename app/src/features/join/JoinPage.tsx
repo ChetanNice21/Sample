@@ -13,7 +13,7 @@ import { AuthButtons } from "@/components/app/AuthButtons";
 import { CodeCard } from "@/components/app/CodeCard";
 import { EmptyState } from "@/components/app/EmptyState";
 import { FormField } from "@/components/app/FormField";
-import { PhoneSignInSheet } from "@/components/app/PhoneSignInSheet";
+import { LazyPhoneSignInSheet as PhoneSignInSheet } from "@/components/app/LazyPhoneSignInSheet";
 import { PublicPage } from "@/components/app/PublicPage";
 import { Select } from "@/components/app/SelectField";
 import { Button } from "@/components/ui/button";

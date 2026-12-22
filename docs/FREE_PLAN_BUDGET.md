@@ -233,3 +233,15 @@ deterministic id, so retries add no writes. Totals in section 11 are unchanged.
 - **Writes:** `users/{uid}.lang` is written once at first sign-in (or when a profile has none) and once per language change in Settings. About 1 write per user in total. The write shares the existing merge write path (no new document).
 - **Reads:** none added (the language comes from the profile document already being listened to).
 - **Hosting transfer:** English 24 KB gzip in the main bundle; Hindi or Marathi about 65 KB gzip of text plus Devanagari fonts (about 220 KB, only if used), downloaded once per device then cached by the service worker. Hosting free plan allows 10 GB a month transfer: 1,000 Hindi users on first visit is about 0.3 GB.
+
+## 18. Phase 3 Step 8 (performance, 2026-12-22)
+
+- **Firestore reads and writes:** none added or removed. The same three listeners (profile, memberships, links) start
+  when a user is signed in, as before; Firestore code now downloads only then. Offline cache settings are unchanged.
+- **Hosting transfer (Spark: 360 MB a day, 10 GB stored):** a new device downloads about 0.43 MB (Welcome, gzip) for the
+  first screen, then the service worker fetches the rest of the app once in the background (about 0.9 MB in total,
+  shared with what the first screen already fetched). About 1 MB per new device: roughly 300 new devices a day fit.
+  A release re-downloads only changed files: the React chunk (117 KB) and Firebase chunks (220 KB) keep their names
+  unless those libraries change, so a typical release costs each device about 0.1 to 0.3 MB when it next opens the app.
+  Google's sign-in helper files (about 135 KB) come from Google's servers, not Hosting.
+- **Numbers and method:** docs/PERFORMANCE.md.

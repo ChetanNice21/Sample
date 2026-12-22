@@ -8,7 +8,10 @@ import { initReactI18next } from "react-i18next";
  * download only when that language is picked, then are cached by the service worker for offline use.
  * To add a language: add its folder, one entry in LANGS (shared/src/lang.ts) and one in `loaders` below.
  */
-const eager = import.meta.glob<{ default: Record<string, unknown> }>("../locales/en/*.json", { eager: true });
+// The shell needs only these three English namespaces; the rest come with the first screen (loadEnglish).
+const eager = import.meta.glob<{ default: Record<string, unknown> }>("../locales/en/{common,shared,auth}.json", { eager: true });
+/** Every namespace (one JSON file each in locales/en); i18n.test.ts checks this list against the files. */
+export const NAMESPACES = ["auth", "backup", "billing", "common", "customer", "customers", "dashboard", "join", "offers", "owner", "settings", "setup", "shared", "staff", "today"] as const;
 const lazy = {
   hi: import.meta.glob<{ default: Record<string, unknown> }>("../locales/hi/*.json"),
   mr: import.meta.glob<{ default: Record<string, unknown> }>("../locales/mr/*.json"),
@@ -39,11 +42,25 @@ void i18n.use(initReactI18next).init({
   resources: { en },
   fallbackLng: "en",
   defaultNS: "common",
-  ns: Object.keys(eager).map(nsOf),
+  ns: [...NAMESPACES],
   interpolation: { escapeValue: false },
   returnNull: false,
   react: { useSuspense: false },
 });
+
+let english: Promise<void> | null = null;
+/** The rest of the English text (one cached chunk). Every screen waits for it (routes.tsx), and so does any language switch (English is the fallback). */
+export function loadEnglish(): Promise<void> {
+  english ??= import("./en-rest")
+    .then(({ default: files }) => {
+      for (const [path, m] of Object.entries(files)) i18n.addResourceBundle("en", nsOf(path), m.default, true, true);
+    })
+    .catch((e: unknown) => {
+      english = null; // retry on the next screen
+      throw e;
+    });
+  return english;
+}
 
 async function loadLang(lang: Lang) {
   if (loaded.has(lang) || lang === "en") return;
@@ -60,7 +77,7 @@ async function loadLang(lang: Lang) {
 export async function setLanguage(lang: Lang, save = true): Promise<void> {
   const { loadDateLocale } = await import("./date");
   try {
-    await Promise.all([loadLang(lang), loadDateLocale(lang)]);
+    await Promise.all([loadEnglish(), loadLang(lang), loadDateLocale(lang)]);
   } catch {
     lang = "en"; // not cached and offline: stay in English rather than show keys
   }

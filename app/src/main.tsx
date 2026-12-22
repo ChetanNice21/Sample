@@ -7,7 +7,10 @@ import { Toaster } from "@/components/ui/sonner";
 import { setupPwa } from "@/lib/pwa";
 import { router } from "./routes";
 
-void setLanguage(initialLang(), false).finally(() =>
+// English is bundled and needs no date locale, so it renders at once; Hindi or Marathi first load their text (cached offline).
+const lang = initialLang();
+if (lang === "en") document.documentElement.lang = "en";
+void (lang === "en" ? Promise.resolve() : setLanguage(lang, false)).finally(() =>
   createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <Suspense fallback={null}>

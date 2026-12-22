@@ -1,0 +1,39 @@
+/*
+ * Devanagari faces (Hindi, Marathi), self-hosted. Same files as @fontsource's devanagari-*.css, plus the unicode-range
+ * those files leave out: without it the browser downloads them (about 230 KB) for English text too, because it tries
+ * the last-declared face of a family first. With it they download only when Devanagari text (or ₹) is on screen.
+ * The range is Google Fonts' devanagari subset, as in @fontsource's combined CSS. Noto Sans Devanagari is Android's own
+ * Devanagari font, so local() uses the phone's copy when it has one (same design, no download); the file is the fallback.
+ */
+@font-face {
+  font-family: "Baloo 2";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url("@fontsource/baloo-2/files/baloo-2-devanagari-700-normal.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09;
+}
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: local("Noto Sans Devanagari"), local("NotoSansDevanagari-Regular"), url("@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-400-normal.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
+}
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: local("Noto Sans Devanagari SemiBold"), local("NotoSansDevanagari-SemiBold"), url("@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-600-normal.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
+}
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: local("Noto Sans Devanagari Bold"), local("NotoSansDevanagari-Bold"), url("@fontsource/noto-sans-devanagari/files/noto-sans-devanagari-devanagari-700-normal.woff2") format("woff2");
+  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
+}
