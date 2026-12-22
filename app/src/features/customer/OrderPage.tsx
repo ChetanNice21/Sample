@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { whatsappUrl } from "@/features/setup/share";
 import { useCustomer } from "./context";
-import { cancelOneTimeOrder, cancelPlanChange, placeOneTimeOrder, savePlanChange, useOneTimeOrders } from "./data";
+import { cancelOneTimeOrder, cancelPlanChange, placeOneTimeOrder, savePlanChange, sendOrQueue, useOneTimeOrders } from "./data";
 import { planOn } from "./plan";
 
 const card = "flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4";
@@ -66,8 +66,8 @@ export default function OrderPage() {
     if (!current) return;
     setBusy(true);
     try {
-      await savePlanChange(v, uid, from, current, planLines);
-      toast.success(t("newPlanSaved", { date: short(from) }));
+      const r = await sendOrQueue(savePlanChange(v, uid, from, current, planLines), closedToast);
+      toast.success(r === "sent" ? t("newPlanSaved", { date: short(from) }) : t("savedOffline"));
       setPacks({});
     } catch {
       closedToast();
@@ -78,8 +78,8 @@ export default function OrderPage() {
     if (!item || !pack) return;
     setBusy(true);
     try {
-      await placeOneTimeOrder(v, uid, { date: on, itemId: item.id, packSizeId: pack.id, packs: qty });
-      toast.success(t("orderedFor", { date: short(on) }));
+      const r = await sendOrQueue(placeOneTimeOrder(v, uid, { date: on, itemId: item.id, packSizeId: pack.id, packs: qty }), closedToast);
+      toast.success(r === "sent" ? t("orderedFor", { date: short(on) }) : t("savedOffline"));
     } catch {
       closedToast();
     }

@@ -245,3 +245,36 @@ deterministic id, so retries add no writes. Totals in section 11 are unchanged.
   unless those libraries change, so a typical release costs each device about 0.1 to 0.3 MB when it next opens the app.
   Google's sign-in helper files (about 135 KB) come from Google's servers, not Hosting.
 - **Numbers and method:** docs/PERFORMANCE.md.
+
+## 19. Final numbers after Phase 3 (Step 9 review, 2026-12-22)
+
+Recounted from section 11 (Phase 2 final, backups included) plus every Phase 3 change (sections 12 to 18). Step 9 itself
+adds no reads or writes (its fixes are client-side: IST dates, offline saves, accessibility). Assumptions as in section 2;
+1 to 3 helpers per vendor; every delivery marked one by one (the worst case for change-history writes).
+
+| One vendor, 200 customers | Reads a day | Writes a day |
+|---|---|---|
+| Normal day, no backup (section 2, plus Phase 3: purchase costs on Today ~1-10, helper screens ~20) | ~7,250-8,550 | ~470 + ~200 history (`deliveryLog`, one per mark) = **~670** |
+| Daily backup (section 11; `deliveryLog` is not backed up, `itemCosts` is ~5 docs) | ~2,100 | 1 |
+| **Normal day with daily backup** | **~9,350-10,650** | **~670** |
+| Month-close day: + close (~6,400) + backup after the close (~600) | **~16,350-17,650** | **~1,270** |
+| Month-end sending (stored bills) | + ~400 | + ~200 |
+| Occasional: an import (~200 + 2-4 per 50 rows), an export (1 per doc, max 10,000), a restore preview | as shown on screen | import ≤ 4 per customer |
+
+| 5 vendors (one project) | Normal day | Month-close day | Free limit |
+|---|---|---|---|
+| Reads, daily backups | **~46,750-53,250** | ~54,000-59,500 on each day of a spread close (one vendor a day); ~82,000-89,000 if all 5 close the same day | 50,000 |
+| Reads, backups every 2nd day | ~41,500-48,000 | as above, minus ~5,000 | 50,000 |
+| Writes | **~3,350** | ~3,950 on a spread close day; ~6,350 if all 5 close the same day (+ ~1,000 sending) | 20,000 |
+| Deletes | ~0 (Drive backups are pruned in Drive, not Firestore) | ~0 | 20,000 |
+| Stored data | deliveries ~365K docs a year + change history ~365K small docs (~0.3 KB) a year: **~0.65-0.9 GiB a year** | | 1 GiB |
+| Hosting transfer | ~1 MB per new device, ~0.1-0.3 MB per device per release (section 18) | | 360 MB a day |
+
+**Verdict (final).** Unchanged for reads: **up to 3 vendors of 200 customers are comfortable** (~28K-32K a day with daily
+backups); **4 vendors** fit with month closes spread over the first days; **5 vendors are at the 50K read limit** on normal
+days with daily backups, and fit (~41.5K-48K) with backups every second day. Writes stay under 20% of the limit even with a
+history record per mark. **New in this recount: storage.** Phase 3's change history roughly doubles the document count, so
+5 vendors reach the 1 GiB stored-data limit in about 13-18 months instead of 1.5-2 years. Before that: delete history older
+than ~90 days and archive old delivery docs after a backup (both within the 20K deletes a day; LATER item "Prune change
+history and archive old deliveries"), or move to Blaze (PAID_FEATURES). Act at about 35,000 reads a day or 0.7 GiB stored
+(console > Firestore > Usage).

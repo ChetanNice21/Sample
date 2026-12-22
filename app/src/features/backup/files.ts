@@ -1,4 +1,4 @@
-import { backupCounts, tsMillis, validateBackup, type BackupFile, type Doc } from "@doordelee/shared";
+import { backupCounts, dayKey, tsMillis, validateBackup, type BackupFile, type Doc } from "@doordelee/shared";
 import { format } from "@/i18n/date";
 import i18n from "i18next";
 
@@ -77,7 +77,7 @@ export async function buildWorkbook(f: BackupFile): Promise<Blob> {
     return packs.find((p) => p.id === packId)?.label ?? str(packId);
   };
   const counts = backupCounts(f);
-  const cutoff = new Date(Date.parse(f.takenAt) - DELIVERY_DAYS * 86400_000).toISOString().slice(0, 10);
+  const cutoff = dayKey(new Date(Date.parse(f.takenAt) - DELIVERY_DAYS * 86400_000));
 
   const sheets: [string, (string | number | null)[][]][] = [
     ["About", [

@@ -93,7 +93,7 @@ export default function OfferFormPage() {
         <Input value={title} maxLength={90} placeholder={t("titleHint")} onChange={(e) => setTitle(e.target.value)} />
       </FormField>
       <FormField label={t("fMessage")}>
-        <textarea value={message} maxLength={500} rows={3} placeholder={t("messageHint")} onChange={(e) => setMessage(e.target.value)} className="min-h-24 w-full rounded-[10px] border-[1.5px] border-input bg-surface p-3.5 text-body outline-none focus-visible:border-2 focus-visible:border-ring focus-visible:outline-3 focus-visible:outline-success-bg" />
+        <textarea value={message} maxLength={500} rows={3} placeholder={t("messageHint")} onChange={(e) => setMessage(e.target.value)} className="min-h-24 w-full rounded-[10px] border-[1.5px] border-input bg-surface p-3.5 text-body outline-none focus-visible:border-2 focus-visible:border-ring focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-offset-2" />
       </FormField>
       <div className="flex flex-col gap-2 rounded-[14px] border-[1.5px] border-dashed border-border p-3">
         <p className="text-label font-semibold">{t("bannerStyle")}</p>

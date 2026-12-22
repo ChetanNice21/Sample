@@ -14,7 +14,7 @@ import { Select } from "@/components/app/SelectField";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useCustomer } from "./context";
-import { placeOneTimeOrder } from "./data";
+import { placeOneTimeOrder, sendOrQueue } from "./data";
 import { recordOrdered, recordSeen } from "./offers";
 
 const short = (d: string) => format(parseISO(d), "EEE d MMM");
@@ -54,16 +54,17 @@ export default function OfferPage() {
   const days = Array.from({ length: 14 }, (_, i) => format(addDays(parseISO(first), i), "yyyy-MM-dd")).filter((d) => d <= offer.validTill && isOpenForChanges(d, cutoff, now));
   const on = days.includes(date) ? date : (days[0] ?? "");
   const rate = item && pack && on ? rateOn(v.rates, item.id, pack.id, on) : null;
+  const closed = () => toast.error([t("ordersClosedDay"), v.profile?.phone ? t("pleaseCall") : ""].filter(Boolean).join(" "));
   const place = async () => {
     if (!item || !pack || !on) return;
     setBusy(true);
     try {
-      await placeOneTimeOrder(v, uid, { date: on, itemId: item.id, packSizeId: pack.id, packs: qty });
-      void recordOrdered(v, uid, offer.id);
+      const r = await sendOrQueue(placeOneTimeOrder(v, uid, { date: on, itemId: item.id, packSizeId: pack.id, packs: qty }), closed);
+      void recordOrdered(v, uid, offer.id).catch(() => {});
       setDone(true);
-      toast.success(t("orderedFor", { date: short(on) }));
+      toast.success(r === "sent" ? t("orderedFor", { date: short(on) }) : t("savedOffline"));
     } catch {
-      toast.error([t("ordersClosedDay"), v.profile?.phone ? t("pleaseCall") : ""].filter(Boolean).join(" "));
+      closed();
     }
     setBusy(false);
   };

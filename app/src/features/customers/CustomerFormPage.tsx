@@ -1,5 +1,5 @@
-import { parseRupees, type PlanLine, type Schedule } from "@doordelee/shared";
-import { addMonths } from "date-fns";
+import { parseRupees, recentMonths, type PlanLine, type Schedule } from "@doordelee/shared";
+import { parseISO } from "date-fns";
 import { format } from "@/i18n/date";
 import { ArrowLeft, Check, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -20,13 +20,8 @@ import { createCustomer, findAtSameAddress, updateCustomer, type CustomerRow, ty
 import { AddTabs } from "./AddTabs";
 import { PlanEditor } from "./PlanEditor";
 
-const months = () => {
-  const now = new Date();
-  return Array.from({ length: 12 }, (_, i) => {
-    const d = addMonths(now, -i);
-    return { value: format(d, "yyyy-MM"), label: format(d, "MMMM yyyy") };
-  });
-};
+// The last 12 months in India time (a device in another timezone near a month end must not shift them).
+const months = () => recentMonths(12).map((m) => ({ value: m, label: format(parseISO(`${m}-01`), "MMMM yyyy") }));
 
 /** Add customer (W5 flat version, AC_h_m house or plot version, AC_d desktop) and edit details. */
 export default function CustomerFormPage() {

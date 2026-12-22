@@ -73,7 +73,7 @@ export function WizardLayout({
                   disabled={!canJump && n !== step}
                   onClick={() => onGo(n)}
                   aria-current={state === "current" ? "step" : undefined}
-                  className="flex min-h-[46px] items-center gap-3 rounded-[10px] text-left text-body outline-none focus-visible:outline-3 focus-visible:outline-success-bg disabled:cursor-default"
+                  className="flex min-h-[46px] items-center gap-3 rounded-[10px] text-left text-body outline-none focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-offset-2 disabled:cursor-default"
                 >
                   <span
                     className={cn(

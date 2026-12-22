@@ -64,7 +64,7 @@ export function CalendarMonth({
               aria-pressed={selected === day}
               aria-label={look ? t("calendar.dayState", { date: format(parseISO(day), "d MMMM"), state: t(`status.${look.label}`) }) : t("calendar.day", { date: format(parseISO(day), "d MMMM") })}
               className={cn(
-                "flex aspect-square min-h-11 flex-col items-center justify-center rounded-[10px] border-[1.5px] text-label font-bold tabular-nums outline-none focus-visible:outline-3 focus-visible:outline-success-bg",
+                "flex aspect-square min-h-11 flex-col items-center justify-center rounded-[10px] border-[1.5px] text-label font-bold tabular-nums outline-none focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-offset-2",
                 look ? look.cls : "border-border bg-surface text-muted-foreground",
                 selected === day && "border-2 border-foreground",
               )}

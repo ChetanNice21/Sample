@@ -24,7 +24,7 @@ export function SegmentedControl<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "min-h-10 flex-1 rounded-[9px] py-1 leading-tight px-3 text-label font-semibold outline-none focus-visible:outline-3 focus-visible:outline-success-bg",
+            "min-h-11 flex-1 rounded-[9px] py-1 leading-tight px-3 text-label font-semibold outline-none focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-offset-2",
             value === o.value ? "border border-border bg-surface font-bold text-foreground" : "text-muted-foreground",
           )}
         >

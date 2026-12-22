@@ -293,3 +293,29 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **Why skipped:** needs a native speaker and a signed-in test run; (b) needs changing shared function results to keys.
 - **When:** before launch to Hindi or Marathi vendors.
 - **How:** have a speaker edit the JSON files and regenerate the table; return error codes from shared helpers and translate them in the app.
+
+## Final review (Phase 3 Step 9)
+
+### 43. Accessibility left over
+- **What:** (a) input, select and stepper borders (`--dd-border`, light #E0D7C4, dark #27402F) are about 1.3-1.6:1 against the page, under the 3:1 WCAG asks for component edges; (b) the dark-mode switch knob in the off state is 2.1:1 against its track; (c) the desktop Today table's row checkboxes are 20 px (desktop pointer use; the whole row is also a target); (d) many bottom sheets have a title but no description, and the Vaul drawer has no visible close button (Esc and drag close it); (e) a screen-reader check (TalkBack, VoiceOver) was not run.
+- **Why skipped:** (a) and (b) change the design's look (design wins for looks): a darker field border is a design decision; (c)-(d) are low impact; (e) needs real devices.
+- **When:** before public launch, or when the design is next revised.
+- **How:** (a) add a `--dd-input-border` token of at least 3:1 (light about #8A8472, dark about #4E6A57) and use it on fields only; (b) darker off-track in dark; (c) wrap the checkbox in a 44 px label; (d) pass a description or `aria-describedby={undefined}`; (e) one pass with TalkBack on Android.
+
+### 44. Owner screens that wait for the server
+- **What:** a few owner saves wait for the server on purpose so a refusal is seen (holidays, helpers and routes, import, setup wizard steps, rates, costs). Offline, their button spins until the connection is back (nothing is lost: the write is queued). Marking, payments, claims, credits and adjustments do not wait and work offline.
+- **Why skipped:** these are rare settings changes, usually made online; waiting shows a rules refusal at once.
+- **When:** if owners report a stuck button while offline.
+- **How:** the customer screens' `sendOrQueue` pattern (app/src/lib/offline-write.ts): when offline, do not wait, show "saved on your phone", report a later refusal as a toast.
+
+### 45. Prune change history and archive old deliveries (storage)
+- **What:** the change history (`deliveryLog`, one small doc per mark since Phase 3 Step 2) about doubles the number of documents. At 5 vendors of 200 customers the 1 GiB stored-data limit is reached in about 13-18 months (FREE_PLAN_BUDGET section 19).
+- **Why skipped:** nothing is near the limit yet; deleting needs a backup first and a clear retention choice.
+- **When:** at about 0.7 GiB stored (console > Firestore > Usage), or before a 5th vendor.
+- **How:** an owner action "Clean up old records" after a successful Drive backup: delete `deliveryLog` older than 90 days and delivery docs of closed months older than 13 months (their bills are stored), 400 deletes a batch, at most a few thousand a day (20K deletes free). Blaze removes the 1 GiB cap at a small cost (PAID_FEATURES section C).
+
+### 46. Checks that need CI or real accounts
+- **What:** (a) the rules tests (tests/rules, including Step 9's "what nobody may do") have never run: no Java here, and they run in GitHub Actions only after a push; (b) the offers query `startsAt <= now` against the rule `resource.data.startsAt <= request.time` with a device clock ahead (the app retries further back); (c) offline: install, go offline, cold start, mark, come back online, on a real Android phone; (d) the service worker update prompt across a real release; (e) a month close, restore and Drive backup on a real vendor account.
+- **Why skipped:** needs CI, a real Firebase project session or real phones.
+- **When:** the "STOP HERE AND TEST" round (PROGRESS section 3).
+- **How:** push to GitHub so `.github/workflows/rules-tests.yml` runs; follow RUNBOOK on real phones.

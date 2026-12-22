@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Check, CircleMinus, CircleX, Clock } from "lucide-react";
-import { animate, motion, useMotionValue, type PanInfo } from "motion/react";
-import { useRef, useState, type ReactNode } from "react";
+import { animate, motion, useMotionValue, useReducedMotion, type PanInfo } from "motion/react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { QtyText } from "./QtyText";
 import type { StatusTone } from "./status";
@@ -27,7 +27,8 @@ const CIRCLE_CLS: Record<StatusTone, string> = {
 
 /**
  * One delivery row (64 high, 10×16). Tap = primary action, swipe left reveals the 84 px
- * "Not delivered" strip, long-press opens the exception sheet.
+ * "Not delivered" strip, long-press opens the exception sheet. Keyboard: Enter/Space = tap, ArrowLeft opens the strip
+ * and focuses it (ArrowRight or Escape closes it), Shift+F10 or the context-menu key = long-press.
  */
 export function DeliveryCard({
   name,
@@ -60,10 +61,28 @@ export function DeliveryCard({
   const [open, setOpen] = useState(!!revealedProp);
   const timer = useRef<number | null>(null);
   const longPressed = useRef(false);
+  const strip = useRef<HTMLButtonElement>(null);
+  const row = useRef<HTMLButtonElement>(null);
+  const reduceMotion = useReducedMotion();
 
   const settle = (to: number) => {
     setOpen(to !== 0);
-    animate(x, to, { type: "spring", stiffness: 500, damping: 40 });
+    if (reduceMotion) x.set(to);
+    else animate(x, to, { type: "spring", stiffness: 500, damping: 40 });
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (onLongPress && (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) {
+      e.preventDefault();
+      onLongPress();
+    } else if (onNotDelivered && e.key === "ArrowLeft" && !open) {
+      e.preventDefault();
+      settle(-REVEAL);
+      window.setTimeout(() => strip.current?.focus(), 0);
+    } else if (open && (e.key === "ArrowRight" || e.key === "Escape")) {
+      e.preventDefault();
+      settle(0);
+      row.current?.focus();
+    }
   };
   const onDragEnd = (_: unknown, info: PanInfo) => settle(info.offset.x < -REVEAL / 2 ? -REVEAL : 0);
   const startPress = () => {
@@ -82,8 +101,10 @@ export function DeliveryCard({
     <div className={cn("relative overflow-hidden border-b border-border bg-surface last:border-b-0", className)}>
       {onNotDelivered && (
         <button
+          ref={strip}
           type="button"
           tabIndex={open ? 0 : -1}
+          onKeyDown={onKeyDown}
           onClick={() => {
             settle(0);
             onNotDelivered();
@@ -95,8 +116,11 @@ export function DeliveryCard({
         </button>
       )}
       <motion.button
+        ref={row}
         type="button"
         style={{ x }}
+        onKeyDown={onKeyDown}
+        aria-keyshortcuts={[onNotDelivered ? "ArrowLeft" : "", onLongPress ? "Shift+F10" : ""].filter(Boolean).join(" ") || undefined}
         drag={onNotDelivered ? "x" : false}
         dragConstraints={{ left: -REVEAL, right: 0 }}
         dragElastic={0.05}

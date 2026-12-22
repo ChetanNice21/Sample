@@ -39,23 +39,29 @@ export interface DayProfit {
 
 type Line = { itemId: string; itemName: string; packSizeId: string; unit?: string; packs: number; qty: number; delivered?: number | null };
 
-/** Cost of one delivered line, whole paise; null when the item has no cost (or the cost is for another pack). */
-export function lineCost(l: Line, cost: CostLike | undefined): Paise | null {
+/** Unrounded cost of one line (paise, may have fractions): summed per item, then rounded once. */
+function rawLineCost(l: Line, cost: CostLike | undefined): number | null {
   if (!cost) return null;
   if (cost.per === "pack") {
     if (cost.packSizeId && cost.packSizeId !== l.packSizeId) return null;
-    return Math.round(cost.amount * deliveredPacks({ packs: l.packs, qty: l.qty, delivered: l.delivered ?? null }));
+    return cost.amount * deliveredPacks({ packs: l.packs, qty: l.qty, delivered: l.delivered ?? null });
   }
   // Per unit: price of the quantity actually delivered (a partial delivery counts for what was delivered).
   const qty = l.delivered != null ? l.delivered : l.qty;
-  return Math.round(cost.amount * qty);
+  return cost.amount * qty;
+}
+
+/** Cost of one delivered line, whole paise; null when the item has no cost (or the cost is for another pack). */
+export function lineCost(l: Line, cost: CostLike | undefined): Paise | null {
+  const c = rawLineCost(l, cost);
+  return c == null ? null : Math.round(c);
 }
 
 /**
  * Estimated profit of one day = revenue minus the cost of the delivered quantities. Only delivered days count; a
  * partial delivery counts for what was delivered, a one-time order (extra) counts like a line, and lines with no
- * rate or no cost are left out (revenue of the latter is returned as `uncostedPaise`). Whole paise: each line's cost
- * is rounded once, revenue is rounded per item, so the parts always add up to the totals.
+ * rate or no cost are left out (revenue of the latter is returned as `uncostedPaise`). Whole paise: cost and revenue
+ * are summed unrounded per item and rounded once there (no per-line drift), so the parts always add up to the totals.
  */
 export function dayProfit(rows: Pick<Delivery, "date" | "status" | "lines" | "extras">[], rates: RateLike[], costs: CostLike[]): DayProfit {
   const byCost = new Map(costs.map((c) => [c.itemId, c]));
@@ -64,7 +70,7 @@ export function dayProfit(rows: Pick<Delivery, "date" | "status" | "lines" | "ex
   const add = (l: Line, rate: Paise | null, packs: number) => {
     if (rate == null) return; // no selling rate: not in revenue, so not in profit either
     const earned = rate * packs;
-    const c = lineCost(l, byCost.get(l.itemId));
+    const c = rawLineCost(l, byCost.get(l.itemId));
     if (c == null) {
       uncosted += earned;
       return;
@@ -80,7 +86,7 @@ export function dayProfit(rows: Pick<Delivery, "date" | "status" | "lines" | "ex
     // A one-time order or extra item is delivered in full with the day.
     for (const e of r.extras ?? []) add({ ...e, delivered: null }, rateOn(rates, e.itemId, e.packSizeId, r.date), e.packs);
   }
-  const byItem = [...items.entries()].map(([itemId, v]) => ({ itemId, name: v.name, earnedPaise: Math.round(v.earned), costPaise: v.cost }));
+  const byItem = [...items.entries()].map(([itemId, v]) => ({ itemId, name: v.name, earnedPaise: Math.round(v.earned), costPaise: Math.round(v.cost) }));
   return {
     earnedPaise: byItem.reduce((n, i) => n + i.earnedPaise, 0),
     costPaise: byItem.reduce((n, i) => n + i.costPaise, 0),

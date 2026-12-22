@@ -88,7 +88,7 @@ export default function StaffStep({ data, patch, register }: StepProps) {
                 data.areas.map((a) => {
                   const on = inv.areaIds.includes(a.id);
                   return (
-                    <label key={a.id} className="flex min-h-11 cursor-pointer items-center gap-3 has-focus-visible:outline-3 has-focus-visible:outline-success-bg">
+                    <label key={a.id} className="flex min-h-11 cursor-pointer items-center gap-3 has-focus-visible:outline-3 has-focus-visible:outline-ring has-focus-visible:outline-offset-2">
                       <input type="checkbox" checked={on} onChange={() => toggleArea(inv.id, a.id)} className="peer sr-only" />
                       <span className={cn("grid size-6 place-items-center rounded-[6px] border-2", on ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground")}>
                         {on && <Check className="size-4" strokeWidth={3} aria-hidden />}

@@ -243,6 +243,7 @@
   "pauseFailed": "Could not pause {{names}}. Its cutoff may have passed.",
   "pauseSaved": "Pause saved",
   "pauseSavedOffline": "Pause saved on your phone. It will reach the vendor when you are online.",
+  "savedOffline": "Saved on your phone. It will reach the vendor when you are online.",
   "pauseTitle": "Pause delivery",
   "pauseSub": "Going away? Deliveries resume on their own.",
   "from": "From",

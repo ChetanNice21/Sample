@@ -19,6 +19,7 @@ export function Chip({
   children: ReactNode;
   disabled?: boolean;
   ariaLabel?: string;
+  /** Narrower padding (same 44 px height). */
   small?: boolean;
   /** Selected = solid primary fill (the Today filter pills). */
   solid?: boolean;
@@ -31,8 +32,8 @@ export function Chip({
       aria-pressed={dashed ? undefined : !!selected}
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border-[1.5px] px-4 text-label font-semibold transition-colors outline-none focus-visible:outline-3 focus-visible:outline-success-bg disabled:opacity-45",
-        small ? "h-10" : "h-11",
+        "inline-flex items-center gap-1.5 rounded-full border-[1.5px] text-label font-semibold transition-colors outline-none focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-offset-2 disabled:opacity-45",
+        small ? "h-11 px-3" : "h-11 px-4", // 44 px tall either way (touch target); small is only narrower
         dashed
           ? "border-dashed border-primary text-primary"
           : selected

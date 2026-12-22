@@ -1,5 +1,4 @@
-import { backupCounts, RESTORE_WRITES_PER_DAY, type BackupFile } from "@doordelee/shared";
-import { differenceInCalendarDays } from "date-fns";
+import { backupCounts, calendarDaysBetween, RESTORE_WRITES_PER_DAY, type BackupFile } from "@doordelee/shared";
 import { format } from "@/i18n/date";
 import { ArrowLeft, Cloud, CloudUpload, Download, FileText, History, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -195,7 +194,7 @@ export default function BackupPage() {
 
   // ---------- Pieces ----------
   const stale = backupStale(base);
-  const days = base.backup.lastAt ? differenceInCalendarDays(new Date(), base.backup.lastAt) : null;
+  const days = base.backup.lastAt ? calendarDaysBetween(base.backup.lastAt, new Date()) : null;
   const warning = stale && !base.demo && (
     <NoticeBanner>
       {base.backup.lastAt ? t("stale", { when: when(base.backup.lastAt), count: days ?? 0 }) : t("noBackupWarn")}
@@ -291,7 +290,7 @@ export default function BackupPage() {
 
   const tagOf = (b: BackupListItem) => {
     if (b.kind === "safety") return t("tag.safety");
-    if (differenceInCalendarDays(new Date(), new Date(b.takenAt)) > 30) return t("tag.monthly");
+    if (calendarDaysBetween(new Date(b.takenAt), new Date()) > 30) return t("tag.monthly");
     return b.kind === "auto" ? t("tag.auto") : t("tag.manual");
   };
   const listCard = (

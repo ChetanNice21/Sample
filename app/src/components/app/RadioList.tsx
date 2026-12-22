@@ -19,7 +19,7 @@ export function RadioList<T extends string>({
       {options.map((o) => (
         <label
           key={o.value}
-          className="flex min-h-13 cursor-pointer items-center gap-3 border-b border-border text-body font-semibold last:border-b-0 has-focus-visible:outline-3 has-focus-visible:outline-success-bg"
+          className="flex min-h-13 cursor-pointer items-center gap-3 border-b border-border text-body font-semibold last:border-b-0 has-focus-visible:outline-3 has-focus-visible:outline-ring has-focus-visible:outline-offset-2"
         >
           <input
             type="radio"

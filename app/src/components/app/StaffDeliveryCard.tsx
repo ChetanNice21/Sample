@@ -54,7 +54,7 @@ export function StaffDeliveryCard({
         {status === "pending" && readOnly ? (
           <span className="size-12 shrink-0 rounded-full border-2 border-border" aria-hidden />
         ) : status === "pending" ? (
-          <button type="button" onClick={onDeliver} aria-label={t("staffCard.markDelivered", { name })} className="size-12 shrink-0 rounded-full border-2 border-muted-foreground outline-none focus-visible:outline-3 focus-visible:outline-success-bg" />
+          <button type="button" onClick={onDeliver} aria-label={t("staffCard.markDelivered", { name })} className="size-12 shrink-0 rounded-full border-2 border-muted-foreground outline-none focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-offset-2" />
         ) : (
           <span className={cn("grid size-12 shrink-0 place-items-center rounded-full text-white", status === "delivered" ? "bg-primary" : "bg-danger")}>
             {status === "delivered" ? <Check className="size-6" strokeWidth={3} aria-hidden /> : <X className="size-6" strokeWidth={3} aria-hidden />}

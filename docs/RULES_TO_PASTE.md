@@ -1,15 +1,18 @@
-# Rules and indexes to paste (final list after Phase 2)
+# Rules and indexes to paste (final list, Phase 3 Step 9)
 
-One clean list for the Firebase console. **Last changed: Phase 3 Step 5 (customer createdAt and source set once; see the Phase 3 table)**; earlier: Phase 3 Step 3 (itemCosts rule); earlier: Phase 2 follow-up (offer audience "customers", max 200 ids; earlier: Step 8 credit-the-day freeze). This replaces the
-step-by-step running list (Phase 2 Steps 1-7); git history has it.
+One clean list for the Firebase console, in paste order. **Final check: Phase 3 Step 9 (2026-12-22) made no rules or
+index change** (it added negative rules tests only). Last rules change: Phase 3 Step 5 (customer `createdAt` and
+`source` set once). If you pasted after Phase 3 Step 5, there is nothing new to paste; otherwise do steps 1 to 4 once.
 
-`firestore.rules` and `firestore.indexes.json` in git are the source of truth. The full copy at the end of this file is from before Phase 3 Step 2 (it lacks the deliveryLog, takeover, itemCosts and Step 5 customer changes); if they ever differ, paste the file. No Firebase CLI login is used: everything is pasted or clicked.
+`firestore.rules` and `firestore.indexes.json` in git are the source of truth. The full copy at the end of this file is
+the current `firestore.rules` (Phase 3 Step 9); if they ever differ, paste the file. No Firebase CLI login is used:
+everything is pasted or clicked. The step-by-step history is in the two tables below and in git.
 
 ## Do this, in order
 
 1. **Rules:** Firebase console > Firestore Database > Rules. Select all, paste the whole block in section "The full
    rules" below (or the whole `firestore.rules` file), click **Publish**. This one paste covers every unpasted change
-   (Prompt 2 Steps 3, 5, 5 review and 6, and Phase 2 Steps 2, 3, 5, 6 and 8).
+   (Prompt 2 Steps 3, 5, 5 review and 6, Phase 2 Steps 2, 3, 5, 6 and 8, and Phase 3 Steps 2, 3 and 5).
 2. **Composite indexes:** Firestore Database > Indexes > Composite > Create index. One at a time, exactly as listed:
 
    | # | Collection ID | Query scope | Fields (in this order) | Needed by | Required? |
@@ -47,7 +50,17 @@ step-by-step running list (Phase 2 Steps 1-7); git history has it.
   month); a claim payment `pay_{claimId}` with the confirmed claim; a complaint credit `credit_{id}` with the resolved
   complaint **and with the day's delivery, which must be marked delivered and is then frozen** (Step 8, LATER 36c).
   The only later change allowed on ledger and bills: the one-time `customerUid` stamp (and `sentAt` on bills).
+- **Change history (`deliveryLog`):** append-only, written in the mark's batch by the person who marked; owner-read only.
+- **Purchase costs (`itemCosts`):** owner only, checked shape; never staff, customers or other vendors.
+- **Helpers:** a route takeover (`members/{uid}.takeoverDate`) stops that helper's marks for that day only. Per-helper
+  invites are single-use `joinCodes` closed in the owner's approval batch.
+- **Join:** a join request needs an active, unexpired code of the right kind and business; the requester cannot edit it,
+  the owner decides once, an approved request cannot be withdrawn.
+- **Import:** customers' `createdAt` and `source` never change after creation, so an import (or any whole-doc
+  overwrite) can never replace an existing customer.
 - **Sample data:** only a `demo: true` business can be deleted (with everything under it).
+- **Not enforced by the rules (by design):** an offer's audience (societies or selected customers) is applied by the
+  customer app; any linked customer of that vendor could read a started offer. Offers hold no private data.
 - **Backup and restore** need no extra rules: backups only read; restore writes only what the rules above allow.
 
 ## Phase 2 changes in one table (for reference)
@@ -64,7 +77,7 @@ step-by-step running list (Phase 2 Steps 1-7); git history has it.
 | Follow-up Offers | Offer `audience.kind` is `all`, `areas` or `customers` (was `items`); a `customers` audience needs a `customerIds` list of at most 200 | None |
 | 8 Review | Credit the day needs the delivery marked delivered and stamped `creditId` in the same batch; a credited delivery's status, lines and extras are frozen for owner and staff | None (the customer deliveries query now orders `date` descending to match index #1 exactly) |
 
-## Phase 3 changes (append below, keep order)
+## Phase 3 changes (for reference)
 
 | Step | Rules | Indexes |
 |---|---|---|
@@ -73,8 +86,14 @@ step-by-step running list (Phase 2 Steps 1-7); git history has it.
 | 3 One-time orders and profit | **Paste the whole `firestore.rules` again** (one change). `itemCosts` (optional purchase cost per item) is no longer in the generic owner-managed list; it has its own rule: the owner only may create, update or delete, the doc id must equal `itemId`, keys limited to `businessId, itemId, per ("unit" or "pack"), amount (whole paise, 1 to 100,000,000), packSizeId, updatedAt`. Reads: owner only (the existing owner read rule); staff, customers and other vendors never. Why: costs are private and the shape is checked so a bad write cannot break the profit figures. The profit figures themselves sit in `dailySummaries` (already owner-only). One-time orders need **no rules change** (the existing rule already checks own record, id, 1-20 packs and the cutoff). | None |
 | 4 Import and export | None | None |
 | 5 Import review | **Paste the whole `firestore.rules` again** (one change). In the owner-managed collections rule, a new function `customerKeysKept(coll)`: an update of an existing `customers` doc may not change `createdAt` or `source` (creates are unchanged; other collections unchanged). Why: the import is create-only, but the rules let the owner write any customer doc, so a second device or tab importing the same rows could overwrite a customer (wiping its dues cache, edits and link). Every whole-doc overwrite carries a new `createdAt`, so it is now refused; ordinary edits (details, dues cache increments, link, remove, restore of the same doc) never touch these two fields. The app retries a refused import batch once after looking the ids up again. Rules tests: "import is create-only" (CI only). | None |
+| 6 Hindi and Marathi | None (`users/{uid}.lang` is covered by the existing own-profile rule) | None |
+| 7 Design polish | None | None |
+| 8 Performance | None | None |
+| 9 Final review | **None** (rules checked against every test; added negative tests "Phase 3 Step 9: what nobody may do": staff writes and reads, customers deciding money, join request edits, unpaired payments and credits, another vendor and the Phase 3 collections; CI only) | None (every query checked: single-field ranges or indexes #1 and #2) |
 
 ## The full rules
+
+Current `firestore.rules` (Phase 3 Step 9). Select all inside the block, paste into Firestore > Rules, Publish.
 
 ```
 rules_version = '2';
@@ -202,11 +221,31 @@ service cloud.firestore {
 
       // Plain owner-managed collections.
       function ownerManaged(coll) {
-        return coll in ['items', 'itemCosts', 'areas', 'customers', 'plans', 'orderChanges', 'pauses', 'holidays', 'dailySummaries'];
+        return coll in ['items', 'areas', 'customers', 'plans', 'orderChanges', 'pauses', 'holidays', 'dailySummaries'];
+      }
+      // A customer's createdAt and source are set once, when the customer is created. Every edit (details, dues cache,
+      // link, remove, restore of the same doc) leaves them alone, so a whole-doc overwrite of an existing customer
+      // (an import or a new-customer save racing on another device) carries a new createdAt and is refused.
+      function customerKeysKept(coll) {
+        return coll != 'customers' || resource == null || !changed().hasAny(['createdAt', 'source']);
       }
       match /{coll}/{docId} {
-        allow create, update: if ownerManaged(coll) && isOwner(bid) && inBusiness(bid);
+        allow create, update: if ownerManaged(coll) && isOwner(bid) && inBusiness(bid) && customerKeysKept(coll);
         allow delete: if ownerManaged(coll) && isOwner(bid);
+      }
+
+      // Purchase cost per item (optional, for the profit estimate). Owner only: readable by no one else (the owner's
+      // read comes from the path=** rule above), never by staff or customers. Shape and size are checked.
+      match /itemCosts/{itemId} {
+        function costOk(d) {
+          return d.keys().hasOnly(['businessId', 'itemId', 'per', 'amount', 'packSizeId', 'updatedAt'])
+            && d.businessId == bid && d.itemId == itemId
+            && d.per in ['unit', 'pack']
+            && d.amount is int && d.amount > 0 && d.amount <= 100000000
+            && (d.get('packSizeId', null) == null || d.packSizeId is string);
+        }
+        allow create, update: if isOwner(bid) && costOk(request.resource.data);
+        allow delete: if isOwner(bid);
       }
 
       match /public/{docId} {
@@ -318,6 +357,8 @@ service cloud.firestore {
         allow update: if isStaff(bid)
           && resource.data.areaId in staffAreas(bid)
           && resource.data.get('creditId', null) == null
+          // The owner took this helper's route over for that day (members/{uid}.takeoverDate): the helper's marks stop.
+          && get(memberPath(bid)).data.get('takeoverDate', '') != resource.data.date
           && changed().hasOnly(['status', 'reason', 'note', 'markedBy', 'markedAt'])
           && request.resource.data.status in ['delivered', 'notDelivered', 'pending']
           && request.resource.data.markedBy == me()
@@ -326,6 +367,38 @@ service cloud.firestore {
           && sameIstDay(resource.data.date, request.resource.data.markedAt)
           && markOk(request.resource.data)
           && (resource.data.status == 'pending' || resource.data.markedBy == me());
+      }
+
+      // ---------- Change history: one small append-only record per change (Phase 3 Step 2) ----------
+      // Written in the same batch as the change by the person who made it; only the owner reads it (members never do).
+      match /deliveryLog/{id} {
+        function logOk(d) {
+          return d.keys().hasOnly(['businessId', 'date', 'kind', 'by', 'byName', 'role', 'at', 'deliveryId', 'customerName',
+                 'spot', 'areaId', 'status', 'reason', 'note', 'count', 'helperName'])
+            && d.keys().hasAll(['businessId', 'date', 'kind', 'by', 'byName', 'role', 'at'])
+            && d.businessId == bid && d.by == me() && notFuture(d.at)
+            && d.date is string && d.date.size() == 10
+            && d.byName is string && d.byName.size() <= 60
+            && d.kind in ['mark', 'bulk', 'edit', 'takeover', 'giveback']
+            && d.get('status', 'pending') in ['pending', 'delivered', 'notDelivered']
+            && (d.get('deliveryId', null) == null || (d.deliveryId is string && d.deliveryId.size() <= 80))
+            && (d.get('customerName', null) == null || (d.customerName is string && d.customerName.size() <= 80))
+            && (d.get('spot', null) == null || (d.spot is string && d.spot.size() <= 40))
+            && (d.get('helperName', null) == null || (d.helperName is string && d.helperName.size() <= 60))
+            && markOk(d)
+            && (d.get('count', 0) is int && d.get('count', 0) <= 1000);
+        }
+        // Same limits as a delivery mark on reason and note.
+        function markOk(d) {
+          return (d.get('reason', null) == null || d.reason in ['Door locked', 'Customer said no', 'Out of stock', 'Other'])
+            && (d.get('note', null) == null || (d.note is string && d.note.size() <= 300));
+        }
+        allow create: if isOwner(bid) && request.resource.data.role == 'owner' && logOk(request.resource.data);
+        allow create: if isStaff(bid) && request.resource.data.role == 'staff'
+          && request.resource.data.kind == 'mark'
+          && request.resource.data.get('areaId', '') in staffAreas(bid)
+          && logOk(request.resource.data);
+        allow update, delete: if false;
       }
 
       // ---------- Customer changes: tomorrow's order, skips and pauses (Phase 1: the cutoff lives here) ----------

@@ -1,6 +1,6 @@
-import { allocateDues, dueFields, parseRupees, type Customer, type DuesCache, type Plan, type PlanLine, type Schedule } from "@doordelee/shared";
+import { allocateDues, dueFields, parseRupees, recentMonths, type Customer, type DuesCache, type Plan, type PlanLine, type Schedule } from "@doordelee/shared";
 import { periodLabel as monthLabel } from "@/i18n/format";
-import { addMonths } from "date-fns";
+import { parseISO } from "date-fns";
 import { format } from "@/i18n/date";
 import { doc, getDoc } from "firebase/firestore";
 import { ArrowLeft, Pencil, Phone, Plus, Receipt, Send, Trash2 } from "lucide-react";
@@ -65,7 +65,7 @@ export default function CustomerDetailPage() {
   const unpaid = allocateDues(ledger, "9999-99").rows;
   const periodLabel = (p: string) => (p === "before" ? t("beforeUsing") : monthLabel(p));
   const entryText = (e: LedgerEntry) => {
-    if (e.type === "payment") return `${t("entryPayment")} · ${e.paidOn ? format(new Date(e.paidOn), "d MMM yyyy") : periodLabel(e.period)}${e.method ? ` · ${e.method === "upi" ? "UPI" : e.method === "cash" ? t("methodCash") : t("methodOther")}` : ""}`;
+    if (e.type === "payment") return `${t("entryPayment")} · ${e.paidOn ? format(parseISO(e.paidOn), "d MMM yyyy") : periodLabel(e.period)}${e.method ? ` · ${e.method === "upi" ? "UPI" : e.method === "cash" ? t("methodCash") : t("methodOther")}` : ""}`;
     if (e.type === "adjustment") return `${e.amountPaise < 0 ? t("discount") : t("extraCharge")} · ${periodLabel(e.period)}`;
     const key = ENTRY_KEY[e.type as keyof typeof ENTRY_KEY];
     return `${key ? t(key) : e.type} · ${periodLabel(e.period)}`;
@@ -90,7 +90,7 @@ export default function CustomerDetailPage() {
             <div className="min-w-0">
               <h2 className="font-display text-group">{t("defaultOrder")}</h2>
               <p className="text-body">{plan ? describePlan(base.items, plan.items, plan.schedule) : t("noDefaultOrderYet")}</p>
-              {plan && <p className="text-caption text-muted-foreground">{t("fromDate", { date: format(new Date(plan.effectiveFrom), "d MMM yyyy") })}</p>}
+              {plan && <p className="text-caption text-muted-foreground">{t("fromDate", { date: format(parseISO(plan.effectiveFrom), "d MMM yyyy") })}</p>}
             </div>
             <Button size="sm" variant="outline" onClick={() => setSheet("plan")}><Pencil aria-hidden /> {t("changePlan")}</Button>
           </div>
@@ -212,10 +212,7 @@ function DueForm({ onSave }: { onSave: (kind: DueKind, d: { amountPaise: number;
   const [period, setPeriod] = useState("before");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
-  const months = Array.from({ length: 12 }, (_, i) => {
-    const d = addMonths(new Date(), -i);
-    return { value: format(d, "yyyy-MM"), label: format(d, "MMMM yyyy") };
-  });
+  const months = recentMonths(12).map((m) => ({ value: m, label: format(parseISO(`${m}-01`), "MMMM yyyy") }));
   const pickKind = (k: DueKind) => {
     setKind(k);
     if (k !== "due" && period === "before") setPeriod(months[0]!.value);

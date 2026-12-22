@@ -1176,3 +1176,94 @@ describe("import is create-only (Phase 3 Step 5 review)", () => {
     await assertFails(setDoc(doc(db(OWNER2), "businesses/b1/customers/imp_a1~~105"), imported({ flat: "105", businessId: "b2" })));
   });
 });
+
+// Phase 3 Step 9 (final review): negative tests for gaps found when checking every rule against its tests.
+describe("Phase 3 Step 9: what nobody may do", () => {
+  const asAdmin = (fn: (s: Firestore) => Promise<unknown>) => env.withSecurityRulesDisabled(async (ctx) => void (await fn(ctx.firestore() as unknown as Firestore)));
+  beforeEach(() => asAdmin(async (s) => {
+    await setDoc(doc(s, "businesses/b1/deliveryLog/l1"), { businessId: "b1", date: TODAY, kind: "mark", by: STAFF, byName: "Ramesh", role: "staff", at: now(), areaId: "a1", status: "delivered" });
+    await setDoc(doc(s, "businesses/b1/offers/o1"), { businessId: "b1", title: "Chhas", message: "", color: "amber", icon: "tag", startsAt: Timestamp.fromMillis(Date.now() - HOUR), validTill: TODAY, audience: { kind: "all" }, reach: 1 });
+    await setDoc(doc(s, "businesses/b2/offers/z1"), { businessId: "b2", title: "Ghee", message: "", color: "green", icon: "gift", startsAt: Timestamp.fromMillis(Date.now() - HOUR), validTill: TODAY, audience: { kind: "all" }, reach: 1 });
+    await setDoc(doc(s, "businesses/b1/joinRequests/someone"), { businessId: "b1", uid: "someone", code: "482913", kind: "customer", customerId: null, name: "Someone", status: "pending" });
+  }));
+
+  it("staff never create, delete or reprice a delivery, and never read money, requests, summaries, offers or history", async () => {
+    const s = db(STAFF);
+    await assertFails(setDoc(doc(s, `businesses/b1/deliveries/${TODAY}_c9`), { businessId: "b1", date: TODAY, customerId: "c9", areaId: "a1", status: "pending" }));
+    await assertFails(deleteDoc(doc(s, "businesses/b1/deliveries/d1")));
+    await assertFails(updateDoc(doc(s, "businesses/b1/deliveries/d1"), { lines: [] }));
+    await assertFails(updateDoc(doc(s, "businesses/b1/deliveries/d1"), { customerUid: STAFF }));
+    await assertFails(updateDoc(doc(s, "businesses/b1/deliveries/d2"), { status: "delivered", markedBy: STAFF, markedAt: now() })); // area a2 is not theirs
+    await assertFails(setDoc(doc(s, "businesses/b1/ledger/x1"), { businessId: "b1", customerId: "c1", type: "payment", amountPaise: -100, period: TODAY.slice(0, 7), createdBy: STAFF }));
+    await assertFails(setDoc(doc(s, "businesses/b1/itemCosts/milk"), { businessId: "b1", itemId: "milk", per: "unit", amount: 1 }));
+    await assertFails(setDoc(doc(s, "businesses/b1/offers/s1"), { businessId: "b1", title: "x", message: "", color: "amber", icon: "tag", startsAt: now(), validTill: TODAY, audience: { kind: "all" }, reach: 0 }));
+    await assertFails(getDoc(doc(s, "businesses/b1/paymentClaims/p1")));
+    await assertFails(getDoc(doc(s, "businesses/b1/joinRequests/someone")));
+    await assertFails(getDoc(doc(s, "businesses/b1/dailySummaries/2026-12-22")));
+    await assertFails(getDoc(doc(s, "businesses/b1/offers/o1")));
+    await assertFails(getDoc(doc(s, "businesses/b1/deliveryLog/l1")));
+    await assertFails(getDoc(doc(s, "businesses/b1")));
+  });
+
+  it("customers never decide their own money, deliveries or complaints, and never see other records", async () => {
+    const c = db(CUST);
+    await assertFails(updateDoc(doc(c, "businesses/b1/paymentClaims/p1"), { status: "confirmed", confirmedPaise: 180000, ledgerEntryId: "pay_p1", decidedBy: CUST }));
+    await assertFails(setDoc(doc(c, "businesses/b1/ledger/pay_p1"), { businessId: "b1", customerId: "c1", customerUid: CUST, type: "payment", amountPaise: -180000, period: TODAY.slice(0, 7), claimId: "p1", createdBy: CUST }));
+    await assertFails(setDoc(doc(c, "businesses/b1/bills/c1_2026-12"), { businessId: "b1", customerId: "c1", customerUid: CUST, month: "2026-12", charges: 100, ledgerEntryId: "bill_c1_2026-12" }));
+    await assertFails(updateDoc(doc(c, "businesses/b1/customers/c1"), { duePaise: 0 }));
+    await assertFails(updateDoc(doc(c, "businesses/b1/deliveries/d1"), { status: "delivered" }));
+    await assertFails(setDoc(doc(c, "businesses/b1/offers/o1"), { businessId: "b1", title: "Free milk", message: "", color: "amber", icon: "tag", startsAt: now(), validTill: TODAY, audience: { kind: "all" }, reach: 0 }));
+    await assertFails(getDoc(doc(c, "businesses/b1/customers/c2")));
+    await assertFails(getDoc(doc(c, "businesses/b1/deliveryLog/l1")));
+    await assertFails(getDoc(doc(c, "businesses/b1/joinRequests/someone")));
+    await assertFails(getDoc(doc(c, "businesses/b2/offers/z1"))); // started, but a vendor they are not linked to
+    await assertSucceeds(getDoc(doc(c, "businesses/b1/offers/o1")));
+    // An offer view only for their own customer record.
+    await assertFails(setDoc(doc(c, "businesses/b1/offers/o1/views/c2"), { businessId: "b1", offerId: "o1", customerId: "c2", customerUid: CUST, ordered: false, seenAt: serverTimestamp() }));
+  });
+
+  it("a join requester cannot approve, edit or re-point their request; the owner decides once; an approved one stays", async () => {
+    const req = (uid: string) => ({ businessId: "b1", uid, code: "482913", kind: "customer", customerId: null, name: "New Customer", areaId: "a1", wingId: null, flat: "B-1", houseNo: null, status: "pending", createdAt: serverTimestamp() });
+    const j = db("joiner");
+    await assertSucceeds(setDoc(doc(j, "businesses/b1/joinRequests/joiner"), req("joiner")));
+    await assertFails(updateDoc(doc(j, "businesses/b1/joinRequests/joiner"), { status: "approved" }));
+    await assertFails(updateDoc(doc(j, "businesses/b1/joinRequests/joiner"), { customerId: "c1" }));
+    await assertFails(setDoc(doc(j, "businesses/b1/joinRequests/joiner"), { ...req("joiner"), customerId: "c1" }));
+    await assertFails(setDoc(doc(j, "businesses/b1/joinRequests/other"), req("other"))); // only under their own uid
+    const o = db(OWNER);
+    await assertSucceeds(updateDoc(doc(o, "businesses/b1/joinRequests/joiner"), { status: "rejected", decidedBy: OWNER, decidedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(o, "businesses/b1/joinRequests/joiner"), { status: "approved", decidedBy: OWNER })); // decided once
+    await assertSucceeds(deleteDoc(doc(j, "businesses/b1/joinRequests/joiner"))); // withdraw a rejected one, ask again
+    const j2 = db("joiner2");
+    await assertSucceeds(setDoc(doc(j2, "businesses/b1/joinRequests/joiner2"), req("joiner2")));
+    await assertFails(updateDoc(doc(db(OWNER2), "businesses/b1/joinRequests/joiner2"), { status: "approved", decidedBy: OWNER2 }));
+    await assertSucceeds(updateDoc(doc(o, "businesses/b1/joinRequests/joiner2"), { status: "approved", customerId: "c1", decidedBy: OWNER, decidedAt: serverTimestamp() }));
+    await assertFails(deleteDoc(doc(j2, "businesses/b1/joinRequests/joiner2")));
+  });
+
+  it("the owner cannot write money that is not paired: a claim payment or a complaint credit on its own", async () => {
+    const o = db(OWNER);
+    const base = { businessId: "b1", customerId: "c1", customerUid: CUST, period: TODAY.slice(0, 7), createdBy: OWNER };
+    await assertFails(setDoc(doc(o, "businesses/b1/ledger/pay_p1"), { ...base, type: "payment", amountPaise: -180000, claimId: "p1" })); // claim not confirmed
+    await assertFails(setDoc(doc(o, "businesses/b1/ledger/credit_nope"), { ...base, type: "adjustment", amountPaise: -500, complaintId: "nope" })); // no complaint
+    await assertFails(setDoc(doc(o, "businesses/b1/ledger/pay_x"), { ...base, type: "payment", amountPaise: -100, createdBy: OWNER2 })); // created by someone else
+    await assertFails(setDoc(doc(o, "businesses/b1/ledger/zero"), { ...base, type: "adjustment", amountPaise: 0 }));
+    await assertFails(setDoc(doc(o, "businesses/b1/ledger/frac"), { ...base, type: "adjustment", amountPaise: 10.5 }));
+    await assertFails(updateDoc(doc(o, "businesses/b1/paymentClaims/p1"), { amountPaise: 1 }));
+    await assertFails(updateDoc(doc(o, "businesses/b1/paymentClaims/p1"), { status: "confirmed", confirmedPaise: 180000, ledgerEntryId: "pay_p1", decidedBy: OWNER })); // without its entry
+    await assertSucceeds(setDoc(doc(o, "businesses/b1/ledger/pay_cash1"), { ...base, type: "payment", amountPaise: -100 })); // a plain cash payment is fine
+  });
+
+  it("another vendor's owner reads and writes none of the Phase 3 collections", async () => {
+    const o2 = db(OWNER2);
+    await assertFails(getDoc(doc(o2, "businesses/b1/deliveryLog/l1")));
+    await assertFails(getDoc(doc(o2, "businesses/b1/itemCosts/milk")));
+    await assertFails(getDoc(doc(o2, "businesses/b1/dailySummaries/2026-12-22")));
+    await assertFails(getDoc(doc(o2, "businesses/b1/offers/o1")));
+    await assertFails(getDoc(doc(o2, "businesses/b1/joinRequests/someone")));
+    await assertFails(setDoc(doc(o2, "businesses/b1/deliveryLog/x"), { businessId: "b1", date: TODAY, kind: "mark", by: OWNER2, byName: "X", role: "owner", at: now() }));
+    await assertFails(setDoc(doc(o2, "businesses/b1/customers/cx"), { businessId: "b1", name: "X", createdAt: now(), source: "manual" }));
+    await assertFails(updateDoc(doc(o2, "businesses/b1/members/staff1"), { areaIds: ["a1", "a2"] }));
+    await assertFails(getDocs(query(collection(o2, "businesses/b1/deliveries"), where("date", "==", TODAY))));
+  });
+});

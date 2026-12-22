@@ -79,7 +79,7 @@ function TodayStrip({ vendors, current, onPick, docs, day }: { vendors: VendorDa
                   type="button"
                   onClick={() => onPick(v.bid)}
                   aria-current={v.bid === current ? "true" : undefined}
-                  className="-mx-2 flex w-[calc(100%+16px)] items-center justify-between gap-3 rounded-[10px] px-2 py-1 text-left outline-none hover:bg-surface2 focus-visible:outline-3 focus-visible:outline-success-bg"
+                  className="-mx-2 flex w-[calc(100%+16px)] items-center justify-between gap-3 rounded-[10px] px-2 py-1 text-left outline-none hover:bg-surface2 focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-offset-2"
                 >
                   {label}
                   {chip}

@@ -94,6 +94,19 @@
     min-height: 100dvh;
   }
   h1, h2, h3, .font-display { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.005em; }
-  :focus-visible { outline: 3px solid var(--dd-success-bg); outline-offset: 0; }
+  /* Focus ring: the dark green (light) or bright green (dark) ring token, 2px off the control so it also shows on filled
+     (primary) controls. At least 3:1 against every page and surface colour (WCAG 2.4.11 / 1.4.11). */
+  :focus-visible { outline: 3px solid var(--dd-ring); outline-offset: 2px; }
   .tabular, [data-num] { font-variant-numeric: tabular-nums; }
+}
+
+/* Reduced motion (OS setting): animations and transitions finish at once. Motion's own springs check
+   useReducedMotion where they are used (DeliveryCard). Vaul and Base UI transitions are CSS, so this covers them. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

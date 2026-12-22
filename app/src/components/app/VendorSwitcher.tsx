@@ -37,7 +37,7 @@ export function VendorSwitcher({ vendors, value, onChange, className }: { vendor
             onClick={() => onChange(v.bid)}
             onKeyDown={(e) => onKey(e, i)}
             className={cn(
-              "min-h-12 flex-1 rounded-[12px] border-2 px-3 text-label font-bold outline-none focus-visible:outline-3 focus-visible:outline-success-bg",
+              "min-h-12 flex-1 rounded-[12px] border-2 px-3 text-label font-bold outline-none focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-offset-2",
               vendors.length > 3 ? "min-w-[140px] shrink-0" : "min-w-0",
               on ? st.on : cn("bg-surface", st.off),
             )}

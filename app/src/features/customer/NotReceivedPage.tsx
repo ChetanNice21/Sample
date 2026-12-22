@@ -12,7 +12,7 @@ import { StatusChip } from "@/components/app/StatusChip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCustomer } from "./context";
-import { loadComplaint, sendComplaint, useMonthDeliveries } from "./data";
+import { loadComplaint, sendComplaint, sendOrQueue, useMonthDeliveries } from "./data";
 
 const REASON_KEY = { "Not delivered": "reason_notDelivered", "Less quantity": "reason_lessQuantity", "Wrong item": "reason_wrongItem", Other: "reason_other" } as const;
 
@@ -50,8 +50,8 @@ export default function NotReceivedPage() {
   const send = async () => {
     setBusy(true);
     try {
-      await sendComplaint(v, uid, name, { date, reason, note });
-      toast.success(t("sentTo", { name: v.name }));
+      const r = await sendOrQueue(sendComplaint(v, uid, name, { date, reason, note }), () => toast.error(t("sendFailed")));
+      toast.success(r === "sent" ? t("sentTo", { name: v.name }) : t("savedOffline"));
       navigate(`/c/calendar?v=${v.bid}`);
     } catch {
       toast.error(t("sendFailed"));

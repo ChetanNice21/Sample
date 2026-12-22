@@ -1,4 +1,4 @@
-import { billLineText, billWords, formatPaise, isUpiId, periodLabel, upiPayUrl, type Bill, type Lang } from "@doordelee/shared";
+import { billLineText, billWords, formatPaise, isUpiId, periodLabel, today, upiPayUrl, type Bill, type Lang } from "@doordelee/shared";
 import { createPortal } from "react-dom";
 import { UpiQr } from "@/components/app/QRPayCard";
 import { brand } from "@/config/brand";
@@ -15,8 +15,9 @@ export function PrintBill({ businessName, upiId, customerName, address, bill, la
   const w = billWords(lang);
   const month = periodLabel(bill.month, true, lang);
   const mon = w.monthsShort[Number(bill.month.slice(5)) - 1]!;
-  const now = new Date();
-  const issued = `${now.getDate()} ${w.monthsShort[now.getMonth()]} ${now.getFullYear()}`;
+  // India time, whatever the device clock's timezone.
+  const day = today();
+  const issued = `${Number(day.slice(8))} ${w.monthsShort[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}`;
   const qr = isUpiId(upiId) && bill.total > 0 ? upiPayUrl({ upiId, name: businessName, amountPaise: bill.total, note: `${w.bill} ${periodLabel(bill.month, false, lang)}` }) : null;
   return createPortal(
     <div id="print-root" lang={lang} className="mx-auto hidden w-full max-w-[794px] bg-qr-paper p-10 font-sans text-foreground">

@@ -147,7 +147,7 @@ export default function ImportPage() {
             <p className="text-caption text-muted-foreground">
               {t("chooseListBody")}
             </p>
-            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-label font-bold text-primary-foreground has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-success-bg">
+            <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[12px] bg-primary px-4 text-label font-bold text-primary-foreground has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-offset-2">
               <FileUp className="size-5" aria-hidden /> {t("chooseFile")}
               <input type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,text/csv" className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
             </label>

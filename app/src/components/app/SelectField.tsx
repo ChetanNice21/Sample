@@ -8,7 +8,7 @@ export function Select({ className, children, ...props }: ComponentProps<"select
     <span className="relative block">
       <select
         className={cn(
-          "h-12 w-full appearance-none rounded-[10px] border-[1.5px] border-input bg-surface pr-10 pl-3.5 text-body text-foreground outline-none focus-visible:border-2 focus-visible:border-ring focus-visible:outline-3 focus-visible:outline-success-bg aria-invalid:border-2 aria-invalid:border-danger",
+          "h-12 w-full appearance-none rounded-[10px] border-[1.5px] border-input bg-surface pr-10 pl-3.5 text-body text-foreground outline-none focus-visible:border-2 focus-visible:border-ring focus-visible:outline-3 focus-visible:outline-ring focus-visible:outline-offset-2 aria-invalid:border-2 aria-invalid:border-danger",
           className,
         )}
         {...props}

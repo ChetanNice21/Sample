@@ -78,6 +78,15 @@ export function DeliveryTable({
               <tr
                 key={row.id}
                 onClick={() => onActive(r.id)}
+                // Keyboard: Tab to the row, Enter or Space opens it in the side panel (same as a click).
+                tabIndex={0}
+                aria-selected={activeId === r.id}
+                onKeyDown={(e) => {
+                  if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                    e.preventDefault();
+                    onActive(r.id);
+                  }
+                }}
                 className={cn("cursor-pointer border-b border-border last:border-b-0 hover:bg-surface2/60", (activeId === r.id || selection[r.id]) && "bg-success-bg/70")}
               >
                 <td className="py-3 pl-4" onClick={(e) => e.stopPropagation()}>

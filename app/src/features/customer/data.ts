@@ -164,6 +164,8 @@ export function savePlanChange(v: VendorData, uid: string, from: string, current
   return setDoc(ref, { businessId: v.bid, customerId: v.customerId, customerUid: uid, effectiveFrom: from, schedule: current.schedule, items: lines, by: "customer" });
 }
 
+export { sendOrQueue } from "@/lib/offline-write";
+
 /** Takes back a plan change that has not started yet (before its cutoff). */
 export const cancelPlanChange = (bid: string, id: string) => deleteDoc(doc(db, "businesses", bid, "plans", id));
 
