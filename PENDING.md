@@ -1,0 +1,132 @@
+# DoorDelee: what is pending after the build
+
+Status: Phases 1, 2 and 3 are built and committed. Nothing has been tested with real accounts, the rules tests have never run,
+and nothing is deployed. Everything below is checking, fixing and launching.
+
+Last updated: 2026-12-22
+
+## A. Things only YOU can do (checklist)
+
+### A1. Firebase console (dev project)
+- [ ] Authentication > Get started > Sign-in method > enable Google (with a support email)
+- [ ] Firestore Database created in production mode, location asia-south1
+- [ ] Paste the whole firestore.rules (Firestore > Rules > Publish)
+- [ ] Create the indexes in the order in docs/RULES_TO_PASTE.md
+- [ ] Authentication > Settings > Authorized domains contains localhost
+
+### A2. Google Cloud (same project)
+- [ ] Turn on the Google Drive API
+- [ ] OAuth consent screen: add your Gmail as a test user (Testing mode lets only listed users sign in, tokens expire after 7 days)
+- [ ] Add the drive.file scope to the sign-in
+
+### A3. GitHub
+- [ ] git push (Phase 3 is only local; remote main is behind)
+- [ ] Open the Actions tab and read the rules-tests result
+- [ ] If any rules test fails, use Opus to fix (see Prompt B2)
+
+### A4. Test round with real people (owner, helper, customer; real phones if possible)
+- [ ] Owner: sign in, wizard, add customers, mark deliveries online and offline
+- [ ] Helper: join with a staff link, sees only own route, Delivered and Not delivered only
+- [ ] Customer: join with a code, skip, change and pause tomorrow, see calendar and bills, pay with UPI and "I have paid"
+- [ ] Owner: confirm payment, bill with previous dues, WhatsApp message, PDF through print, bulk send
+- [ ] Offers: create one starting now, customer sees it (this query was never proven)
+- [ ] Month close, backup to Drive, restore from Drive on a THROWAWAY business
+- [ ] Hindi and Marathi switch, dark mode on every main screen
+- [ ] Offline on a real phone: airplane mode, mark deliveries, reconnect, nothing lost
+- [ ] Write every problem in docs/BUGS.md (template in Prompt B1)
+
+### A5. Decisions for you
+- [ ] Field border contrast (LATER item 43): recommended: darken borders on inputs and buttons to 3:1, keep card borders subtle
+- [ ] Which free-plan trade-offs are acceptable (see docs/PAID_FEATURES.md): no push, no automatic backup while the app is closed, manual month close
+- [ ] Do you need phone OTP before launch (customers without Gmail)? See docs/PAID_FEATURES.md
+- [ ] Join-code guessing limit (REQUIRED before public launch, docs/PAID_FEATURES.md): accept the free guard (owner approves every join request) or ask for longer codes and expiry (Sonnet, small change)
+- [ ] Five or more vendors will hit the 50K read limit: decide between backups every second day and a paid plan before the fifth vendor
+
+### A6. People
+- [ ] A Hindi and Marathi speaker reviews docs/TRANSLATION_REVIEW.md (start with the 672 money, bill, backup and delete rows)
+- [ ] Choose the first real vendor and 5 to 10 customers for a pilot
+
+### A7. Launch (only after A3 and A4 are clean)
+- [ ] Follow docs/DEPLOY.md: separate production Firebase project, deploy key and GitHub secrets, deploy Hosting through GitHub Actions or Cloud Shell
+- [ ] Paste the final rules and indexes into the PRODUCTION project too
+- [ ] Production Google sign-in consent screen set up (check Google's current rules for publishing it)
+- [ ] Back up the whole project folder and keep secrets in a password manager (docs/RECOVERY.md)
+- [ ] Invite the pilot vendor and watch Firebase usage for a week
+
+## Launch blockers (current)
+1. Rules tests have never run: push (21 commits are local only) and get them green in Actions.
+2. Nothing tried with real accounts (A4); Auth, Firestore, Drive API not set up (A1, A2); rules and indexes not pasted.
+3. Join-code guessing limit decision (A5). 4. Translations unreviewed (A6) if you market in Hindi or Marathi.
+5. Not verified: signed-in Today speed on a real phone, offers query, offline on a phone, month close and restore on a real account.
+6. docs/TEST_PLAN.md and docs/BUGS.md do not exist yet (Prompt B1 creates them).
+
+## B. Prompts to run later in Claude Code
+
+How to run: open Claude Code in this folder, /clear, set the model shown, paste the prompt.
+
+### B1. Prepare for testing and fix known items  [Sonnet]
+
+```
+Read docs/PROGRESS.md, docs/LATER.md, docs/PHASE1_GAPS.md, docs/PAID_FEATURES.md, CLAUDE.md and PENDING.md.
+Do these, one at a time, running lint, type checks, tests and the build after each, and commit each:
+1. Field borders (LATER item 43): raise the border colour of inputs, selects and buttons to at least 3:1 contrast against their background in light and dark mode,
+   using design tokens only. Keep card and divider borders subtle. Update docs/TOKENS.md.
+2. Create docs/TEST_PLAN.md from section A4 of PENDING.md, with expected results for each check.
+3. Create docs/BUGS.md as a table template: id, screen, role (owner/helper/customer), steps, expected, actual, error text, severity, status, model needed (Opus for data/rules/money, Sonnet for layout).
+4. Make every sign-in and data error show a short specific message and log the real error code to the console (never keys or personal data).
+5. Check .github/workflows (rules tests and deploy): confirm they are correct, never print secrets, and that docs/DEPLOY.md matches them. Do not run a deploy.
+6. Report in five lines, update docs/PROGRESS.md. Do not add features.
+```
+
+### B2. Fix rules test failures from GitHub Actions  [Opus]
+
+```
+Read docs/PROGRESS.md, docs/PAID_FEATURES.md, CLAUDE.md and docs/PLAN.md.
+The rules tests failed in GitHub Actions. Here are the failing test names and messages (pasted below, no keys).
+Find the cause before changing anything. Decide for each failure whether the RULE is wrong or the TEST is wrong, and explain why.
+Never loosen a rule just to make a test pass. Fix, add a test for anything that was missing, run lint, type checks and the build,
+tell me clearly if firestore.rules or the index list changed (and update docs/RULES_TO_PASTE.md), update docs/PROGRESS.md and commit.
+
+<paste failures here>
+```
+
+### B3. Fix a batch of bugs from the test round  [Opus for data, rules, money, offline. Sonnet for layout]
+
+```
+Read docs/PROGRESS.md, docs/BUGS.md, CLAUDE.md and docs/PLAN.md.
+Fix the open bugs in docs/BUGS.md in order of severity. For each: find the cause first, fix it, add a test where possible, check against the design PNG
+for layout bugs (390 and 1440 px, light and dark), and mark it fixed with the commit. Tell me clearly if firestore.rules or the index list changed
+(and update docs/RULES_TO_PASTE.md). Keep Firestore reads and writes low (docs/FREE_PLAN_BUDGET.md). Commit after each bug. Report in five lines.
+```
+
+### B4. Fix Hindi and Marathi after the speaker's review  [Sonnet]
+
+```
+Read docs/TRANSLATION_REVIEW.md and CLAUDE.md. I have a reviewed list of corrections (pasted below). Apply them to the translation files,
+keep placeholders and plural forms intact, check long text still fits on mobile (390 px), run lint, type checks, tests and the build, update docs/PROGRESS.md and commit.
+
+<paste corrections here>
+```
+
+### B5. Release candidate check  [Opus]
+
+```
+Read docs/PROGRESS.md, docs/DEPLOY.md, docs/RECOVERY.md, docs/PAID_FEATURES.md, docs/FREE_PLAN_BUDGET.md and CLAUDE.md.
+Act as a release reviewer. Check: no secrets in git history or files; .env ignored; rules and indexes match docs/RULES_TO_PASTE.md; the production build is under the
+size and Lighthouse targets; DEPLOY.md can be followed step by step with no local Firebase CLI and no paid plan; every REQUIRED row in docs/PAID_FEATURES.md has a decision.
+Fix small problems, list anything that must be decided by me, update docs/PROGRESS.md and commit. Do not deploy.
+```
+
+### B6. After the pilot, optional upgrades  [decide with me first]
+
+Use docs/PAID_FEATURES.md. The usual first upgrades, if the pilot shows a need, are push notifications, an automatic nightly backup, phone OTP,
+and offer images. Each needs the Blaze plan or a paid service. Ask me before starting any of them.
+
+## C. Order to follow
+
+1. A1 and A2 (console), then A3 (push and Actions).
+2. B1 in Claude Code.
+3. A4 test round, writing bugs into docs/BUGS.md.
+4. B2 and B3 until the bug list is empty.
+5. A6 translation review, then B4.
+6. B5, then A7 launch with the pilot vendor.
