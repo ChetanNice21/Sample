@@ -18,6 +18,8 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 
 > **Phase 2 (Prompt 3, free plan only): last finished step = Step 8 (Phase 2 review: double-credit fix, rules, budget, restore safety). Phase 2 is complete.** **firestore.rules changed again in Step 8: paste the whole file, and create the indexes, exactly as listed in [docs/RULES_TO_PASTE.md](RULES_TO_PASTE.md) (one clean final list).** Before backups work, set up Google Drive (section 5). Budget: [docs/FREE_PLAN_BUDGET.md](FREE_PLAN_BUDGET.md) section 11 (5 vendors with daily backups reach the 50K reads limit); paid features: [docs/PAID_FEATURES.md](PAID_FEATURES.md).
 
+> **Theme step (2026-12-22):** 7 colour themes (Indigo default; Ocean, Violet, Rose, Amber, Slate, Green), per-user Appearance screen at `/appearance` (linked from owner Settings, customer Profile, staff header), saved to localStorage and `users/{uid}.theme/themeMode` (no rules change: the own-profile update rule already allows it), applied before React. Contrast test: `app/src/styles/theme-contrast.test.ts`. LATER 43 (a)(b) closed. Not verified in a browser: signed-in screens (need Google sign-in); only Welcome and the design-system page were checked.
+
 ## 1. Decisions so far
 | Decision | Why |
 |---|---|

@@ -297,10 +297,10 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 ## Final review (Phase 3 Step 9)
 
 ### 43. Accessibility left over
-- **What:** (a) input, select and stepper borders (`--dd-border`, light #E0D7C4, dark #27402F) are about 1.3-1.6:1 against the page, under the 3:1 WCAG asks for component edges; (b) the dark-mode switch knob in the off state is 2.1:1 against its track; (c) the desktop Today table's row checkboxes are 20 px (desktop pointer use; the whole row is also a target); (d) many bottom sheets have a title but no description, and the Vaul drawer has no visible close button (Esc and drag close it); (e) a screen-reader check (TalkBack, VoiceOver) was not run.
-- **Why skipped:** (a) and (b) change the design's look (design wins for looks): a darker field border is a design decision; (c)-(d) are low impact; (e) needs real devices.
-- **When:** before public launch, or when the design is next revised.
-- **How:** (a) add a `--dd-input-border` token of at least 3:1 (light about #8A8472, dark about #4E6A57) and use it on fields only; (b) darker off-track in dark; (c) wrap the checkbox in a 44 px label; (d) pass a description or `aria-describedby={undefined}`; (e) one pass with TalkBack on Android.
+- **What:** (c) the desktop Today table's row checkboxes are 20 px (the whole row is also a target); (d) many bottom sheets have a title but no description, and the Vaul drawer has no visible close button (Esc and drag close it); (e) a screen-reader check (TalkBack, VoiceOver) was not run. (a) field borders and (b) the dark switch knob were fixed by the theme work (input-border token, 3:1, tested).
+- **Why skipped:** (c)-(d) are low impact; (e) needs real devices.
+- **When:** before public launch.
+- **How:** (c) wrap the checkbox in a 44 px label; (d) pass a description or `aria-describedby={undefined}`; (e) one pass with TalkBack on Android.
 
 ### 44. Owner screens that wait for the server
 - **What:** a few owner saves wait for the server on purpose so a refusal is seen (holidays, helpers and routes, import, setup wizard steps, rates, costs). Offline, their button spins until the connection is back (nothing is lost: the write is queued). Marking, payments, claims, credits and adjustments do not wait and work offline.

@@ -1,5 +1,7 @@
 # Design index (one row per artboard)
 
+> **Colours changed on purpose (2026-12-22):** every PNG here shows the old green palette. The app now defaults to the Indigo theme and offers six more (see docs/TOKENS.md, "Theme change"). Layout, sizes, radius and behaviour in these boards still apply; **do not match the PNG colours**. New screen: Appearance (`/appearance`, no PNG): theme swatches, Light / Dark / System, live preview.
+
 Read only the rows for the current step. Open a PNG only for the screen being built. Never read design/html whole.
 
 - m = mobile 390 px, d = desktop 1440 px.

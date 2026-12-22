@@ -1,5 +1,12 @@
 # Design tokens (from the DS board)
 
+> **Theme change (2026-12-22): the green palette below is no longer the default.** The default is **Indigo**; users can pick Indigo, Ocean, Violet, Rose, Amber, Slate or Green (Appearance screen, `/appearance`), each in light and dark. This deliberately differs from the approved PNGs in design/png (they show green). The tables below still describe structure, sizes and the **Green** theme values; the live values are in `app/src/styles/theme.css`.
+> - **Per theme** (set in `[data-theme="x"]` and `.dark[data-theme="x"]`): `bg`, `surface2`, `primary`, `on-primary`, `primary-soft` (tint for selected rows, icon tiles, active nav), `ring`, `hero`, `on-hero`, `hero-muted`, `vendor-1`, `chart-1..5`.
+> - **Shared** (same in every theme): `surface`, `text`, `muted`, `border` (subtle), `accent` (amber), and all status colours (success, warn, danger, pending, banner). "Delivered" and "paid" stay green, "not delivered" and "due" red, in every theme, and always carry an icon or text.
+> - **New `input-border`** (light #797F91, dark #707789): edges of inputs, selects, outline buttons, chips, steppers and the off switch; at least 3:1 on page, card and tint. Cards and dividers keep the subtle `border`.
+> - Appearance storage: localStorage `dd-color-theme` and `dd-theme` (light/dark/system), applied by an inline script in index.html before React; copied to `users/{uid}.theme` and `themeMode` once at sign-in. `<meta name="theme-color">` follows the theme's `--dd-bg` at run time; the manifest (static) uses the Indigo page colour.
+> - `app/src/styles/theme-contrast.test.ts` fails if any theme (light or dark) drops below 4.5:1 for text pairs or 3:1 for input edges, focus ring, primary and chart colours.
+
 These are the source of truth for the theme. Everything is defined once as CSS variables in `app/src/styles/theme.css`, with `:root` for light and `.dark` for dark. Components never use raw hex.
 
 ## Colours
