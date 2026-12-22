@@ -39,7 +39,7 @@ Last updated: 2026-12-22
 - [ ] Field border contrast (LATER item 43): recommended: darken borders on inputs and buttons to 3:1, keep card borders subtle
 - [ ] Which free-plan trade-offs are acceptable (see docs/PAID_FEATURES.md): no push, no automatic backup while the app is closed, manual month close
 - [ ] Do you need phone OTP before launch (customers without Gmail)? See docs/PAID_FEATURES.md
-- [ ] Join-code guessing limit (REQUIRED before public launch, docs/PAID_FEATURES.md): accept the free guard (owner approves every join request) or ask for longer codes and expiry (Sonnet, small change)
+- [ ] Join-code guessing limit (REQUIRED before public launch, docs/PAID_FEATURES.md): either (a) accept that the owner approves every join request, so a guessed code only sends a request (free, nothing to build), or (b) switch to longer codes with an expiry (run Prompt B1b on Sonnet)
 - [ ] Five or more vendors will hit the 50K read limit: decide between backups every second day and a paid plan before the fifth vendor
 
 ### A6. People
@@ -76,6 +76,17 @@ Do these, one at a time, running lint, type checks, tests and the build after ea
 4. Make every sign-in and data error show a short specific message and log the real error code to the console (never keys or personal data).
 5. Check .github/workflows (rules tests and deploy): confirm they are correct, never print secrets, and that docs/DEPLOY.md matches them. Do not run a deploy.
 6. Report in five lines, update docs/PROGRESS.md. Do not add features.
+```
+
+### B1b. Longer join codes  [Sonnet] (only if you chose option (b) in A5)
+
+```
+Read docs/PROGRESS.md, docs/PAID_FEATURES.md, docs/PAID_FEATURES.md row "Limit on guessing 6-digit join codes", docs/RULES_TO_PASTE.md, CLAUDE.md and PENDING.md.
+Replace the 6-digit customer join code with a longer code (at least 10 characters from an unambiguous alphabet, no 0/O/1/I) plus an expiry the owner can renew.
+Keep the owner approval of every join request. Update the code that creates and checks codes, the Welcome/join screens and the owner's share text, the firestore.rules checks
+and the rules tests (add negative tests: wrong length, expired code, another vendor's code). Keep existing codes working until they expire or are replaced.
+Tell me clearly if firestore.rules or the index list changed (and update docs/RULES_TO_PASTE.md). Keep Firestore reads and writes low. Run lint, type checks, tests and the build,
+update docs/PROGRESS.md and docs/PAID_FEATURES.md (status of that row), and commit. Report in five lines. Do not add other features.
 ```
 
 ### B2. Fix rules test failures from GitHub Actions  [Opus]
