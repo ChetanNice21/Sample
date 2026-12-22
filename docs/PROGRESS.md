@@ -12,7 +12,7 @@
 
 Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Last updated 2026-12-22 (after Phase 3 Step 3).
 
-> **Phase 3 (Prompt 4, free plan only): last finished step = Step 3 (one-time orders finished, purchase cost and estimated profit; commit HASH3). Next: Step 4 (CSV and Excel import and export).** **firestore.rules changed in Steps 2 and 3 (deliveryLog, takeover check, itemCosts rule): paste the whole file again, see docs/RULES_TO_PASTE.md.** No index change.
+> **Phase 3 (Prompt 4, free plan only): last finished step = Step 3 (one-time orders finished, purchase cost and estimated profit; commit 07ff03e). Next: Step 4 (CSV and Excel import and export).** **firestore.rules changed in Steps 2 and 3 (deliveryLog, takeover check, itemCosts rule): paste the whole file again, see docs/RULES_TO_PASTE.md.** No index change.
 
 > **Phase 2 (Prompt 3, free plan only): last finished step = Step 8 (Phase 2 review: double-credit fix, rules, budget, restore safety). Phase 2 is complete.** **firestore.rules changed again in Step 8: paste the whole file, and create the indexes, exactly as listed in [docs/RULES_TO_PASTE.md](RULES_TO_PASTE.md) (one clean final list).** Before backups work, set up Google Drive (section 5). Budget: [docs/FREE_PLAN_BUDGET.md](FREE_PLAN_BUDGET.md) section 11 (5 vendors with daily backups reach the 50K reads limit); paid features: [docs/PAID_FEATURES.md](PAID_FEATURES.md).
 
