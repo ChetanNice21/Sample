@@ -10,6 +10,9 @@ const WelcomePage = lazy(() => import("@/features/auth/WelcomePage"));
 const JoinPage = lazy(() => import("@/features/join/JoinPage"));
 const SwitchPage = lazy(() => import("@/features/shell/SwitchPage"));
 const TodayPage = lazy(() => import("@/features/today/TodayPage"));
+const HelpersPage = lazy(() => import("@/features/staff/HelpersPage"));
+const RouteTakeoverPage = lazy(() => import("@/features/staff/RouteTakeoverPage"));
+const HistoryPage = lazy(() => import("@/features/today/HistoryPage"));
 const StaffTodayPage = lazy(() => import("@/features/today/StaffTodayPage"));
 const SetupPage = lazy(() => import("@/features/setup/SetupPage"));
 const OwnerLayout = lazy(() => import("@/features/owner/OwnerLayout"));
@@ -96,6 +99,9 @@ export const router = createBrowserRouter([
           { path: "settings/rates", element: <RatesPage /> },
           { path: "settings/holidays", element: <HolidaysPage /> },
           { path: "settings/backup", element: <BackupPage /> },
+          { path: "settings/helpers", element: <HelpersPage /> },
+          { path: "route/:uid", element: <RouteTakeoverPage /> },
+          { path: "history", element: <HistoryPage /> },
           { path: "complaints", element: <ComplaintsPage /> },
           { path: "offers", element: <OwnerOffersPage /> },
           { path: "offers/new", element: <OwnerOfferFormPage /> },

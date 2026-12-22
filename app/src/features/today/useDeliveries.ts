@@ -3,7 +3,7 @@ import { collection, onSnapshot, query, where, limit } from "firebase/firestore"
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { SyncState } from "@/components/app/SyncIndicator";
 import { db } from "@/lib/firebase";
-import { noteCreditLocks, type DeliveryRow } from "./data";
+import { noteCreditLocks, noteRowMeta, type DeliveryRow } from "./data";
 
 const CAP = 1000;
 
@@ -28,6 +28,7 @@ export function useDeliveries(bid: string, date: string, areaIds: string[] | nul
         (snap) => {
           const rows = snap.docs.map((d) => ({ id: d.id, ...(d.data({ serverTimestamps: "estimate" }) as Delivery), pendingSync: d.metadata.hasPendingWrites }));
           noteCreditLocks(rows);
+          noteRowMeta(rows);
           setParts((p) => ({ ...p, [k]: rows }));
           setLoaded((l) => ({ ...l, [k]: true }));
         },

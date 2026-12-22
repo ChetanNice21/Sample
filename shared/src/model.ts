@@ -22,6 +22,8 @@ export interface Member {
   status: "active" | "invited" | "removed";
   name?: string;
   businessName?: string;
+  /** IST day (YYYY-MM-DD) the owner took this helper's route over; that day's marks by the helper are refused. */
+  takeoverDate?: string | null;
 }
 
 /** A customer's link to one vendor, at users/{uid}/links/{businessId}. Written by the owner when approving a join request. */
@@ -120,6 +122,31 @@ export interface StaffInvite {
   phone: string;
   areaIds: string[];
   invitedAt: number;
+  /** This helper's own single-use join code (Phase 3 Step 2). Null or missing on old invites that used the shared code. */
+  code?: string | null;
+}
+
+/** One small record per change to a delivery (who marked what and when). Owner-read only. */
+export interface DeliveryLogEntry {
+  businessId: string;
+  date: string;
+  kind: "mark" | "bulk" | "edit" | "takeover" | "giveback";
+  by: string;
+  byName: string;
+  role: "owner" | "staff";
+  /** Client time of the change, so an offline mark keeps its real time. */
+  at: unknown;
+  deliveryId?: string;
+  customerName?: string;
+  spot?: string;
+  areaId?: string;
+  status?: "pending" | "delivered" | "notDelivered";
+  reason?: string | null;
+  note?: string | null;
+  /** Bulk marks: how many deliveries. */
+  count?: number;
+  /** Takeover and give back: the helper. */
+  helperName?: string;
 }
 
 // ---------- Customers and plans ----------

@@ -41,6 +41,9 @@ export interface JoinCodeDoc {
   createdBy: string;
   /** Snapshot of the business's areas for the join form. The owner refreshes it when areas change. */
   areas: JoinArea[];
+  /** A personal staff invite (Phase 3 Step 2): single use, matched to this helper's StaffInvite by `inviteId`. */
+  inviteId?: string | null;
+  helperName?: string | null;
 }
 
 export type JoinRequestStatus = "pending" | "approved" | "rejected";

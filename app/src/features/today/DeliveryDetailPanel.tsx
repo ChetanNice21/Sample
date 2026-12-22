@@ -1,7 +1,7 @@
-import { formatQty, type DeliveryLine } from "@doordelee/shared";
+import { formatQty, type DeliveryLine, type DeliveryLogEntry } from "@doordelee/shared";
 import { addDays, format, parseISO } from "date-fns";
-import { doc, getDoc } from "firebase/firestore";
-import { Check, CircleX, MapPin } from "lucide-react";
+import { collection, doc, getDoc, getDocs, limit, query, where } from "firebase/firestore";
+import { Check, CircleX, History, MapPin } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AmountText } from "@/components/app/AmountText";
 import { QuantityStepper } from "@/components/app/QuantityStepper";
@@ -9,6 +9,7 @@ import { StatusChip } from "@/components/app/StatusChip";
 import { Button } from "@/components/ui/button";
 import { db } from "@/lib/firebase";
 import type { DeliveryRow } from "./data";
+import { describeLog } from "./helpers";
 
 /** Desktop right panel (TD_d): today's items with steppers, Delivered / Not delivered, dues and recent deliveries. */
 export function DeliveryDetailPanel({
@@ -28,6 +29,21 @@ export function DeliveryDetailPanel({
 }) {
   const [due, setDue] = useState<number | null>(null);
   const [recent, setRecent] = useState<{ date: string; status: string }[]>([]);
+  const [history, setHistory] = useState<string[] | "loading" | "error" | null>(null);
+  // Who marked this delivery and when: read only when asked (owner only, a handful of small records).
+  const showHistory = () => {
+    setHistory("loading");
+    void getDocs(query(collection(db, "businesses", bid, "deliveryLog"), where("deliveryId", "==", row.id), limit(20)))
+      .then((s) =>
+        setHistory(
+          s.docs
+            .map((d) => d.data() as DeliveryLogEntry)
+            .sort((a, b) => ((b.at as { toMillis?: () => number })?.toMillis?.() ?? 0) - ((a.at as { toMillis?: () => number })?.toMillis?.() ?? 0))
+            .map((e) => `${new Date((e.at as { toMillis: () => number }).toMillis()).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toUpperCase()}  ${describeLog(e)}`),
+        ),
+      )
+      .catch(() => setHistory("error"));
+  };
 
   useEffect(() => {
     let live = true;
@@ -79,6 +95,15 @@ export function DeliveryDetailPanel({
             <StatusChip status={r.status === "delivered" ? "delivered" : r.status === "notDelivered" ? "notDelivered" : "pending"} />
           </div>
         ))}
+      </div>
+      <hr className="border-border" />
+      <div className="flex flex-col gap-2">
+        <p className="text-label font-semibold text-muted-foreground">Change history</p>
+        {history === null && <Button size="sm" variant="outline" className="self-start" onClick={showHistory}><History aria-hidden /> Show who marked it</Button>}
+        {history === "loading" && <p className="text-caption text-muted-foreground">Loading…</p>}
+        {history === "error" && <p className="text-caption text-danger">Could not load. Check your connection.</p>}
+        {Array.isArray(history) && history.length === 0 && <p className="text-caption text-muted-foreground">No changes recorded for this delivery.</p>}
+        {Array.isArray(history) && history.map((h, i) => <p key={i} className="text-caption">{h}</p>)}
       </div>
     </aside>
   );

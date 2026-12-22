@@ -144,6 +144,8 @@ export type ProfileInput = {
 function publicProfile(bid: string, p: ProfileInput, tz: string, delivery: DeliverySettings) {
   return {
     businessId: bid,
+    // Lets a helper tell the owner's marks from a colleague's, without reading names or the business doc.
+    ownerUid: uid(),
     name: p.name,
     ownerName: p.ownerName,
     upiId: p.upiId,

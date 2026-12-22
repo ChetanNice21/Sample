@@ -166,10 +166,12 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **Left:** nothing, unless owners ask for the Sunday price inside the wizard.
 
 ### 25. Per-helper staff codes
-- **What:** all helpers invited in a 7-day window share one staff code, and the wizard's route assignment is applied only when Step 4 approves them (matched by name or phone).
-- **Why skipped:** rules allow one business-wide staff code (`createJoinCode` replaces the previous one).
-- **When:** with Functions or a rules change.
-- **How:** personal staff codes (a `staffInviteId` on the code and request) so each helper's areas apply exactly.
+- **Done (Phase 3 Step 2):** every helper gets their own single-use link (7 days, revocable in Settings > Helpers and routes); the route set for that invite is applied on approval, matched by the code, never by a typed phone or name. Old invites that used the shared code still match by name.
+- **Left:** nothing. The shared business-wide staff code is no longer created.
+
+### 25b. Helpers, takeover and change history (Phase 3 Step 2)
+- **Limits:** the route order is per helper (the order of their `areaIds`); the owner's Today still sorts by the area route order. A helper's marks stop for a takeover only after their phone syncs (offline marks made before the takeover still arrive; the rules refuse them only if sent after). The history is a log per change (bulk marks are one record for up to 400 deliveries, not one each); it keeps no copy of old quantities. Helpers see "the owner" or "a colleague" on someone else's mark, never a name.
+- **Later:** drag to reorder (item 23); a "who covered" line on the day summary.
 
 ## Ledger and billing (Phase 2 Step 2)
 

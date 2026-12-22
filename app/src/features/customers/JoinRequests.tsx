@@ -54,19 +54,25 @@ export function JoinRequests({ onChanged }: { onChanged: () => void }) {
       toast.success(done);
       await load();
       onChanged();
-    } catch {
-      toast.error("Could not save. Check your connection and try again.");
+    } catch (e) {
+      toast.error(e instanceof Error && e.message === "invite-closed" ? "This invite was already used or revoked. Decline the request and invite the helper again." : "Could not save. Check your connection and try again.");
     } finally {
       setBusy(null);
     }
   };
 
   const approve = (req: JoinRequest, link?: CustomerRow) => {
-    // Staff: use the route assigned to the invite with the same name in the wizard.
-    const invite = req.kind === "staff" ? base.staffInvites.find((i) => norm(i.name) === norm(req.name)) : undefined;
+    // Staff: the helper's own single-use link says which invite (and route) it is. Old shared-code invites match by name.
+    const own = req.kind === "staff" ? base.staffInvites.find((i) => i.code === req.code) : undefined;
+    const invite = own ?? (req.kind === "staff" ? base.staffInvites.find((i) => !i.code && norm(i.name) === norm(req.name)) : undefined);
     return act(
       req,
-      () => approveJoinRequest(link ? { ...req, customerId: link.id } : req, base.name, { areaIds: invite?.areaIds }),
+      () =>
+        approveJoinRequest(link ? { ...req, customerId: link.id } : req, base.name, {
+          areaIds: invite?.areaIds,
+          inviteCode: own?.code ?? undefined,
+          remainingInvites: invite ? base.staffInvites.filter((i) => i.id !== invite.id) : undefined,
+        }),
       link ? `Linked to ${link.name}` : `${req.name} approved`,
     );
   };
@@ -84,7 +90,7 @@ export function JoinRequests({ onChanged }: { onChanged: () => void }) {
               <p className="text-row font-bold">{req.name}</p>
               <p className="text-caption text-muted-foreground">{describeWhere(req)}</p>
               {match && <p className="text-caption font-semibold text-warn">{match.name} already lives here.</p>}
-              {req.kind === "staff" && base.staffInvites.find((i) => norm(i.name) === norm(req.name))?.areaIds.length ? (
+              {req.kind === "staff" && (base.staffInvites.find((i) => i.code === req.code) ?? base.staffInvites.find((i) => !i.code && norm(i.name) === norm(req.name)))?.areaIds.length ? (
                 <p className="text-caption text-muted-foreground">Routes from your invite will be assigned.</p>
               ) : null}
             </div>

@@ -11,6 +11,8 @@ export function StaffDeliveryCard({
   chip,
   status,
   detail,
+  reason,
+  readOnly,
   onDeliver,
   onNotDelivered,
   onUndo,
@@ -22,6 +24,10 @@ export function StaffDeliveryCard({
   chip?: ReactNode;
   status: "pending" | "delivered" | "notDelivered";
   detail?: string;
+  /** Shown in red above `detail` when not delivered: "Not delivered: Door locked". */
+  reason?: string;
+  /** The owner took the route over: the helper sees the row but cannot mark it. */
+  readOnly?: boolean;
   onDeliver: () => void;
   onNotDelivered: () => void;
   onUndo: () => void;
@@ -43,7 +49,9 @@ export function StaffDeliveryCard({
           <p className="text-caption text-muted-foreground">{items}</p>
           {chip}
         </div>
-        {status === "pending" ? (
+        {status === "pending" && readOnly ? (
+          <span className="size-12 shrink-0 rounded-full border-2 border-border" aria-hidden />
+        ) : status === "pending" ? (
           <button type="button" onClick={onDeliver} aria-label={`Mark ${name} delivered`} className="size-12 shrink-0 rounded-full border-2 border-muted-foreground outline-none focus-visible:outline-3 focus-visible:outline-success-bg" />
         ) : (
           <span className={cn("grid size-12 shrink-0 place-items-center rounded-full text-white", status === "delivered" ? "bg-primary" : "bg-danger")}>
@@ -51,13 +59,16 @@ export function StaffDeliveryCard({
           </span>
         )}
       </div>
-      {status === "pending" && (
+      {status === "pending" && !readOnly && (
         <Button variant="outline" className="self-end text-danger" onClick={onNotDelivered}><X aria-hidden /> Not delivered</Button>
       )}
       {status !== "pending" && (
-        <div className="flex items-center justify-between gap-3">
-          <p className={cn("text-caption", status === "notDelivered" ? "font-semibold text-danger" : "text-muted-foreground")}>{detail}</p>
-          {canUndo && <Button variant="outline" size="sm" onClick={onUndo}><Undo2 aria-hidden /> Undo</Button>}
+        <div className="flex flex-col gap-1">
+          {reason && <p className="text-caption font-semibold text-danger">{reason}</p>}
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-caption text-muted-foreground">{detail}</p>
+            {canUndo && !readOnly && <Button variant="outline" size="sm" onClick={onUndo}><Undo2 aria-hidden /> Undo</Button>}
+          </div>
         </div>
       )}
     </div>

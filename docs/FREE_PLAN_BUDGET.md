@@ -198,3 +198,10 @@ No vendor is scanned; only linked vendors' small docs are read (`public/profile`
 changes, pauses and upcoming holidays). A customer with 3 vendors costs ~3x one vendor (~45 reads per vendor on a cold open,
 section 4). "Pause all vendors" writes one pause doc per vendor (3 writes for 3 vendors), each create-only with a
 deterministic id, so retries add no writes. Totals in section 11 are unchanged.
+
+## 13. Phase 3 Step 2 (helpers, takeover, change history, 2026-12-22)
+
+- **Writes:** every mark now also writes one small `deliveryLog` doc in the same batch: a 200-delivery day marked one by one is +200 writes (400 total, 2% of the 20,000 a day). "Mark all in a society" and bulk marks write one log doc per batch of up to 400, not one per delivery. Partial or extra-item edits write one log doc. A takeover or give back is 2 writes (member + log).
+- **Reads:** none added to Today. The helper's screen adds 1 live doc (their own member doc, so route changes and takeovers show up without a reload) and keeps the 3 one-off reads it had (profile, areas). Settings > Helpers and routes reads the members collection once on open (the owner plus a few helpers). Change history reads up to 300 log docs, only when the owner opens a day; a delivery's own history is read only when "Show who marked it" is tapped (at most 20 docs).
+- **Rules:** the log create and the takeover check add no billed reads (the member doc is already read for the helper's area check). Per-helper invites add no reads (one `joinCodes` get on approval).
+- **Totals:** a vendor with 200 customers and 3 helpers adds about 400 writes a day and about 20 reads; section 11's read totals are unchanged.

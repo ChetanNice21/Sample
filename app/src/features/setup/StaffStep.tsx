@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { StepCard } from "./WizardLayout";
 import { saveInvites } from "./data";
-import { ensureJoinCode, staffInviteText, whatsappUrl } from "./share";
+import { inviteHelper, revokeInvite } from "@/features/staff/data";
+import { staffInviteText, whatsappUrl } from "./share";
 import type { StepProps } from "./steps";
 
 export default function StaffStep({ data, patch, register }: StepProps) {
@@ -32,11 +33,10 @@ export default function StaffStep({ data, patch, register }: StepProps) {
     if (errs.name || errs.phone) return;
     setBusy(true);
     try {
-      const code = await ensureJoinCode(data, "staff");
-      const invite: StaffInvite = { id: crypto.randomUUID().slice(0, 8), name: name.trim(), phone, areaIds: [], invitedAt: Date.now() };
-      patch({ business: { joinCodes: { ...data.business.joinCodes, staff: code } } });
-      setInvites([...invites, invite]);
-      window.open(whatsappUrl(staffInviteText(invite.name, data.business.name, code), phone), "_blank", "noopener");
+      // One personal, single-use link per helper (7 days); it never replaces another helper's link.
+      const made = await inviteHelper({ bid: data.bid, businessName: data.business.name, invites, name, phone });
+      patch({ business: { staffInvites: made.invites } });
+      window.open(whatsappUrl(staffInviteText(made.invite.name, data.business.name, made.invite.code!), phone), "_blank", "noopener");
       setName("");
       setPhone("");
     } catch {
@@ -62,7 +62,7 @@ export default function StaffStep({ data, patch, register }: StepProps) {
         <Button size="lg" onClick={share} disabled={busy}>
           <Send aria-hidden /> Share invite link on WhatsApp
         </Button>
-        <p className="text-caption text-muted-foreground">The link is good for 7 days. When your helper joins, you approve them from the Customers screen.</p>
+        <p className="text-caption text-muted-foreground">This link is only for this helper and works once, for 7 days. When your helper joins, you approve them from the Customers screen. You can revoke it later in Settings.</p>
       </StepCard>
 
       {invites.length > 0 && (
@@ -76,7 +76,7 @@ export default function StaffStep({ data, patch, register }: StepProps) {
                   <p className="text-caption text-muted-foreground">Invite sent · waiting to join</p>
                 </div>
                 <span className="rounded-full bg-surface2 px-3 py-1 text-meta font-bold text-muted-foreground">Pending</span>
-                <Button size="icon-sm" variant="outline" aria-label={`Remove ${inv.name}`} onClick={() => setInvites(invites.filter((i) => i.id !== inv.id))}>
+                <Button size="icon-sm" variant="outline" aria-label={`Remove ${inv.name}`} onClick={() => void revokeInvite({ bid: data.bid, invites, invite: inv }).then((list) => patch({ business: { staffInvites: list } })).catch(() => setErrors({ share: "Could not revoke the link. It needs an internet connection." }))}>
                   <Trash2 />
                 </Button>
               </div>

@@ -4,6 +4,7 @@ import {
   type JoinCodeDoc,
   type JoinKind,
   type JoinRequest,
+  type StaffInvite,
 } from "@doordelee/shared";
 import {
   collection,
@@ -101,6 +102,9 @@ export async function createJoinCode(opts: {
   kind: JoinKind;
   areas: JoinArea[];
   customerId?: string;
+  /** A personal staff invite: single use, never replaces the business-wide code. */
+  inviteId?: string;
+  helperName?: string;
 }): Promise<string> {
   const me = uid();
   const bizRef = doc(db, "businesses", opts.businessId);
@@ -111,7 +115,8 @@ export async function createJoinCode(opts: {
         const codeRef = doc(db, "joinCodes", code);
         if ((await tx.get(codeRef)).exists()) throw new Error("collision");
         const biz = await tx.get(bizRef);
-        const previous = opts.customerId ? null : (biz.get(`joinCodes.${opts.kind}`) as string | undefined);
+        const personal = !!opts.inviteId;
+        const previous = opts.customerId || personal ? null : (biz.get(`joinCodes.${opts.kind}`) as string | undefined);
         if (previous) tx.update(doc(db, "joinCodes", previous), { active: false });
         const data: JoinCodeDoc = {
           businessId: opts.businessId,
@@ -122,9 +127,10 @@ export async function createJoinCode(opts: {
           expiresAt: opts.kind === "staff" ? Timestamp.fromMillis(Date.now() + STAFF_CODE_DAYS * 86_400_000) : null,
           createdBy: me,
           areas: opts.kind === "customer" && !opts.customerId ? opts.areas : [],
+          ...(personal ? { inviteId: opts.inviteId, helperName: (opts.helperName ?? "").slice(0, 60) } : {}),
         };
         tx.set(codeRef, data);
-        if (!opts.customerId) tx.update(bizRef, { [`joinCodes.${opts.kind}`]: code });
+        if (!opts.customerId && !personal) tx.update(bizRef, { [`joinCodes.${opts.kind}`]: code });
       });
       return code;
     } catch (e) {
@@ -142,7 +148,12 @@ export async function refreshJoinCodeAreas(businessId: string, areas: JoinArea[]
 }
 
 /** Approves a pending request in one batch, then stamps customerUid on the customer's history. */
-export async function approveJoinRequest(req: JoinRequest, businessName: string, opts: { areaIds?: string[] } = {}): Promise<void> {
+export async function approveJoinRequest(
+  req: JoinRequest,
+  businessName: string,
+  /** Staff: `inviteCode` is the helper's own single-use code (closed here, in the same batch); `remainingInvites` replaces the business's invite list. */
+  opts: { areaIds?: string[]; inviteCode?: string; remainingInvites?: StaffInvite[] } = {},
+): Promise<void> {
   const me = uid();
   const bid = req.businessId;
   const reqRef = doc(db, "businesses", bid, "joinRequests", req.uid);
@@ -150,6 +161,15 @@ export async function approveJoinRequest(req: JoinRequest, businessName: string,
   const decided = { status: "approved", decidedAt: serverTimestamp(), decidedBy: me };
 
   if (req.kind === "staff") {
+    if (opts.inviteCode) {
+      // Single use: a closed or revoked invite cannot be approved (the owner declines instead).
+      const code = await getDoc(doc(db, "joinCodes", opts.inviteCode));
+      if (!code.exists() || code.get("active") !== true) throw new Error("invite-closed");
+      batch.update(doc(db, "joinCodes", opts.inviteCode), { active: false });
+    }
+    if (opts.remainingInvites) batch.update(doc(db, "businesses", bid), { staffInvites: opts.remainingInvites });
+    // Helpers cannot read the business doc; the public profile tells them which uid is the owner ("by the owner").
+    batch.set(doc(db, "businesses", bid, "public", "profile"), { ownerUid: me }, { merge: true });
     batch.update(reqRef, { ...decided, customerId: null });
     batch.set(doc(db, "businesses", bid, "members", req.uid), {
       businessId: bid,

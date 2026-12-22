@@ -239,6 +239,8 @@ service cloud.firestore {
         allow update: if isStaff(bid)
           && resource.data.areaId in staffAreas(bid)
           && resource.data.get('creditId', null) == null
+          // The owner took this helper's route over for that day (members/{uid}.takeoverDate): the helper's marks stop.
+          && get(memberPath(bid)).data.get('takeoverDate', '') != resource.data.date
           && changed().hasOnly(['status', 'reason', 'note', 'markedBy', 'markedAt'])
           && request.resource.data.status in ['delivered', 'notDelivered', 'pending']
           && request.resource.data.markedBy == me()
@@ -247,6 +249,38 @@ service cloud.firestore {
           && sameIstDay(resource.data.date, request.resource.data.markedAt)
           && markOk(request.resource.data)
           && (resource.data.status == 'pending' || resource.data.markedBy == me());
+      }
+
+      // ---------- Change history: one small append-only record per change (Phase 3 Step 2) ----------
+      // Written in the same batch as the change by the person who made it; only the owner reads it (members never do).
+      match /deliveryLog/{id} {
+        function logOk(d) {
+          return d.keys().hasOnly(['businessId', 'date', 'kind', 'by', 'byName', 'role', 'at', 'deliveryId', 'customerName',
+                 'spot', 'areaId', 'status', 'reason', 'note', 'count', 'helperName'])
+            && d.keys().hasAll(['businessId', 'date', 'kind', 'by', 'byName', 'role', 'at'])
+            && d.businessId == bid && d.by == me() && notFuture(d.at)
+            && d.date is string && d.date.size() == 10
+            && d.byName is string && d.byName.size() <= 60
+            && d.kind in ['mark', 'bulk', 'edit', 'takeover', 'giveback']
+            && d.get('status', 'pending') in ['pending', 'delivered', 'notDelivered']
+            && (d.get('deliveryId', null) == null || (d.deliveryId is string && d.deliveryId.size() <= 80))
+            && (d.get('customerName', null) == null || (d.customerName is string && d.customerName.size() <= 80))
+            && (d.get('spot', null) == null || (d.spot is string && d.spot.size() <= 40))
+            && (d.get('helperName', null) == null || (d.helperName is string && d.helperName.size() <= 60))
+            && markOk(d)
+            && (d.get('count', 0) is int && d.get('count', 0) <= 1000);
+        }
+        // Same limits as a delivery mark on reason and note.
+        function markOk(d) {
+          return (d.get('reason', null) == null || d.reason in ['Door locked', 'Customer said no', 'Out of stock', 'Other'])
+            && (d.get('note', null) == null || (d.note is string && d.note.size() <= 300));
+        }
+        allow create: if isOwner(bid) && request.resource.data.role == 'owner' && logOk(request.resource.data);
+        allow create: if isStaff(bid) && request.resource.data.role == 'staff'
+          && request.resource.data.kind == 'mark'
+          && request.resource.data.get('areaId', '') in staffAreas(bid)
+          && logOk(request.resource.data);
+        allow update, delete: if false;
       }
 
       // ---------- Customer changes: tomorrow's order, skips and pauses (Phase 1: the cutoff lives here) ----------

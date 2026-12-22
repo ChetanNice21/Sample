@@ -34,8 +34,8 @@ Read only the rows for the current step. Open a PNG only for the screen being bu
 | Today | m | Old Today: item filter, route filter, take over route, mark all per society, "Skipped today" collapsed, extra badge | old style | P2S5 (behaviour only) | — |
 | D1 | m | Delivery exceptions: partial qty, not delivered reasons, extra item, mark as planned | reason selected | P2S5 | — |
 | X4 | m | Offline Today: offline banner, "6 waiting to sync", saved-on-phone note | offline | P2S5, P2S8 | — |
-| D6 | m | Staff Today: helper banner, route load, assigned societies, deliver / not delivered / undo | delivered by helper or owner | P2S5 | ST_d |
-| ST_d | d | Staff Today, desktop, sidebar with Today only | — | P2S5 | D6 |
+| D6 | m | Staff Today: helper banner, route load, assigned societies, deliver / not delivered / undo | delivered by helper or owner | P2S5, P3S2 | ST_d |
+| ST_d | d | Staff Today, desktop, sidebar with Today only | — | P2S5, P3S2 | D6 |
 | SR_m | m | Staff reason sheet: 4 reasons, note required for Other | Door locked selected | P2S5 | SR_d |
 | SR_d | d | Staff reason modal | — | P2S5 | SR_m |
 | Customers | m | Customer list: search, filter chips (dues, paused, society), cards with status pills, call, WhatsApp bill | paid, partial, pending, paused | P2S4 | — |

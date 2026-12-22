@@ -2,7 +2,7 @@ import { tomorrow as tomorrowKey, type Rate, type DeliveryExtra, type DeliveryLi
 import type { RowSelectionState } from "@tanstack/react-table";
 import { format, parseISO } from "date-fns";
 import { collection, getDocs } from "firebase/firestore";
-import { BarChart3, CheckCheck, Filter, RefreshCw } from "lucide-react";
+import { BarChart3, CheckCheck, Filter, History, RefreshCw, Truck } from "lucide-react";
 import { Link } from "react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BottomSheet } from "@/components/app/BottomSheet";
@@ -28,7 +28,7 @@ import { MINUTE, readCache } from "@/lib/cache";
 import { auth, db } from "@/lib/firebase";
 import { lastDone, markDone } from "@/lib/once";
 import { loadRates } from "@/features/billing/data";
-import { buildSheet, markDelivery, markMany, saveException, writeSummary, type DeliveryRow } from "./data";
+import { buildSheet, markDelivery, markMany, saveException, setMarkActor, writeSummary, type DeliveryRow } from "./data";
 import { DeliveryDetailPanel } from "./DeliveryDetailPanel";
 import { DeliveryTable } from "./DeliveryTable";
 import { cardStatus, changeChip, itemsText, loadTotals, sortRows, timeOf, totalQty } from "./helpers";
@@ -41,6 +41,8 @@ export default function TodayPage() {
   const { base } = useOwner();
   const desktop = useIsDesktop();
   const uid = auth.currentUser?.uid ?? "";
+  // Marks made here are the owner's; the change history records this name.
+  useEffect(() => setMarkActor(auth.currentUser?.displayName ?? "Owner", "owner"), []);
   const { date, minutes } = useToday(base.tz);
   const { rows, ready, error, capped } = useDeliveries(base.bid, date, null);
   const sync = useSyncState(rows);
@@ -213,6 +215,8 @@ export default function TodayPage() {
           </div>
           <div className="flex items-center gap-3">
             <SyncIndicator state={sync} />
+            <Button size="sm" variant="outline" nativeButton={false} render={<Link to={`/o/${base.bid}/settings/helpers`} />}><Truck aria-hidden /> Helper routes</Button>
+            <Button size="sm" variant="outline" nativeButton={false} render={<Link to={`/o/${base.bid}/history`} />}><History aria-hidden /> History</Button>
             <Button size="sm" variant="outline" onClick={() => void build(date)} disabled={building}><RefreshCw aria-hidden /> Refresh sheet</Button>
           </div>
         </header>
@@ -273,6 +277,7 @@ export default function TodayPage() {
           <BrandLockup size="sm" />
           <div className="flex items-center gap-2">
             <SyncIndicator state={sync} />
+            <Button size="icon-sm" variant="outline" aria-label="Change history" nativeButton={false} render={<Link to={`/o/${base.bid}/history`} />}><History /></Button>
             <Button size="icon-sm" variant="outline" aria-label="Dashboard" nativeButton={false} render={<Link to={`/o/${base.bid}/dashboard`} />}><BarChart3 /></Button>
           </div>
         </div>

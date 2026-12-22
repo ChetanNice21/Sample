@@ -998,3 +998,103 @@ describe("Phase 3 Step 1: one customer, several vendors", () => {
     await assertSucceeds(setDoc(doc(c, `businesses/b2/pauses/c7_${tomorrow}`), pause("b2", "c7", { from: tomorrow, to: tomorrow })));
   });
 });
+
+describe("Phase 3 Step 2: helpers, takeover, change history", () => {
+  const logEntry = (by: string, role: "owner" | "staff", extra: Record<string, unknown> = {}) => ({
+    businessId: "b1", date: TODAY, kind: "mark", by, byName: role === "owner" ? "Sharma" : "Ramesh", role, at: now(),
+    deliveryId: `${TODAY}_c1`, customerName: "Mr. Patil", spot: "A-104", areaId: "a1", status: "delivered", reason: null, note: null, ...extra,
+  });
+  const asAdmin = (fn: (s: Firestore) => Promise<unknown>) => env.withSecurityRulesDisabled(async (ctx) => void (await fn(ctx.firestore() as unknown as Firestore)));
+
+  it("a mark and its history record are written together by the person who made it", async () => {
+    const s = db(STAFF);
+    const batch = writeBatch(s);
+    batch.update(doc(s, "businesses/b1/deliveries/d1"), { status: "delivered", markedBy: STAFF, markedAt: now() });
+    batch.set(doc(s, "businesses/b1/deliveryLog/l1"), logEntry(STAFF, "staff"));
+    await assertSucceeds(batch.commit());
+    const o = db(OWNER);
+    await assertSucceeds(setDoc(doc(o, "businesses/b1/deliveryLog/l2"), logEntry(OWNER, "owner")));
+    await assertSucceeds(setDoc(doc(o, "businesses/b1/deliveryLog/l3"), { businessId: "b1", date: TODAY, kind: "bulk", by: OWNER, byName: "Sharma", role: "owner", at: now(), count: 40, status: "delivered" }));
+  });
+
+  it("history cannot be forged, edited or deleted", async () => {
+    const s = db(STAFF);
+    await assertFails(setDoc(doc(s, "businesses/b1/deliveryLog/f1"), logEntry(OWNER, "staff")));            // someone else's uid
+    await assertFails(setDoc(doc(s, "businesses/b1/deliveryLog/f2"), logEntry(STAFF, "owner")));            // staff claiming to be the owner
+    await assertFails(setDoc(doc(s, "businesses/b1/deliveryLog/f3"), logEntry(STAFF, "staff", { areaId: "a2" }))); // not their area
+    await assertFails(setDoc(doc(s, "businesses/b1/deliveryLog/f4"), logEntry(STAFF, "staff", { kind: "bulk" }))); // staff write marks only
+    await assertFails(setDoc(doc(s, "businesses/b1/deliveryLog/f5"), logEntry(STAFF, "staff", { extra: 1 })));    // unknown field
+    await assertFails(setDoc(doc(s, "businesses/b1/deliveryLog/f6"), logEntry(STAFF, "staff", { businessId: "b2" })));
+    await assertFails(setDoc(doc(s, "businesses/b1/deliveryLog/f7"), logEntry(STAFF, "staff", { at: Timestamp.fromMillis(Date.now() + 3_600_000) })));
+    await assertFails(setDoc(doc(s, "businesses/b1/deliveryLog/f8"), logEntry(STAFF, "staff", { reason: "anything" })));
+    await assertFails(setDoc(doc(db(STAFF_OFF), "businesses/b1/deliveryLog/f9"), logEntry(STAFF_OFF, "staff")));
+    await assertSucceeds(setDoc(doc(s, "businesses/b1/deliveryLog/ok"), logEntry(STAFF, "staff")));
+    await assertFails(updateDoc(doc(s, "businesses/b1/deliveryLog/ok"), { status: "pending" }));
+    await assertFails(deleteDoc(doc(s, "businesses/b1/deliveryLog/ok")));
+    await assertFails(updateDoc(doc(db(OWNER), "businesses/b1/deliveryLog/ok"), { status: "pending" }));
+    await assertFails(deleteDoc(doc(db(OWNER), "businesses/b1/deliveryLog/ok")));
+    // Another vendor's owner can neither write into nor read this vendor's history.
+    await assertFails(setDoc(doc(db(OWNER2), "businesses/b1/deliveryLog/x"), logEntry(OWNER2, "owner")));
+  });
+
+  it("only the owner reads the history: not staff (their own or anyone's), not customers, not another vendor", async () => {
+    await asAdmin((s) => setDoc(doc(s, "businesses/b1/deliveryLog/h1"), logEntry(STAFF, "staff")));
+    await assertSucceeds(getDoc(doc(db(OWNER), "businesses/b1/deliveryLog/h1")));
+    await assertSucceeds(getDocs(query(collection(db(OWNER), "businesses/b1/deliveryLog"), where("date", "==", TODAY))));
+    await assertFails(getDoc(doc(db(STAFF), "businesses/b1/deliveryLog/h1")));
+    await assertFails(getDocs(query(collection(db(STAFF), "businesses/b1/deliveryLog"), where("date", "==", TODAY))));
+    await assertFails(getDoc(doc(db(CUST), "businesses/b1/deliveryLog/h1")));
+    await assertFails(getDoc(doc(db(OWNER2), "businesses/b1/deliveryLog/h1")));
+    // Helpers cannot read each other's member docs (names).
+    await assertFails(getDoc(doc(db(STAFF), `businesses/b1/members/${STAFF_OFF}`)));
+    await assertFails(getDocs(collection(db(STAFF), "businesses/b1/members")));
+  });
+
+  it("route takeover: the helper is stopped for that day only; the owner marks; giving back restores", async () => {
+    const own = db(OWNER);
+    await assertSucceeds(updateDoc(doc(own, `businesses/b1/members/${STAFF}`), { takeoverDate: TODAY }));
+    await assertFails(updateDoc(doc(db(STAFF), "businesses/b1/deliveries/d1"), { status: "delivered", markedBy: STAFF, markedAt: now() }));
+    // Another day (a late offline sync for yesterday) is not affected.
+    await assertSucceeds(updateDoc(doc(db(STAFF), "businesses/b1/deliveries/d4"), { status: "delivered", markedBy: STAFF, markedAt: Timestamp.fromMillis(LATE) }));
+    await assertSucceeds(updateDoc(doc(own, "businesses/b1/deliveries/d1"), { status: "delivered", markedBy: OWNER, markedAt: now() }));
+    // The helper still reads the route (and sees the owner's mark) but cannot undo it.
+    await assertSucceeds(getDoc(doc(db(STAFF), "businesses/b1/deliveries/d1")));
+    await assertFails(updateDoc(doc(db(STAFF), "businesses/b1/deliveries/d1"), { status: "pending", markedBy: STAFF, markedAt: now() }));
+    // Giving the route back lets them mark again (the owner puts the delivery back to pending first).
+    await assertSucceeds(updateDoc(doc(own, `businesses/b1/members/${STAFF}`), { takeoverDate: null }));
+    await assertSucceeds(updateDoc(doc(own, "businesses/b1/deliveries/d1"), { status: "pending", markedBy: OWNER, markedAt: now() }));
+    await assertSucceeds(updateDoc(doc(db(STAFF), "businesses/b1/deliveries/d1"), { status: "delivered", markedBy: STAFF, markedAt: now() }));
+  });
+
+  it("a helper cannot lift their own takeover or change their route; another vendor's owner cannot touch helpers", async () => {
+    await asAdmin((s) => updateDoc(doc(s, `businesses/b1/members/${STAFF}`), { takeoverDate: TODAY }));
+    await assertFails(updateDoc(doc(db(STAFF), `businesses/b1/members/${STAFF}`), { takeoverDate: null }));
+    await assertFails(updateDoc(doc(db(STAFF), `businesses/b1/members/${STAFF}`), { areaIds: ["a1", "a2"] }));
+    await assertFails(updateDoc(doc(db(OWNER2), `businesses/b1/members/${STAFF}`), { areaIds: [] }));
+    await assertSucceeds(updateDoc(doc(db(OWNER), `businesses/b1/members/${STAFF}`), { areaIds: ["a2", "a1"] }));
+  });
+
+  it("per-helper invite codes: single use and revocable by the owner; staff still never read customers or dues", async () => {
+    await asAdmin((s) => setDoc(doc(s, "joinCodes/777777"), {
+      businessId: "b1", businessName: "Vendor b1", kind: "staff", customerId: null, active: true, createdBy: OWNER, areas: [],
+      inviteId: "inv1", helperName: "Ramesh", expiresAt: Timestamp.fromMillis(Date.now() + 86_400_000),
+    }));
+    const req = { businessId: "b1", uid: "newhelper", code: "777777", kind: "staff", customerId: null, name: "Ramesh", areaId: null, wingId: null, flat: null, houseNo: null, status: "pending", createdAt: serverTimestamp() };
+    await assertSucceeds(setDoc(doc(db("newhelper"), "businesses/b1/joinRequests/newhelper"), req));
+    // The owner approves and closes the code in one batch; nobody can use it again.
+    const o = db(OWNER);
+    const batch = writeBatch(o);
+    batch.update(doc(o, "businesses/b1/joinRequests/newhelper"), { status: "approved", customerId: null, decidedAt: serverTimestamp(), decidedBy: OWNER });
+    batch.set(doc(o, "businesses/b1/members/newhelper"), { businessId: "b1", uid: "newhelper", role: "staff", status: "active", areaIds: ["a1"], name: "Ramesh" });
+    batch.update(doc(o, "joinCodes/777777"), { active: false });
+    await assertSucceeds(batch.commit());
+    await assertFails(setDoc(doc(db("second"), "businesses/b1/joinRequests/second"), { ...req, uid: "second" }));
+    // Another vendor's owner cannot revoke it; the helper cannot reopen it.
+    await assertFails(updateDoc(doc(db(OWNER2), "joinCodes/777777"), { active: false }));
+    await assertFails(updateDoc(doc(db("newhelper"), "joinCodes/777777"), { active: true }));
+    const h = db("newhelper");
+    await assertFails(getDoc(doc(h, "businesses/b1/customers/c1")));
+    await assertFails(getDoc(doc(h, "businesses/b1/ledger/open_c1_1")));
+    await assertFails(getDoc(doc(h, "businesses/b1/bills/c1_2026-11")));
+  });
+});

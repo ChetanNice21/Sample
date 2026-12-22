@@ -1,5 +1,5 @@
 import { format } from "date-fns";
-import { AlertTriangle, CalendarOff, ChevronRight, CloudUpload, Tags } from "lucide-react";
+import { AlertTriangle, CalendarOff, ChevronRight, CloudUpload, History, Tags, Truck } from "lucide-react";
 import { Link } from "react-router";
 import { backupStale } from "@/features/backup/status";
 import { useOwner } from "@/features/owner/owner-context";
@@ -37,6 +37,26 @@ export default function SettingsPage() {
           </Link>
         </li>
         <li>
+          <Link to="helpers" className="flex items-center gap-3 p-4">
+            <Truck className="size-5 text-primary" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block text-body font-semibold">Helpers and routes</span>
+              <span className="block text-caption text-muted-foreground">Assign and reorder routes, invite a helper, take a route over for the day</span>
+            </span>
+            <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+          </Link>
+        </li>
+        <li>
+          <Link to="../history" className="flex items-center gap-3 p-4">
+            <History className="size-5 text-primary" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <span className="block text-body font-semibold">Change history</span>
+              <span className="block text-caption text-muted-foreground">Who marked what, and when</span>
+            </span>
+            <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+          </Link>
+        </li>
+        <li>
           <Link to="backup" className="flex items-center gap-3 p-4">
             <CloudUpload className="size-5 text-primary" aria-hidden />
             <span className="min-w-0 flex-1">
@@ -50,7 +70,7 @@ export default function SettingsPage() {
           </Link>
         </li>
       </ul>
-      <p className="text-caption text-muted-foreground">Staff and the rest of settings arrive in later steps.</p>
+      <p className="text-caption text-muted-foreground">The rest of settings arrive in later steps.</p>
     </>
   );
 }

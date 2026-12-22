@@ -1,4 +1,4 @@
-import { formatQty, type DeliveryLine } from "@doordelee/shared";
+import { formatQty, type DeliveryLine, type DeliveryLogEntry } from "@doordelee/shared";
 import type { DeliveryCardStatus } from "@/components/app/DeliveryCard";
 import type { DeliveryRow } from "./data";
 
@@ -58,3 +58,15 @@ export const timeOf = (t: unknown): string => {
   const d = (t as { toDate?: () => Date } | null)?.toDate?.();
   return d ? d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase() : "";
 };
+
+/** "Rahul marked Mr. Patil (A-104) delivered". One line of history for a log record. */
+export function describeLog(e: DeliveryLogEntry): string {
+  const who = e.role === "owner" ? `${e.byName} (owner)` : e.byName;
+  if (e.kind === "takeover") return `${who} took over ${e.helperName ?? "a helper"}'s route`;
+  if (e.kind === "giveback") return `${who} gave ${e.helperName ?? "a helper"}'s route back`;
+  const verb = e.status === "delivered" ? "marked delivered" : e.status === "notDelivered" ? `marked not delivered${e.reason ? `: ${e.reason}` : ""}` : e.status === "pending" ? "put back to pending" : "changed the quantities of";
+  if (e.kind === "bulk") return `${who} ${verb} for ${e.count ?? "several"} deliveries`;
+  if (e.kind === "edit") return `${who} ${e.status ? `${verb} ${e.customerName ?? "a delivery"} and changed quantities` : `changed quantities for ${e.customerName ?? "a delivery"}`}${e.spot ? ` (${e.spot})` : ""}`;
+  return `${who} ${verb} ${e.customerName ?? "a delivery"}${e.spot ? ` (${e.spot})` : ""}`;
+}
+

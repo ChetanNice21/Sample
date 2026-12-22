@@ -248,9 +248,42 @@ function unlocked(ids: string[]): string[] {
   return ok;
 }
 
+/**
+ * Change history (Phase 3 Step 2): one small `deliveryLog` record per change, written in the same batch as the change.
+ * The page that marks says who is acting (name and role); the row facts come from the live listeners' rows, so no read.
+ * Only the owner reads the log; staff may write only their own marks (rules).
+ */
+let actor: { name: string; role: "owner" | "staff" } = { name: "", role: "owner" };
+export function setMarkActor(name: string, role: "owner" | "staff") {
+  actor = { name: name.trim().slice(0, 60) || (role === "owner" ? "Owner" : "Helper"), role };
+}
+const rowMeta = new Map<string, { date: string; customerName: string; spot: string; areaId: string }>();
+export function noteRowMeta(rows: { id: string; date: string; customerName: string; spot: string; areaId: string }[]) {
+  for (const r of rows) rowMeta.set(r.id, { date: r.date, customerName: r.customerName, spot: r.spot, areaId: r.areaId });
+}
+const logRef = (bid: string) => doc(collection(db, "businesses", bid, "deliveryLog"));
+const clip = (v: string | null | undefined, n: number) => (v == null ? null : v.slice(0, n));
+
+function markLog(bid: string, id: string, uid: string, m: Mark) {
+  const meta = rowMeta.get(id);
+  if (!meta) return null; // unknown row: the mark itself still goes through, just without a history record
+  return {
+    ref: logRef(bid),
+    data: {
+      businessId: bid, date: meta.date, kind: "mark", by: uid, byName: actor.name, role: actor.role, at: Timestamp.now(),
+      deliveryId: id, customerName: meta.customerName.slice(0, 80), spot: meta.spot.slice(0, 40), areaId: meta.areaId,
+      status: m.status as "pending" | "delivered" | "notDelivered", reason: m.reason ?? null, note: clip(m.note, 300),
+    },
+  };
+}
+
 export function markDelivery(bid: string, id: string, uid: string, m: Mark) {
   if (!unlocked([id]).length) return;
-  trackMark(updateDoc(doc(db, "businesses", bid, "deliveries", id), markFields(uid, m)));
+  const batch = writeBatch(db);
+  batch.update(doc(db, "businesses", bid, "deliveries", id), markFields(uid, m));
+  const log = markLog(bid, id, uid, m);
+  if (log) batch.set(log.ref, log.data);
+  trackMark(batch.commit());
 }
 
 export function markMany(bid: string, all: string[], uid: string, m: Mark) {
@@ -258,6 +291,17 @@ export function markMany(bid: string, all: string[], uid: string, m: Mark) {
   for (let i = 0; i < ids.length; i += 400) {
     const batch = writeBatch(db);
     ids.slice(i, i + 400).forEach((id) => batch.update(doc(db, "businesses", bid, "deliveries", id), markFields(uid, m)));
+    // One history record per batch ("40 marked delivered"), not one per delivery: keeps writes low.
+    const first = rowMeta.get(ids[i]!);
+    if (ids.length === 1) {
+      const log = markLog(bid, ids[0]!, uid, m);
+      if (log) batch.set(log.ref, log.data);
+    } else if (first) {
+      batch.set(logRef(bid), {
+        businessId: bid, date: first.date, kind: "bulk", by: uid, byName: actor.name, role: actor.role, at: Timestamp.now(),
+        count: Math.min(400, ids.length - i), status: m.status, reason: m.reason ?? null, note: clip(m.note, 300),
+      });
+    }
     trackMark(batch.commit());
   }
 }
@@ -267,6 +311,14 @@ export function saveException(bid: string, id: string, uid: string, p: { lines: 
   if (!unlocked([id]).length) return;
   const batch = writeBatch(db);
   batch.update(doc(db, "businesses", bid, "deliveries", id), { lines: p.lines, extras: p.extras, editedAt: Timestamp.now(), ...(p.mark ? markFields(uid, p.mark) : {}) });
+  const meta = rowMeta.get(id);
+  if (meta) {
+    batch.set(logRef(bid), {
+      businessId: bid, date: meta.date, kind: "edit", by: uid, byName: actor.name, role: actor.role, at: Timestamp.now(),
+      deliveryId: id, customerName: meta.customerName.slice(0, 80), spot: meta.spot.slice(0, 40), areaId: meta.areaId,
+      ...(p.mark ? { status: p.mark.status as "pending" | "delivered" | "notDelivered" } : {}),
+    });
+  }
   trackMark(batch.commit());
 }
 

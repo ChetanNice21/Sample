@@ -1,0 +1,74 @@
+import { today as todayKey, type DeliveryLogEntry } from "@doordelee/shared";
+import { addDays, format, parseISO } from "date-fns";
+import { collection, getDocs, limit, query, where } from "firebase/firestore";
+import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { EmptyState } from "@/components/app/EmptyState";
+import { Button } from "@/components/ui/button";
+import { useOwner } from "@/features/owner/owner-context";
+import { db } from "@/lib/firebase";
+import { describeLog } from "./helpers";
+
+type Entry = DeliveryLogEntry & { id: string };
+const ms = (t: unknown) => (t as { toMillis?: () => number } | null)?.toMillis?.() ?? 0;
+const clock = (t: unknown) => new Date(ms(t)).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }).toUpperCase();
+const PAGE = 40;
+
+/** Change history for a day: who marked what and when. Owner only; one read of up to 300 small records per day opened. */
+export default function HistoryPage() {
+  const { base } = useOwner();
+  const today = todayKey(base.tz);
+  const [date, setDate] = useState(today);
+  const [rows, setRows] = useState<Entry[] | "error" | null>(null);
+  const [shown, setShown] = useState(PAGE);
+
+  useEffect(() => {
+    let live = true;
+    // Date equality only (no index); newest first is sorted here.
+    void getDocs(query(collection(db, "businesses", base.bid, "deliveryLog"), where("date", "==", date), limit(300)))
+      .then((s) => live && setRows(s.docs.map((d) => ({ ...(d.data() as DeliveryLogEntry), id: d.id })).sort((a, b) => ms(b.at) - ms(a.at))))
+      .catch(() => live && setRows("error"));
+    return () => {
+      live = false;
+    };
+  }, [base.bid, date]);
+
+  const go = (d: string) => {
+    setRows(null);
+    setShown(PAGE);
+    setDate(d);
+  };
+  const list = Array.isArray(rows) ? rows : [];
+  return (
+    <>
+      <header className="flex items-center gap-3">
+        <Button size="icon-sm" variant="outline" aria-label="Back" nativeButton={false} render={<Link to="../today" />}><ArrowLeft /></Button>
+        <div className="min-w-0 flex-1">
+          <p className="text-label font-semibold text-muted-foreground">{base.name}</p>
+          <h1 className="font-display text-heading">Change history</h1>
+        </div>
+      </header>
+      <div className="flex items-center justify-between gap-2 rounded-[14px] border border-border bg-surface p-2">
+        <Button size="icon-sm" variant="outline" aria-label="Previous day" onClick={() => go(format(addDays(parseISO(date), -1), "yyyy-MM-dd"))}><ChevronLeft /></Button>
+        <p className="text-body font-semibold">{format(parseISO(date), "EEEE, d MMM yyyy")}</p>
+        <Button size="icon-sm" variant="outline" aria-label="Next day" disabled={date >= today} onClick={() => go(format(addDays(parseISO(date), 1), "yyyy-MM-dd"))}><ChevronRight /></Button>
+      </div>
+      {rows === null && <p className="text-caption text-muted-foreground">Loading…</p>}
+      {rows === "error" && <EmptyState title="Could not load the history" body="Check your connection and try again." action={<Button onClick={() => go(date)}>Try again</Button>} />}
+      {Array.isArray(rows) && list.length === 0 && <EmptyState title="No changes this day" body="Every mark made by you or a helper shows here with who and when." />}
+      {list.length > 0 && (
+        <ul className="flex flex-col divide-y divide-border rounded-[14px] border border-border bg-surface">
+          {list.slice(0, shown).map((e) => (
+            <li key={e.id} className="flex items-start gap-3 p-3">
+              <span className="w-[72px] shrink-0 text-caption font-semibold text-muted-foreground">{clock(e.at)}</span>
+              <span className="min-w-0 flex-1 text-body">{describeLog(e)}{e.kind === "mark" && e.note ? <span className="block text-caption text-muted-foreground">{e.note}</span> : null}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {list.length > shown && <Button variant="outline" onClick={() => setShown((n) => n + PAGE)}>Show more ({list.length - shown} left)</Button>}
+      {list.length >= 300 && <p className="text-caption text-warn">Showing the first 300 changes of the day.</p>}
+    </>
+  );
+}

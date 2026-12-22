@@ -1,7 +1,7 @@
 import { formatQty } from "@doordelee/shared";
 import { MapPin } from "lucide-react";
 
-/** Dark hero: "Load the van" item totals, big delivered count, pending in accent, progress bar. */
+/** Dark hero: "Load the van" item totals, big delivered count, pending in accent, progress bar. Without done/total/pending: the helper's load-only columns. */
 export function LoadSummaryHero({
   title = "Load the van",
   route,
@@ -14,11 +14,34 @@ export function LoadSummaryHero({
   title?: string;
   route?: string;
   items: { name: string; qty: number; unit: string }[];
-  done: number;
-  total: number;
-  pending: number;
+  /** Left out on the helper's screen (D6 / ST_d): load only, in columns. */
+  done?: number;
+  total?: number;
+  pending?: number;
   className?: string;
 }) {
+  if (done == null || total == null || pending == null) {
+    return (
+      <section aria-label={title} className={`rounded-[20px] bg-hero px-5 py-4 text-on-hero ${className ?? ""}`}>
+        <h2 className="text-meta font-bold tracking-[0.08em] text-hero-muted uppercase">{title}</h2>
+        {items.length === 0 ? (
+          <p className="mt-2 text-caption text-hero-muted">Nothing to load today.</p>
+        ) : (
+          <dl className="mt-2 flex flex-wrap gap-y-3">
+            {items.map((i) => (
+              <div key={`${i.name}${i.unit}`} className="border-l border-white/20 px-4 first:border-l-0 first:pl-0 last:pr-0">
+                <dd className="flex items-baseline gap-1">
+                  <span data-num className="font-display text-amount-hero tabular-nums">{formatQty(i.qty)}</span>
+                  <span className="text-row font-bold">{i.unit}</span>
+                </dd>
+                <dt className="text-caption text-hero-muted">{i.name}</dt>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
+    );
+  }
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
     <section aria-label={title} className={`rounded-[20px] bg-hero px-5 pt-4 pb-5 text-on-hero max-md:rounded-b-[28px] ${className ?? ""}`}>

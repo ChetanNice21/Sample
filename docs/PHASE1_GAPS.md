@@ -21,3 +21,8 @@ Written at the end of Prompt 2 (2026-12-21). Items already explained in `docs/LA
 - Security rules tests have never run (BLOCKER in `docs/PROGRESS.md`); no GitHub remote yet.
 - No flow has been tried end to end with a signed-in account (wizard, Today, staff, customer, dashboard, bill); screens were checked with sample data only, light mode at 390 and 1440. Dark mode is token-based (no raw colours in screens) but not screenshotted for every screen.
 - Offline marking is built on Firestore's persistent cache but has not been tested on a real phone.
+
+## Fixed in Phase 3 Step 2 (2026-12-22)
+- Staff hero (two columns of load only, no counter or progress), dark brown helper banner with light text (new `banner` tokens, light and dark), ST_d desktop layout (sidebar with Today, wide cards, chips right of the hero, Synced chip beside the title), society sections per area and wing, "Delivered by Ramesh / the owner / a colleague" lines.
+- Staff route takeover by the owner, change history, per-helper invite links (this file's "Take over a staff route" and LATER 25).
+- Still off from ST_d/D6: Chip shows a check icon the design does not; the design's hero shows pack counts ("4 Curd 400 g") where ours shows quantity and unit; the order of done cards differs (ours: pending first, then by flat).
