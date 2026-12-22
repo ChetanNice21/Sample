@@ -125,8 +125,14 @@ service cloud.firestore {
       function ownerManaged(coll) {
         return coll in ['items', 'areas', 'customers', 'plans', 'orderChanges', 'pauses', 'holidays', 'dailySummaries'];
       }
+      // A customer's createdAt and source are set once, when the customer is created. Every edit (details, dues cache,
+      // link, remove, restore of the same doc) leaves them alone, so a whole-doc overwrite of an existing customer
+      // (an import or a new-customer save racing on another device) carries a new createdAt and is refused.
+      function customerKeysKept(coll) {
+        return coll != 'customers' || resource == null || !changed().hasAny(['createdAt', 'source']);
+      }
       match /{coll}/{docId} {
-        allow create, update: if ownerManaged(coll) && isOwner(bid) && inBusiness(bid);
+        allow create, update: if ownerManaged(coll) && isOwner(bid) && inBusiness(bid) && customerKeysKept(coll);
         allow delete: if ownerManaged(coll) && isOwner(bid);
       }
 

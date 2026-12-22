@@ -550,6 +550,13 @@ export function planRestore(src: BackupFile, cur: Snapshot, ctx: RestoreContext)
       if (spec.name === "customers") {
         const dues = duesOf(id);
         data = { ...data, dues, ...dueFields(dues) };
+        // The rules never let a customer's createdAt or source change: keep today's values on an existing customer.
+        if (now) {
+          for (const f of ["createdAt", "source"]) {
+            if (f in now) data[f] = now[f];
+            else delete data[f];
+          }
+        }
         if (!sameDues(dues, now?.dues as DuesCache | undefined)) duesFixed++;
       }
       if (spec.name === "deliveries" && now) {

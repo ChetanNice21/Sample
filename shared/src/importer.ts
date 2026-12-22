@@ -60,6 +60,8 @@ export function parseCsv(input: string): string[][] {
 export function safeCell(v: string | number | null | undefined): string | number {
   if (v == null) return "";
   if (typeof v === "number") return v;
+  // A plain number written as text ("-500.00", "+919800000001") is not a formula: leave it as is so it opens as a number.
+  if (/^[+-]?\d+(\.\d+)?$/.test(v)) return v;
   return /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
 }
 
@@ -111,7 +113,12 @@ const ALIASES: Record<ImportField, string[]> = {
   schedule: ["schedule", "days", "frequency", "delivery"],
   openingDue: ["openingdue", "due", "dues", "balance", "pending", "previousdue", "previousdues", "outstanding", "amountdue", "opening"],
 };
-const norm = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+/**
+ * Compares names and flats: Unicode-normalised (NFKC: full-width digits, composed and decomposed Devanagari are the
+ * same), lower case, letters, vowel signs (marks) and digits only, so "Wing-A", "wing a" and "WINGA" match, and
+ * "नाम" never collapses to "नम".
+ */
+const norm = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
 
 /**
  * Guesses which column holds each field from the header names. Each column is used once; the owner can change any guess.
@@ -146,6 +153,7 @@ export function normalizePhone(raw: string): { ok: true; phone: string | null } 
     if (s.length === 12 && s.startsWith("91")) s = s.slice(2);
     else if (s.length === 11 && s.startsWith("0")) s = s.slice(1);
     else if (s.length === 13 && s.startsWith("091")) s = s.slice(3);
+    else if (s.length === 14 && s.startsWith("0091")) s = s.slice(4);
   }
   return /^[6-9]\d{9}$/.test(s) ? { ok: true, phone: s } : { ok: false };
 }
@@ -214,7 +222,14 @@ export interface ImportRow {
   id?: string;
 }
 
-const clean = (s: string | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+/**
+ * A cell as text: control characters, zero-width spaces and stray BOMs become spaces, runs of spaces collapse, and the
+ * apostrophe our own exports put before a formula-like cell ("'+91...", "'=x") is taken off again, so an exported
+ * file imports back as it was. ZWJ and ZWNJ stay (Marathi and Hindi spelling uses them).
+ */
+const clean = (s: string | undefined) =>
+  // eslint-disable-next-line no-control-regex -- stripping control characters is the point
+  (s ?? "").replace(/[\u0000-\u001f\u007f\u200b\u2060\ufeff]/g, " ").replace(/\s+/g, " ").trim().replace(/^'(?=[=+\-@])/, "");
 const wingNorm = (s: string) => norm(s.replace(/^\s*(wing|block|tower|building)\s+/i, ""));
 
 /** The address that makes two rows the same customer: society + wing + flat, or area + house. Case and spacing do not matter. */
@@ -229,6 +244,25 @@ export function importId(c: { areaId: string; wingId: string | null; flat: strin
 }
 
 const cell = (r: readonly string[], m: ImportMapping, f: ImportField) => (m[f] === undefined ? "" : clean(r[m[f]!]));
+
+/** The society or area a cell names (same matching everywhere: case, spaces and punctuation do not matter). */
+export function findArea<A extends { name: string }>(areas: readonly A[], text: string): A | undefined {
+  const t = norm(clean(text));
+  return t ? areas.find((a) => norm(a.name) === t) : undefined;
+}
+
+/**
+ * The ids of the societies the file names, matched exactly as `validateRows` matches them, so the duplicate check
+ * reads the existing customers of every society a row will be added to (and of no other).
+ */
+export function fileAreaIds(rows: readonly string[][], mapping: ImportMapping, areas: readonly { id: string; name: string }[]): string[] {
+  const ids = new Set<string>();
+  for (const r of rows) {
+    const a = findArea(areas, cell(r, mapping, "area"));
+    if (a) ids.add(a.id);
+  }
+  return [...ids];
+}
 
 /**
  * Checks every data row (the header is not included in `rows`; `firstLine` is the file line of rows[0], normally 2).
@@ -250,7 +284,7 @@ export function validateRows(rows: readonly string[][], mapping: ImportMapping, 
     if (!ph.ok) problems.push("Phone number is not a valid 10-digit Indian mobile number");
 
     const areaText = get("area");
-    const area = areaText ? ctx.areas.find((a) => norm(a.name) === norm(areaText)) : undefined;
+    const area = findArea(ctx.areas, areaText);
     if (!areaText) problems.push("Society or area is missing");
     else if (!area) problems.push(`"${areaText}" is not one of your societies or areas (add it in setup first)`);
 

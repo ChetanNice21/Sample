@@ -45,7 +45,8 @@ export type ImportResult = ImportProgress & { failedAt?: number; error?: string 
 
 /**
  * Writes the planned batches one after another, each one an atomic commit. Create-only: before each batch the ids are
- * looked up and any that already exist (a previous run, or an edited customer) are skipped, never overwritten. A stopped
+ * looked up and any that already exist (a previous run, or an edited customer) are skipped, never overwritten; the
+ * rules back this up (an existing customer's createdAt never changes, ledger entries are create-only). A stopped
  * run is resumed by choosing the file again: rows already added show as "already a customer" and are left alone.
  * Needs a connection (each commit is awaited so a failure is reported, not queued).
  */
@@ -55,30 +56,17 @@ export async function runImport(bid: string, tz: string, batches: ImportWrite[][
   try {
     for (const rows of batches) {
       if (signal?.stop) return { ...p, error: "Stopped. Choose the file again to continue with the rest." };
-      const found = new Set<string>();
-      for (const ids of chunks(rows.map((r) => r.id))) {
-        const snap = await getDocs(query(col(bid, "customers"), where(documentId(), "in", ids)));
-        snap.docs.forEach((d) => found.add(d.id));
+      let added: number;
+      try {
+        added = await commitNew(bid, tz, rows);
+      } catch (e) {
+        // The rules refuse a write over an existing customer (createdAt is set once). That happens when another device
+        // or tab added some of these rows after the look-up: look again and add only what is still new, once.
+        if ((e as { code?: string })?.code !== "permission-denied") throw e;
+        added = await commitNew(bid, tz, rows);
       }
-      const fresh = rows.filter((r) => !found.has(r.id));
-      if (fresh.length) {
-        const batch = writeBatch(db);
-        for (const r of fresh) {
-          const customer: Customer & { createdAt: unknown } = { businessId: bid, ...r.customer, status: "active", source: "import", createdAt: serverTimestamp() };
-          batch.set(doc(db, "businesses", bid, "customers", r.id), customer);
-          if (r.items.length) {
-            const [pid, plan] = planDoc(bid, r.id, tz, r.schedule, r.items);
-            batch.set(doc(db, "businesses", bid, "plans", pid), plan);
-          }
-          if (r.duePaise) {
-            // The ordinary ledger code: one create-only openingDue entry (open_{id}_1) and the dues cache in the same batch.
-            addDueEntries(batch, bid, { id: r.id, dues: EMPTY_DUES }, [{ amountPaise: r.duePaise, period: "before", note: "Imported opening due" }], 1);
-          }
-        }
-        await batch.commit();
-      }
-      p.added += fresh.length;
-      p.skipped += rows.length - fresh.length;
+      p.added += added;
+      p.skipped += rows.length - added;
       p.done += rows.length;
       onProgress({ ...p });
     }
@@ -89,6 +77,34 @@ export async function runImport(bid: string, tz: string, batches: ImportWrite[][
     dropCustomerCache(bid);
     dropDuesCaches(bid);
   }
+}
+
+/** Looks the batch's ids up and commits the ones not there yet in one atomic batch. Returns how many were added. */
+async function commitNew(bid: string, tz: string, rows: ImportWrite[]): Promise<number> {
+  const found = new Set<string>();
+  for (const ids of chunks(rows.map((r) => r.id))) {
+    const snap = await getDocs(query(col(bid, "customers"), where(documentId(), "in", ids)));
+    snap.docs.forEach((d) => found.add(d.id));
+  }
+  const fresh = rows.filter((r) => !found.has(r.id));
+  if (!fresh.length) return 0;
+  const batch = writeBatch(db);
+  for (const r of fresh) {
+    const customer: Customer & { createdAt: unknown } = { businessId: bid, ...r.customer, status: "active", source: "import", createdAt: serverTimestamp() };
+    batch.set(doc(db, "businesses", bid, "customers", r.id), customer);
+    if (r.items.length) {
+      const [pid, plan] = planDoc(bid, r.id, tz, r.schedule, r.items);
+      batch.set(doc(db, "businesses", bid, "plans", pid), plan);
+    }
+    if (r.duePaise) {
+      // The ordinary ledger code: one create-only openingDue entry (open_{id}_1) and the dues cache in the same batch.
+      // The rules refuse rewriting a ledger entry and changing an existing customer's createdAt, so a row that raced
+      // in from another device fails the whole batch instead of doubling a due or wiping a dues cache.
+      addDueEntries(batch, bid, { id: r.id, dues: EMPTY_DUES }, [{ amountPaise: r.duePaise, period: "before", note: "Imported opening due" }], 1);
+    }
+  }
+  await batch.commit();
+  return fresh.length;
 }
 
 function errorText(e: unknown): string {

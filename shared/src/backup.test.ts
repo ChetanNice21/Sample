@@ -216,6 +216,22 @@ describe("restore plan", () => {
     expect(r.plan.impact.find((i) => i.name === "items")).toMatchObject({ same: 1, add: 0, change: 0 });
   });
 
+  it("keeps an existing customer's createdAt and source (the rules refuse changing them)", () => {
+    const src = file({}, { customers: { c1: cust("Patil", { createdAt: ts(100), source: "manual" }), c2: cust("Khan", { createdAt: ts(200), source: "import" }) } });
+    const cur = snap({ customers: { c1: cust("Patil EDITED", { createdAt: ts(999), source: "import" }) } });
+    const r = planRestore(src, cur, ctx);
+    if (!r.ok) throw new Error(r.error);
+    const c1 = r.plan.ops.find((o) => o.id === "c1")!.data;
+    expect(c1).toMatchObject({ name: "Patil", createdAt: ts(999), source: "import" });
+    // A customer missing today is created as in the backup.
+    expect(r.plan.ops.find((o) => o.id === "c2")!.data).toMatchObject({ createdAt: ts(200), source: "import" });
+    // A current doc without the fields gets none, so nothing protected is added either.
+    const bare = planRestore(src, snap({ customers: { c1: cust("Old") } }), ctx);
+    if (!bare.ok) throw new Error(bare.error);
+    const d = bare.plan.ops.find((o) => o.id === "c1")!.data;
+    expect("createdAt" in d || "source" in d).toBe(false);
+  });
+
   it("keeps a customer's current app link on the same business", () => {
     const r = planRestore(file({}, { customers: { c1: cust("Patil") } }), snap({ customers: { c1: cust("Patil", { linkedUid: "u1" }) } }), ctx);
     if (!r.ok) throw new Error(r.error);

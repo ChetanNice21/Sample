@@ -1,5 +1,6 @@
 import {
   FIELD_LABEL,
+  fileAreaIds,
   guessMapping,
   IMPORT_FIELDS,
   IMPORT_MAX_ROWS,
@@ -94,10 +95,8 @@ export default function ImportPage() {
     setStage("checking");
     try {
       const body = table.slice(1);
-      const areaIds = [...new Set(body.map((r) => (mapping.area === undefined ? "" : (r[mapping.area] ?? "").replace(/\s+/g, " ").trim().toLowerCase())).filter(Boolean))]
-        .map((nm) => base.areas.find((a) => a.name.replace(/\s+/g, " ").trim().toLowerCase() === nm)?.id)
-        .filter((x): x is string => !!x);
-      const ex = await loadExistingKeys(base.bid, areaIds);
+      // Same matching as the row check, so every society a row will be added to has its customers read.
+      const ex = await loadExistingKeys(base.bid, fileAreaIds(body, mapping, base.areas));
       setExistingReads(ex.reads);
       setCapped(ex.capped);
       setRows(validateRows(body, mapping, ctx, ex.keys));

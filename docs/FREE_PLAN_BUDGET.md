@@ -218,3 +218,12 @@ deterministic id, so retries add no writes. Totals in section 11 are unchanged.
 - **Import writes:** at most 4 per customer (customer, plan, opening-due ledger entry, dues-cache update), shown before the run; 200 customers a run is at most 800 writes (4% of 20,000 a day). Batches of 50 rows (at most 200 operations, under the 500 limit).
 - **Export reads:** one read per document exported, shown first (a count query costs 1 read per 1,000 matches). Customers: one per customer. Deliveries: one per delivery in the range (200 customers for 31 days is about 6,200 reads, 12% of the daily 50,000; refused above 10,000 or 93 days). Bills and payments: one per bill or payment plus the customer list for names (cached 5 minutes). Always paginated 500 at a time, stoppable, nothing in loops.
 - **Indexes:** none (single-field ranges on `date`, `month`, `paidOn`; customers by `name`).
+
+## 16. Phase 3 Step 5 (import and export review, 2026-12-22)
+
+- **No new steady reads or writes.** The rules change reads nothing extra (it compares fields of the doc being written).
+- **Import race retry:** when the rules refuse a batch (another device added some of its rows), the app looks those ids up once more (`documentId in`, chunks of 30: at most 2 queries, billed for the docs found, at least 1 each) and commits only the new rows. Only happens in a race.
+- **Duplicate check now matches societies like the rows** (punctuation and spacing ignored). A file naming a society as "Green-Valley" used to skip reading its customers (no reads, but duplicates); now it reads them (1 read per existing customer, as in section 15). The read count is shown before the run.
+- **Re-runs of a long file:** each run reads the named societies' customers again (about 1 read per existing customer). A 1,000-row file at 200 rows a run into a society of 1,000 customers is 5 runs: about 5,000 reads in total, 10% of a day's 50,000.
+- **Exports** were checked: every export is a count query first, then pages of 500, stopped at 10,000 documents (deliveries at most 93 days); bills and payments read the customer list once more for names (cached 5 minutes). Largest single export: about 10,000 + customers reads.
+

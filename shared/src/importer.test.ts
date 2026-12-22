@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_DUES,
+  fileAreaIds,
+  findArea,
   IMPORT_BATCH_ROWS,
   IMPORT_MAX_ROWS,
   applyEntry,
@@ -228,4 +230,90 @@ it("mapping can be changed by the owner (swapped columns)", () => {
   const swapped: ImportMapping = { ...m, name: 4, flat: 0 };
   const [r] = validateRows([["302", "98765 43210", "Green Valley", "Wing A", "Mr. Patil", "", "", "", "", ""]], swapped, ctx, none);
   expect(r!.customer).toMatchObject({ name: "Mr. Patil", flat: "302" });
+});
+
+describe("Step 5 review: validation edge cases", () => {
+  it("phones: 0091, Excel number text, Devanagari or too long digits", () => {
+    expect(normalizePhone("0091 98765 43210")).toEqual({ ok: true, phone: "9876543210" });
+    expect(normalizePhone("9876543210.0")).toEqual({ ok: true, phone: "9876543210" });
+    expect(normalizePhone("९८७६५४३२१०").ok).toBe(false);
+    expect(normalizePhone("98765432101234567890").ok).toBe(false);
+    expect(normalizePhone("5876543210").ok).toBe(false);
+  });
+  it("money: huge, negative, NaN-like and exponent values are refused; paise are exact", () => {
+    for (const v of ["-100", "1e5", "NaN", "Infinity", "(100)", "99999999999999999999", "10000000.01", "12.345", "."]) expect(parseDuePaise(v).ok).toBe(false);
+    expect(parseDuePaise("10000000")).toEqual({ ok: true, paise: 1_000_000_000 });
+    expect(parseDuePaise("0.10")).toEqual({ ok: true, paise: 10 });
+    expect(parseDuePaise("Rs. 1,20,000.5")).toEqual({ ok: true, paise: 12_000_050 });
+  });
+  it("long strings are refused per field, not truncated", () => {
+    const [r] = validateRows([row({ n: "x".repeat(81), f: "1".repeat(21) })], m, ctx, none);
+    expect(r!.status).toBe("invalid");
+    expect(r!.problems.join(" ")).toMatch(/80 characters.*Flat number is too long/);
+  });
+  it("control characters and zero-width spaces are cleaned; ZWJ in Marathi is kept", () => {
+    const [r] = validateRows([row({ n: "Mr.\u200b Pa\u0007til", f: "\ufeff302" }), row({ n: "क्\u200dष", f: "303" })], m, ctx, none);
+    expect(r!.customer).toMatchObject({ name: "Mr. Pa til", flat: "302" });
+    // eslint-disable-next-line no-control-regex -- checking control characters are gone
+    expect(r!.customer!.name).not.toMatch(/[\u0000-\u001f\u200b]/);
+  });
+  it("Devanagari names keep their vowel signs when compared (no false duplicates)", () => {
+    const dev: ImportContext = { ...ctx, areas: [...ctx.areas, { id: "a9", name: "नाम सोसायटी", kind: "society", wings: [] }, { id: "a8", name: "नम सोसायटी", kind: "society", wings: [] }] };
+    expect(findArea(dev.areas, "नम सोसायटी")?.id).toBe("a8");
+    expect(findArea(dev.areas, "नाम  सोसायटी")?.id).toBe("a9");
+    // Composed and decomposed forms, and full-width digits, are the same flat.
+    const rows = validateRows([row({ s: "Sunrise", w: "", f: "３０２" }), row({ s: "Sunrise", w: "", f: "302", n: "Other" })], m, dev, none);
+    expect(rows.map((x) => x.status)).toEqual(["ok", "duplicateInFile"]);
+  });
+  it("formula injection both ways: an exported cell imports back without the apostrophe", () => {
+    const exported = parseCsv(toCsv([headers, row({ n: "=Patil", p: "+91 98765 43210" })]));
+    const [r] = validateRows(exported.slice(1), m, ctx, none);
+    expect(r!.customer).toMatchObject({ name: "=Patil", phone: "9876543210" });
+    // A name that just starts with an apostrophe is kept as typed.
+    const [q] = validateRows([row({ n: "'Ravi" })], m, ctx, none);
+    expect(q!.customer!.name).toBe("'Ravi");
+  });
+  it("plain numbers written as text are not prefixed (negative dues stay numbers)", () => {
+    for (const v of ["-500.00", "1200.50", "+919800000001", "0"]) expect(safeCell(v)).toBe(v);
+    for (const v of ["-1+2", "+1)", "-A1", "=1"]) expect(safeCell(v)).toBe(`'${v}`);
+  });
+});
+
+describe("Step 5 review: duplicates", () => {
+  it("the societies read for the duplicate check are matched like the rows (punctuation and spacing variants)", () => {
+    const rows = [row({ s: "green-valley" }), row({ s: "GREENVALLEY" }), row({ s: " sun rise " }), row({ s: "Nowhere" })];
+    expect(fileAreaIds(rows, m, ctx.areas).sort()).toEqual(["a1", "a2"]);
+    // Every row that validates names a society whose customers were read.
+    const ids = new Set(fileAreaIds(rows, m, ctx.areas));
+    for (const r of validateRows(rows, m, ctx, none)) if (r.customer) expect(ids.has(r.customer.areaId)).toBe(true);
+  });
+  it("an existing customer typed with a different case, spacing or wing word is still found", () => {
+    const [first] = validateRows([row()], m, ctx, none);
+    const [again] = validateRows([row({ s: "  green valley", w: "a", f: " 302 " })], m, ctx, new Set([first!.key!]));
+    expect(again!.status).toBe("existing");
+    expect(again!.id).toBe(first!.id);
+  });
+  it("ids never collide across societies, wings, flats and houses, and hold only safe characters", () => {
+    const ids = validateRows(
+      [row(), row({ w: "Wing B" }), row({ f: "3020" }), row({ s: "Sunrise", w: "" }), row({ s: "Old Town", w: "", f: "302" }), row({ f: "302/A" }), row({ f: "302 A" })],
+      m, ctx, none,
+    ).map((r) => r.id);
+    expect(new Set(ids.slice(0, 6)).size).toBe(6);
+    // "302/A" and "302 A" are the same flat (punctuation ignored, documented).
+    expect(ids[5]).toBe(ids[6]);
+    for (const id of ids) expect(id).toMatch(/^imp_[A-Za-z0-9._~-]+$/);
+  });
+});
+
+describe("Step 5 review: write cost per batch", () => {
+  it("a batch never exceeds Firestore's 500 operations and a run stays far inside the daily writes", () => {
+    const rows = validateRows(Array.from({ length: 250 }, (_, i) => row({ f: String(1000 + i) })), m, ctx, none);
+    const batches = planBatches(rows);
+    for (const b of batches) {
+      const ops = b.reduce((n, w) => n + 1 + (w.items.length ? 1 : 0) + (w.duePaise ? 2 : 0), 0);
+      expect(ops).toBeLessThanOrEqual(500);
+    }
+    expect(summarize(rows).writes).toBeLessThanOrEqual(IMPORT_MAX_ROWS * 4);
+    expect(summarize(rows).later).toBe(50);
+  });
 });

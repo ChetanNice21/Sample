@@ -1124,3 +1124,55 @@ describe("Phase 3 Step 2: helpers, takeover, change history", () => {
     await assertFails(getDoc(doc(h, "businesses/b1/bills/c1_2026-11")));
   });
 });
+
+describe("import is create-only (Phase 3 Step 5 review)", () => {
+  const imported = (over: Record<string, unknown> = {}) => ({
+    businessId: "b1", name: "Mr. Kale", phone: null, areaId: "a1", wingId: null, flat: "101", houseNo: null, address: null,
+    status: "active", source: "import", createdAt: serverTimestamp(), ...over,
+  });
+  const openDue = (cid: string) => ({ businessId: "b1", customerId: cid, type: "openingDue", amountPaise: 50000, period: "before", note: "Imported opening due", createdBy: OWNER, createdAt: serverTimestamp() });
+
+  it("a new imported customer with plan and opening due goes in as one batch", async () => {
+    const o = db(OWNER);
+    const b = writeBatch(o);
+    b.set(doc(o, "businesses/b1/customers/imp_a1~~101"), imported());
+    b.set(doc(o, "businesses/b1/plans/imp_a1~~101_2026-12-22"), { businessId: "b1", customerId: "imp_a1~~101", effectiveFrom: "2026-12-22", schedule: { kind: "daily" }, items: [] });
+    b.set(doc(o, "businesses/b1/ledger/open_imp_a1~~101_1"), openDue("imp_a1~~101"));
+    b.update(doc(o, "businesses/b1/customers/imp_a1~~101"), { "dues.debits.before": 50000, duePaise: 50000, dueSince: "0000-00" });
+    await assertSucceeds(b.commit());
+  });
+
+  it("a second import of the same row (another device or tab) cannot overwrite the customer or its due", async () => {
+    const o = db(OWNER);
+    await assertSucceeds(setDoc(doc(o, "businesses/b1/customers/imp_a1~~102"), imported({ flat: "102" })));
+    await assertSucceeds(updateDoc(doc(o, "businesses/b1/customers/imp_a1~~102"), { name: "Mr. Kale (edited)", duePaise: 1000 }));
+    // Whole-doc overwrite: carries a new createdAt, refused (with or without dues in the batch).
+    await assertFails(setDoc(doc(o, "businesses/b1/customers/imp_a1~~102"), imported({ flat: "102" })));
+    const b = writeBatch(o);
+    b.set(doc(o, "businesses/b1/customers/imp_a1~~102"), imported({ flat: "102" }));
+    b.set(doc(o, "businesses/b1/ledger/open_imp_a1~~102_1"), openDue("imp_a1~~102"));
+    await assertFails(b.commit());
+    // An older customer without createdAt cannot be overwritten either (createdAt would be added).
+    await assertFails(setDoc(doc(o, "businesses/b1/customers/c9"), imported({ name: "Mrs. Nair" })));
+    // The opening-due entry itself is create-only.
+    await assertSucceeds(setDoc(doc(o, "businesses/b1/ledger/open_imp_a1~~102_1"), openDue("imp_a1~~102")));
+    await assertFails(setDoc(doc(o, "businesses/b1/ledger/open_imp_a1~~102_1"), { ...openDue("imp_a1~~102"), amountPaise: 1 }));
+  });
+
+  it("ordinary edits still work; createdAt and source never change", async () => {
+    const o = db(OWNER);
+    await assertSucceeds(setDoc(doc(o, "businesses/b1/customers/imp_a1~~103"), imported({ flat: "103" })));
+    const ref = doc(o, "businesses/b1/customers/imp_a1~~103");
+    await assertSucceeds(updateDoc(ref, { name: "New name", phone: "9876543210", flat: "103A" }));
+    await assertSucceeds(updateDoc(ref, { status: "removed" }));
+    await assertSucceeds(updateDoc(ref, { linkedUid: "someone" }));
+    await assertFails(updateDoc(ref, { source: "manual" }));
+    await assertFails(updateDoc(ref, { createdAt: serverTimestamp() }));
+    // A restore of the same doc (same createdAt and source) is allowed.
+    const same = (await getDoc(ref)).data()!;
+    await assertSucceeds(setDoc(ref, { ...same, name: "Restored name" }));
+    // Another vendor can never write it.
+    await assertFails(setDoc(doc(db(OWNER2), "businesses/b1/customers/imp_a1~~104"), imported({ flat: "104" })));
+    await assertFails(setDoc(doc(db(OWNER2), "businesses/b1/customers/imp_a1~~105"), imported({ flat: "105", businessId: "b2" })));
+  });
+});
