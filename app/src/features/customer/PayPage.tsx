@@ -1,4 +1,5 @@
-import { amountToPay, isAndroid, monthKey, parseRupees, pendingClaimsPaise, periodLabel, today, formatPaise } from "@doordelee/shared";
+import { amountToPay, isAndroid, monthKey, parseRupees, pendingClaimsPaise, today, formatPaise } from "@doordelee/shared";
+import { periodLabel } from "@/i18n/format";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";

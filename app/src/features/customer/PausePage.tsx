@@ -1,5 +1,6 @@
 import { DEFAULT_CUTOFF, MAX_PAUSE_DAYS, firstOpenDay, formatMinutes, isOpenForChanges, planPauses } from "@doordelee/shared";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { ArrowLeft, Pause } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";

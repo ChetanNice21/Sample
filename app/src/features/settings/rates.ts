@@ -1,5 +1,6 @@
 import { lastDayOf, type Rate } from "@doordelee/shared";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { collection, doc, serverTimestamp, writeBatch } from "firebase/firestore";
 import { track } from "@/features/setup/data";
 import { readCache } from "@/lib/cache";

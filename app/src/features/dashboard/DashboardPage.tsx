@@ -1,5 +1,6 @@
 import { formatPaise, monthKey, today as todayKey, tomorrow as tomorrowKey, type Customer, type DailySummary } from "@doordelee/shared";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { AmountText } from "@/components/app/AmountText";

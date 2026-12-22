@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { format } from "@/i18n/date";
 import { AlertTriangle, CalendarOff, ChevronRight, CloudUpload, FileSpreadsheet, History, Tags, TrendingUp, Truck } from "lucide-react";
 import { Link } from "react-router";
 import { backupStale } from "@/features/backup/status";

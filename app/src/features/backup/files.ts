@@ -1,5 +1,5 @@
 import { backupCounts, tsMillis, validateBackup, type BackupFile, type Doc } from "@doordelee/shared";
-import { format } from "date-fns";
+import { format } from "@/i18n/date";
 
 /**
  * Backup files: the JSON (the restorable copy, gzip-compressed on Drive with the browser's own CompressionStream)

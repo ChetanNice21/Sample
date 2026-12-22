@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { format } from "@/i18n/date";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { OfferBanner } from "@/components/app/OfferBanner";

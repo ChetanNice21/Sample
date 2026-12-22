@@ -1,6 +1,7 @@
 import { OfflineBanner } from "@/components/app/OfflineBanner";
 import type { Area, NotDeliveredReason } from "@doordelee/shared";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { ListChecks, Lock, Repeat, UserCheck } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";

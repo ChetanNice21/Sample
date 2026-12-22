@@ -19,3 +19,4 @@ export * from "./backup";
 export * from "./vendors";
 export * from "./profit";
 export * from "./importer";
+export * from "./lang";

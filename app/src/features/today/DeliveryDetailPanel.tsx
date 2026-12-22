@@ -1,5 +1,6 @@
 import { formatQty, type DeliveryLine, type DeliveryLogEntry } from "@doordelee/shared";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { collection, doc, getDoc, getDocs, limit, query, where } from "firebase/firestore";
 import { Check, CircleX, History, MapPin } from "lucide-react";
 import { useEffect, useState } from "react";

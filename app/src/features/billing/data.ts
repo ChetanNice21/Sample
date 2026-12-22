@@ -1,5 +1,6 @@
 import { billDocId, monthCharges, type Customer, type Delivery, type MonthCharges, type Rate } from "@doordelee/shared";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { collection, doc, getDoc, getDocs, limit, query, serverTimestamp, updateDoc } from "firebase/firestore";
 import { MINUTE, readCache } from "@/lib/cache";
 import { db } from "@/lib/firebase";

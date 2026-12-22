@@ -1,5 +1,6 @@
 import { offerStatus, type OfferAudience, type OfferStatus } from "@doordelee/shared";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { Megaphone, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";

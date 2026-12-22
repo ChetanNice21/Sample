@@ -1,5 +1,6 @@
 import { creditProblem, deliveryAmount, formatPaise, formatQty, parseRupees, type Complaint, type Customer, type Delivery } from "@doordelee/shared";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { collection, doc, getDoc, limit, onSnapshot, query, where } from "firebase/firestore";
 import { ArrowLeft, Check } from "lucide-react";
 import { useEffect, useState } from "react";

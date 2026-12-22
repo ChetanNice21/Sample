@@ -1,5 +1,6 @@
 import { backupCounts, RESTORE_WRITES_PER_DAY, type BackupFile } from "@doordelee/shared";
-import { differenceInCalendarDays, format } from "date-fns";
+import { differenceInCalendarDays } from "date-fns";
+import { format } from "@/i18n/date";
 import { ArrowLeft, Cloud, CloudUpload, Download, FileText, History, Upload } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";

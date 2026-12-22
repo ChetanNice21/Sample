@@ -1,6 +1,8 @@
-import { formatPaise, periodLabel, type PaymentClaim } from "@doordelee/shared";
+import { formatPaise, type PaymentClaim } from "@doordelee/shared";
+import { periodLabel } from "@/i18n/format";
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
-import { format, isToday, isYesterday } from "date-fns";
+import { isToday, isYesterday } from "date-fns";
+import { format } from "@/i18n/date";
 import { ArrowLeft, Bell, Check, Receipt, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router";

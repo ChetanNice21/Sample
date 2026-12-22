@@ -12,6 +12,8 @@ export interface UserProfile {
   phoneVerified: boolean;
   lastRole: Role | null;
   lastBusinessId: string | null;
+  /** The user's own screen language ("en", "hi", "mr"); saved from Welcome or Settings. */
+  lang?: "en" | "hi" | "mr";
 }
 
 export interface Member {

@@ -1,5 +1,6 @@
-import { duesEntries, monthKey, periodLabel, today as todayKey, withDues } from "@doordelee/shared";
-import { format } from "date-fns";
+import { duesEntries, monthKey, today as todayKey, withDues } from "@doordelee/shared";
+import { periodLabel } from "@/i18n/format";
+import { format } from "@/i18n/date";
 import { ArrowLeft, Download, Receipt, Send } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";

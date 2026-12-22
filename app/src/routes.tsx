@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { createBrowserRouter, Navigate, Outlet } from "react-router";
 import { RequireAuth } from "@/components/app/RequireAuth";
+import { LanguageSync } from "@/components/app/LanguageSync";
 import { AuthProvider } from "@/lib/auth";
 import { homePath } from "@/lib/auth-actions";
 import { useAuth } from "@/lib/auth-context";
@@ -53,6 +54,7 @@ const CustomerNotReceivedPage = lazy(() => import("@/features/customer/NotReceiv
 function Root() {
   return (
     <AuthProvider>
+      <LanguageSync />
       <Suspense fallback={null}>
         <Outlet />
       </Suspense>

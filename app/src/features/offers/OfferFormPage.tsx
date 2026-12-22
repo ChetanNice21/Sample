@@ -1,5 +1,6 @@
 import { audienceCount, formatMinutes, MAX_OFFER_CUSTOMERS, istInstant, offerProblem, OFFER_COLORS, OFFER_ICONS, type OfferAudience, type OfferColor, type OfferIcon, today as todayKey, tomorrow as tomorrowKey } from "@doordelee/shared";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { ArrowLeft, Check, Clock, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";

@@ -1,6 +1,6 @@
 import { Megaphone } from "lucide-react";
 import { Link } from "react-router";
-import { format } from "date-fns";
+import { format } from "@/i18n/date";
 import { EmptyState } from "@/components/app/EmptyState";
 import { OfferBanner } from "@/components/app/OfferBanner";
 import { Button } from "@/components/ui/button";

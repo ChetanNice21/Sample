@@ -1,5 +1,6 @@
 import { today as todayKey, type DeliveryLogEntry } from "@doordelee/shared";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";

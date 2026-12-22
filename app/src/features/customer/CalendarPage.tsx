@@ -1,5 +1,6 @@
 import { canComplain, formatQty, today } from "@doordelee/shared";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { useState } from "react";
 import { Link } from "react-router";
 import { CalendarMonth, type DayState } from "@/components/app/CalendarMonth";

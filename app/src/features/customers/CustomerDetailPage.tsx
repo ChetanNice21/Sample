@@ -1,5 +1,7 @@
-import { allocateDues, dueFields, parseRupees, periodLabel as monthLabel, type Customer, type DuesCache, type Plan, type PlanLine, type Schedule } from "@doordelee/shared";
-import { addMonths, format } from "date-fns";
+import { allocateDues, dueFields, parseRupees, type Customer, type DuesCache, type Plan, type PlanLine, type Schedule } from "@doordelee/shared";
+import { periodLabel as monthLabel } from "@/i18n/format";
+import { addMonths } from "date-fns";
+import { format } from "@/i18n/date";
 import { doc, getDoc } from "firebase/firestore";
 import { ArrowLeft, Pencil, Phone, Plus, Receipt, Send, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";

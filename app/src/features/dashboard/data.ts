@@ -1,5 +1,6 @@
 import { overdueCutoff, type Customer, type DailySummary } from "@doordelee/shared";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { collection, getAggregateFromServer, getCountFromServer, getDocs, limit, orderBy, query, sum, where, type Query } from "firebase/firestore";
 import { MINUTE, readCache } from "@/lib/cache";
 import { db } from "@/lib/firebase";

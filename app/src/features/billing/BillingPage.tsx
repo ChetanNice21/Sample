@@ -1,6 +1,7 @@
-import { monthKey, monthsToClose, paymentStatus, periodLabel, today as todayKey, type PaymentStatus } from "@doordelee/shared";
+import { monthKey, monthsToClose, paymentStatus, today as todayKey, type PaymentStatus } from "@doordelee/shared";
+import { periodLabel } from "@/i18n/format";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
-import { format } from "date-fns";
+import { format } from "@/i18n/date";
 import { BarChart3, ChevronRight, Lock, Send } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";

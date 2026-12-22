@@ -6,7 +6,8 @@ import {
   tomorrow,
   today,
 } from "@doordelee/shared";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { Bell, ChevronRight, Package, Pause, Phone } from "lucide-react";
 import { Link } from "react-router";
 import { toast } from "sonner";

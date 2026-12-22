@@ -1,5 +1,7 @@
-import { allocateDues, duesEntries, formatPaise, parseRupees, paymentPreview, periodLabel, MAX_CLAIM_PAISE, type Customer, type PaymentClaim } from "@doordelee/shared";
-import { format, parseISO } from "date-fns";
+import { allocateDues, duesEntries, formatPaise, parseRupees, paymentPreview, MAX_CLAIM_PAISE, type Customer, type PaymentClaim } from "@doordelee/shared";
+import { periodLabel } from "@/i18n/format";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { doc, getDoc } from "firebase/firestore";
 import { ArrowLeft, Check, Pencil, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";

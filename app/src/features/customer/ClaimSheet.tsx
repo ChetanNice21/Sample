@@ -1,5 +1,6 @@
 import { claimError, claimId, formatPaise, normalizeUtr, parseRupees, today as todayKey, type Paise } from "@doordelee/shared";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BottomSheet } from "@/components/app/BottomSheet";

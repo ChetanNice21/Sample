@@ -1,4 +1,5 @@
-import { duesEntries, nextToSend, periodLabel, sendProgress, withDues } from "@doordelee/shared";
+import { duesEntries, nextToSend, sendProgress, withDues } from "@doordelee/shared";
+import { periodLabel } from "@/i18n/format";
 import { ArrowLeft, Check, Send } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";

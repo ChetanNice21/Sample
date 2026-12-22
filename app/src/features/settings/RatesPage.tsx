@@ -1,5 +1,6 @@
 import { dayRatesOn, formatPaise, isNewerRate, parseRupees, today as todayKey, type Rate } from "@doordelee/shared";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";

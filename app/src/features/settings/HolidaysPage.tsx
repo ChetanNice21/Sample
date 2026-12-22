@@ -1,5 +1,6 @@
 import { today as todayKey, tomorrow as tomorrowKey, type Holiday } from "@doordelee/shared";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { ArrowLeft, Bell, Plus, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";

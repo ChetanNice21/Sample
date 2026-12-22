@@ -1,0 +1,9 @@
+{
+  "language": "Language",
+  "languageHint": "Screens use this language. Your bills to customers use the language set in your business profile.",
+  "continue": "Continue",
+  "save": "Save",
+  "cancel": "Cancel",
+  "back": "Back",
+  "signInFailed": "Could not sign in. Please try again."
+}

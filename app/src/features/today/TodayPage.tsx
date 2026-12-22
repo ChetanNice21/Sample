@@ -1,6 +1,7 @@
 import { tomorrow as tomorrowKey, type ItemCost, type Rate, type DeliveryExtra, type DeliveryLine, type NotDeliveredReason } from "@doordelee/shared";
 import type { RowSelectionState } from "@tanstack/react-table";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { collection, getDocs } from "firebase/firestore";
 import { BarChart3, CheckCheck, Filter, History, RefreshCw, Truck } from "lucide-react";
 import { Link } from "react-router";

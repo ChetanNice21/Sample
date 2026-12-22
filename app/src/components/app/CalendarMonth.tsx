@@ -1,4 +1,5 @@
-import { addMonths, format, getISODay, getDaysInMonth, parseISO } from "date-fns";
+import { addMonths, getISODay, getDaysInMonth, parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { Check, ChevronLeft, ChevronRight, Minus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 

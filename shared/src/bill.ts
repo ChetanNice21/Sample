@@ -1,6 +1,7 @@
 import { allocateDues, type DueRow, type LedgerEntryLike } from "./ledger";
 import { formatPaise, roundToRupee, type Paise } from "./money";
 import type { Delivery } from "./model";
+import { billWords } from "./lang";
 import { formatQty } from "./qty";
 import { deliveredPacks, rateOn, type RateLike } from "./rates";
 
@@ -111,25 +112,23 @@ export function buildBill(input: { month: string; deliveries: BillDelivery[]; ra
   return withDues(monthCharges(input.month, input.deliveries, input.rates), input.ledger);
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-/** "2026-12" -> "December 2026"; "before" -> "Earlier dues". */
-export function periodLabel(p: string, long = true): string {
-  if (!/^\d{4}-\d{2}$/.test(p)) return "Earlier dues";
+/** "2026-12" -> "December 2026" ("दिसंबर 2026" in Hindi); "before" -> "Earlier dues". */
+export function periodLabel(p: string, long = true, lang?: string | null): string {
+  const w = billWords(lang);
+  if (!/^\d{4}-\d{2}$/.test(p)) return w.earlierDues;
   const m = Number(p.slice(5)) - 1;
-  return `${(long ? MONTHS_LONG : MONTHS)[m]} ${p.slice(0, 4)}`;
+  return `${(long ? w.monthsLong : w.monthsShort)[m]} ${p.slice(0, 4)}`;
 }
 
 const packsText = (n: number) => formatQty(Math.round(n * 100) / 100);
 
-/** One bill line as text: "Milk (1 L) × 29 days @ ₹78 = ₹2,262". */
-export function billLineText(l: BillLine): string {
+/** One bill line as text: "Milk (1 L) × 29 days @ ₹78 = ₹2,262". The " = " is the same in every language. */
+export function billLineText(l: BillLine, lang?: string | null): string {
+  const w = billWords(lang);
   const amount = formatPaise(Math.round(l.amount / 100) * 100);
-  const what = `${l.extra ? "Extra " : ""}${l.name} (${l.packLabel})`;
+  const what = `${l.extra ? w.extra : ""}${l.name} (${l.packLabel})`;
   if (l.days === 1 && l.packs === 1) return `${what} × 1 = ${amount}`;
-  const days = `${l.days} day${l.days === 1 ? "" : "s"}`;
-  const count = l.packs === l.days ? days : `${packsText(l.packs)} packs in ${days}`;
+  const count = l.packs === l.days ? w.days(l.days) : w.packsIn(packsText(l.packs), l.days);
   return `${what} × ${count} @ ${formatPaise(l.rate)} = ${amount}`;
 }
 
@@ -146,25 +145,28 @@ export function billMessage(o: {
   upiId?: string;
   /** "Pay now" link (payLinkUrl): UPI deep link, QR and Copy UPI ID, no sign-in needed. */
   payUrl?: string;
+  /** The vendor's language setting ("en", "hi", "mr"); English when missing or unknown. */
+  lang?: string | null;
 }): string {
-  const { bill } = o;
-  const label = periodLabel(bill.month);
-  const out: string[] = [`${o.businessName} – Bill for ${label}`, `Customer: ${o.customerName}${o.address ? `, ${o.address}` : ""}`, "", "This month"];
-  if (bill.lines.length === 0) out.push("No deliveries this month");
-  for (const l of bill.lines) out.push(billLineText(l));
-  if (bill.skippedDays.length) out.push(`Skipped: ${bill.skippedDays.length} day${bill.skippedDays.length === 1 ? "" : "s"} (${bill.skippedDays.join(", ")} ${MONTHS[Number(bill.month.slice(5)) - 1]})`);
-  out.push(`${MONTHS_LONG[Number(bill.month.slice(5)) - 1]} total: ${formatPaise(bill.charges)}`);
-  if (bill.otherCharges > 0) out.push(`Other charges this month: ${formatPaise(bill.otherCharges)}`);
+  const { bill, lang } = o;
+  const w = billWords(lang);
+  const mi = Number(bill.month.slice(5)) - 1;
+  const out: string[] = [w.billFor(o.businessName, periodLabel(bill.month, true, lang)), `${w.customer}: ${o.customerName}${o.address ? `, ${o.address}` : ""}`, "", w.thisMonth];
+  if (bill.lines.length === 0) out.push(w.noDeliveries);
+  for (const l of bill.lines) out.push(billLineText(l, lang));
+  if (bill.skippedDays.length) out.push(w.skipped(bill.skippedDays.length, bill.skippedDays.join(", "), w.monthsShort[mi] ?? ""));
+  out.push(`${w.monthTotal(w.monthsLong[mi] ?? "")}: ${formatPaise(bill.charges)}`);
+  if (bill.otherCharges > 0) out.push(`${w.otherChargesMonth}: ${formatPaise(bill.otherCharges)}`);
   if (bill.previous.length) {
-    out.push("", "Previous unpaid dues");
-    for (const r of bill.previous) out.push(`${periodLabel(r.period, false)}: ${formatPaise(r.due)}${r.paid > 0 ? ` (${formatPaise(r.billed)} − ${formatPaise(r.paid)} paid)` : ""}`);
-    out.push(`Dues total: ${formatPaise(bill.previousTotal)}`);
+    out.push("", w.previousDues);
+    for (const r of bill.previous) out.push(`${periodLabel(r.period, false, lang)}: ${formatPaise(r.due)}${r.paid > 0 ? ` ${w.partPaid(formatPaise(r.billed), formatPaise(r.paid))}` : ""}`);
+    out.push(`${w.duesTotal}: ${formatPaise(bill.previousTotal)}`);
   }
-  if (bill.creditApplied > 0) out.push("", `Payments applied: −${formatPaise(bill.creditApplied)}`);
-  out.push("", `Total payable: ${formatPaise(bill.total)}`);
+  if (bill.creditApplied > 0) out.push("", `${w.paymentsApplied}: −${formatPaise(bill.creditApplied)}`);
+  out.push("", `${w.totalPayable}: ${formatPaise(bill.total)}`);
   if (o.payUrl || o.upiId) out.push("");
-  if (o.payUrl) out.push(`Pay now: ${o.payUrl}`);
-  if (o.upiId) out.push(`UPI ID: ${o.upiId}`);
-  out.push(`Sent with ${o.appName}`);
+  if (o.payUrl) out.push(`${w.payNow}: ${o.payUrl}`);
+  if (o.upiId) out.push(`${w.upiId}: ${o.upiId}`);
+  out.push(w.sentWith(o.appName));
   return out.join("\n");
 }

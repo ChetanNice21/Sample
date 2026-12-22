@@ -1,5 +1,6 @@
 import { parseRupees, type PlanLine, type Schedule } from "@doordelee/shared";
-import { addMonths, format } from "date-fns";
+import { addMonths } from "date-fns";
+import { format } from "@/i18n/date";
 import { ArrowLeft, Check, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";

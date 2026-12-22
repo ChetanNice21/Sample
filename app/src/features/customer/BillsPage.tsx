@@ -1,4 +1,5 @@
-import { amountToPay, billLineText, duesEntries, formatPaise, pendingClaimsPaise, periodLabel, withDues } from "@doordelee/shared";
+import { amountToPay, duesEntries, formatPaise, pendingClaimsPaise, withDues } from "@doordelee/shared";
+import { billLineText, periodLabel } from "@/i18n/format";
 import { Check, IndianRupee } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";

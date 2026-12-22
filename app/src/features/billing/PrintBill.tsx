@@ -1,4 +1,5 @@
-import { periodLabel, upiPayUrl, formatPaise, billLineText, isUpiId, type Bill } from "@doordelee/shared";
+import { upiPayUrl, formatPaise, isUpiId, type Bill } from "@doordelee/shared";
+import { periodLabel, billLineText } from "@/i18n/format";
 import { createPortal } from "react-dom";
 import { UpiQr } from "@/components/app/QRPayCard";
 import { brand } from "@/config/brand";

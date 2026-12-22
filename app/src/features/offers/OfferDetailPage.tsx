@@ -1,5 +1,6 @@
 import { offerShareText, offerStatus, type OfferAudience } from "@doordelee/shared";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { doc, getDoc } from "firebase/firestore";
 import { ArrowLeft, Ban, Send, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";

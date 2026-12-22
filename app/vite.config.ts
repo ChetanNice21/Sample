@@ -23,7 +23,7 @@ export default defineConfig({
       filename: "sw.ts",
       registerType: "prompt",
       injectRegister: false,
-      injectManifest: { globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest}"], globIgnores: ["**/xlsx-*.js"] }, // Excel is only for backups, which need a connection
+      injectManifest: { globPatterns: ["**/*.{js,css,html,svg,png,woff2,webmanifest}"], globIgnores: ["**/xlsx-*.js", "**/locales/*.js", "**/*devanagari*.woff2"] }, // Excel is only for backups, which need a connection
       devOptions: { enabled: false, type: "module" },
       manifest: {
         name: brand.name,
@@ -44,6 +44,12 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      // Hindi and Marathi text files get their own folder so the service worker can cache them at run time (not precache).
+      output: { chunkFileNames: (c) => (c.facadeModuleId?.includes("/locales/") ? "assets/locales/[name]-[hash].js" : "assets/[name]-[hash].js") },
+    },
+  },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: { port: 5173 },
 });

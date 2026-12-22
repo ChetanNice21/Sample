@@ -1,5 +1,7 @@
-import { formatPaise, parseRupees, paymentPreview, periodLabel, periodRank, today as todayKey, type Customer } from "@doordelee/shared";
-import { format, parseISO } from "date-fns";
+import { formatPaise, parseRupees, paymentPreview, periodRank, today as todayKey, type Customer } from "@doordelee/shared";
+import { periodLabel } from "@/i18n/format";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { doc, getDoc } from "firebase/firestore";
 import { ArrowLeft, Check } from "lucide-react";
 import { useEffect, useState } from "react";

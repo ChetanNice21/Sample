@@ -1,5 +1,6 @@
 import { COMPLAINT_REASONS, canComplain, formatPaise, formatQty, today, type Complaint, type ComplaintReason } from "@doordelee/shared";
-import { format, parseISO } from "date-fns";
+import { parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { ArrowLeft, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";

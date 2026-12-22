@@ -1,5 +1,6 @@
 import { DEFAULT_CUTOFF, MAX_PACKS, firstOpenDay, formatMinutes, formatPaise, formatQty, isOpenForChanges, rateOn, today } from "@doordelee/shared";
-import { addDays, format, parseISO } from "date-fns";
+import { addDays, parseISO } from "date-fns";
+import { format } from "@/i18n/date";
 import { ArrowLeft, Phone, Plus, Send, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router";
