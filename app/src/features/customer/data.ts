@@ -11,6 +11,8 @@ import {
   type Plan,
   type PlanLine,
   type Rate,
+  orderLinks,
+  pauseId,
 } from "@doordelee/shared";
 import {
   collection,
@@ -25,7 +27,7 @@ import {
   setDoc,
   where,
 } from "firebase/firestore";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { db } from "@/lib/firebase";
 import type { VendorData } from "./context";
 
@@ -37,8 +39,10 @@ const KEYS = ["profile", "items", "rates", "plans", "changes", "pauses", "holida
  * with customerUid == me, so every query matches the rules. A failed read (offline with nothing cached, or
  * a vendor that unlinked) counts as empty instead of loading forever.
  */
-export function useVendors(links: CustomerLink[], uid: string): VendorData[] {
+export function useVendors(linksIn: CustomerLink[], uid: string): VendorData[] {
   const [raw, setRaw] = useState<Record<string, Raw>>({});
+  // Oldest link first, so a vendor keeps its colour and place when the customer joins another.
+  const links = useMemo(() => orderLinks(linksIn), [linksIn]);
   const key = links.map((l) => l.businessId).join(",");
 
   useEffect(() => {
@@ -117,7 +121,10 @@ export function useMonthDeliveries(uid: string, from: string, to: string): { byV
         const data: Record<string, DeliveryDoc[]> = {};
         [...snap.docs].reverse().forEach((d) => {
           const x = { id: d.id, ...(d.data() as Delivery) };
-          (data[x.businessId] ??= []).push(x);
+          // Grouped by the vendor the doc lives under; a doc whose businessId disagrees is never shown.
+          const bid = d.ref.parent.parent?.id;
+          if (!bid || x.businessId !== bid) return;
+          (data[bid] ??= []).push(x);
         });
         setState({ k, data });
       },
@@ -135,8 +142,12 @@ export function saveDayChange(v: VendorData, uid: string, date: string, p: { ski
   return setDoc(ref, { businessId: v.bid, date, customerId: v.customerId, customerUid: uid, skip: p.skip, lines: p.lines, updatedAt: serverTimestamp() });
 }
 
+/**
+ * One pause with one vendor (C3). "Pause all vendors" calls this once per vendor, so each vendor gets its own pause,
+ * checked by that vendor's rules (link, cutoff, 90 days). The id is `{customerId}_{from}_{to}`: a retry never doubles it.
+ */
 export function createPause(v: VendorData, uid: string, from: string, to: string): Promise<void> {
-  return setDoc(doc(collection(db, "businesses", v.bid, "pauses")), {
+  return setDoc(doc(db, "businesses", v.bid, "pauses", pauseId(v.customerId, from, to)), {
     businessId: v.bid, customerId: v.customerId, customerUid: uid, from, to, by: "customer", createdAt: serverTimestamp(),
   });
 }

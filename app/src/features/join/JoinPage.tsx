@@ -168,7 +168,7 @@ function RequestForm({ info }: { info: JoinCodeInfo }) {
     if (joined && user) void rememberRole(user.uid, staff ? "staff" : "customer", bid);
   }, [joined, user, staff, bid]);
   if (joined) {
-    return <Navigate to={staff ? `/s/${bid}/today` : "/c/home"} replace />;
+    return <Navigate to={staff ? `/s/${bid}/today` : `/c/home?v=${bid}`} replace />;
   }
 
   if (request?.status === "pending") {

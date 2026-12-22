@@ -889,3 +889,112 @@ describe("Phase 2 Step 5: plan change, one-time orders, holidays, Not received",
     });
   });
 });
+
+describe("Phase 3 Step 1: one customer, several vendors", () => {
+  // CUST is customer c1 at b1 and customer c7 at b2. CUST3 is another customer of b2 only.
+  const CUST3 = "cust3";
+  const plusDays = (n: number) => istDay(Date.now() + n * 24 * HOUR);
+  const FROM = plusDays(3);
+  const TO = plusDays(8);
+  const pause = (bid: string, customerId: string, extra: Record<string, unknown> = {}) => ({
+    businessId: bid, customerId, customerUid: CUST, from: FROM, to: TO, by: "customer", createdAt: serverTimestamp(), ...extra,
+  });
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const s = ctx.firestore() as unknown as Firestore;
+      const put = (path: string, data: Record<string, unknown>) => setDoc(doc(s, path), data);
+      await put(`users/${CUST}/links/b2`, { businessId: "b2", customerId: "c7", businessName: "Vendor b2" });
+      await put(`users/${CUST3}/links/b2`, { businessId: "b2", customerId: "c8", businessName: "Vendor b2" });
+      await put("businesses/b2/customers/c7", { businessId: "b2", name: "Mr. Patil", linkedUid: CUST, areaId: "a1", duePaise: 42000 });
+      await put("businesses/b2/customers/c8", { businessId: "b2", name: "Mrs. Rao", linkedUid: CUST3, areaId: "a1" });
+      await put("businesses/b2/deliveries/k1", { businessId: "b2", customerId: "c7", customerUid: CUST, areaId: "a1", date: TODAY, status: "delivered", lines: [] });
+      await put("businesses/b2/deliveries/k2", { businessId: "b2", customerId: "c8", customerUid: CUST3, areaId: "a1", date: TODAY, status: "pending", lines: [] });
+      await put("businesses/b2/ledger/open_c7_1", { businessId: "b2", customerId: "c7", customerUid: CUST, type: "openingDue", amountPaise: 42000, createdBy: OWNER2 });
+      await put("businesses/b2/bills/c7_2026-11", { businessId: "b2", customerId: "c7", customerUid: CUST, totalPaise: 21000 });
+      await put("businesses/b2/plans/c7_2026-12-01", { businessId: "b2", customerId: "c7", customerUid: CUST, effectiveFrom: "2026-12-01", schedule: { kind: "daily" }, items: [] });
+      await put("businesses/b2/pauses/old_c7", { businessId: "b2", customerId: "c7", customerUid: CUST, from: "2026-11-01", to: "2026-11-03", by: "customer" });
+      await put("businesses/b1/pauses/old_c1", { businessId: "b1", customerId: "c1", customerUid: CUST, from: "2026-11-01", to: "2026-11-03", by: "customer" });
+    });
+  });
+
+  it("the customer reads their own records at each vendor, by path", async () => {
+    const c = db(CUST);
+    for (const p of ["b1/deliveries/d1", "b1/ledger/open_c1_1", "b1/customers/c1", "b1/pauses/old_c1", "b2/deliveries/k1", "b2/ledger/open_c7_1", "b2/bills/c7_2026-11", "b2/customers/c7", "b2/plans/c7_2026-12-01", "b2/pauses/old_c7", "b2/public/profile", "b2/items/milk", "b2/rates/r1"]) {
+      await assertSucceeds(getDoc(doc(c, `businesses/${p}`)));
+    }
+    // Never another customer's record at either vendor, nor a vendor's costs or business doc.
+    for (const p of ["b1/deliveries/d2", "b1/customers/c2", "b2/deliveries/k2", "b2/customers/c8", "b2/deliveries/x1", "b2/itemCosts/milk", "b2", "b2/areas/a1"]) {
+      await assertFails(getDoc(doc(c, `businesses/${p}`)));
+    }
+  });
+
+  it("one collection-group query returns only the customer's own docs, from every vendor they are linked to", async () => {
+    const snap = await assertSucceeds(getDocs(query(collectionGroup(db(CUST), "deliveries"), where("customerUid", "==", CUST))));
+    const got = snap.docs.map((d) => `${d.ref.parent.parent!.id}/${d.id}`).sort();
+    if (got.join() !== "b1/d1,b2/k1") throw new Error(`unexpected deliveries ${got.join()}`);
+    await assertFails(getDocs(query(collectionGroup(db(CUST), "deliveries"), where("customerUid", "==", CUST3))));
+    await assertFails(getDocs(query(collectionGroup(db(CUST), "deliveries"), where("businessId", "==", "b2"))));
+  });
+
+  it("no vendor sees what another vendor holds about the shared customer", async () => {
+    const o1 = db(OWNER);
+    for (const p of ["b2/customers/c7", "b2/deliveries/k1", "b2/ledger/open_c7_1", "b2/bills/c7_2026-11", "b2/plans/c7_2026-12-01", "b2/pauses/old_c7"]) {
+      await assertFails(getDoc(doc(o1, `businesses/${p}`)));
+    }
+    for (const p of ["b1/customers/c1", "b1/deliveries/d1", "b1/ledger/open_c1_1", "b1/pauses/old_c1"]) {
+      await assertFails(getDoc(doc(db(OWNER2), `businesses/${p}`)));
+    }
+    // Not through the customer's uid either: collection-group queries and the customer's own links stay closed to owners.
+    await assertFails(getDocs(query(collectionGroup(o1, "deliveries"), where("customerUid", "==", CUST))));
+    await assertFails(getDocs(query(collectionGroup(o1, "ledger"), where("customerUid", "==", CUST))));
+    await assertFails(getDocs(query(collectionGroup(o1, "pauses"), where("customerUid", "==", CUST))));
+    await assertFails(getDoc(doc(o1, `users/${CUST}/links/b2`)));
+    await assertFails(getDocs(collection(o1, `users/${CUST}/links`)));
+    await assertFails(getDoc(doc(o1, `users/${CUST}`)));
+    // Staff of b1 see nothing at b2.
+    await assertFails(getDoc(doc(db(STAFF), "businesses/b2/deliveries/k1")));
+    await assertFails(getDocs(query(collection(db(STAFF), "businesses/b2/deliveries"), where("areaId", "==", "a1"))));
+  });
+
+  it("no vendor can write into another vendor's records or links for the shared customer", async () => {
+    const o1 = db(OWNER);
+    await assertFails(setDoc(doc(o1, "businesses/b2/pauses/x"), { ...pause("b2", "c7"), by: "owner" }));
+    await assertFails(updateDoc(doc(o1, "businesses/b2/customers/c7"), { duePaise: 0 }));
+    await assertFails(setDoc(doc(o1, "businesses/b2/ledger/adj_x"), { businessId: "b2", customerId: "c7", customerUid: CUST, type: "adjustment", amountPaise: -42000, createdBy: OWNER }));
+    await assertFails(setDoc(doc(o1, `users/${CUST}/links/b2`), { businessId: "b2", customerId: "c7" }));
+    await assertFails(deleteDoc(doc(o1, `users/${CUST}/links/b1`)));
+  });
+
+  it("Pause all vendors: one separate pause per vendor, each under that vendor's own rules", async () => {
+    const c = db(CUST);
+    await assertSucceeds(setDoc(doc(c, `businesses/b1/pauses/c1_${FROM}_${TO}`), pause("b1", "c1")));
+    await assertSucceeds(setDoc(doc(c, `businesses/b2/pauses/c7_${FROM}_${TO}`), pause("b2", "c7")));
+    // A retry of the same pause is an update: refused, so a pause is never doubled or changed.
+    await assertFails(setDoc(doc(c, `businesses/b2/pauses/c7_${FROM}_${TO}`), pause("b2", "c7")));
+    // Each vendor's own customer id and business id; never one vendor's id at the other.
+    await assertFails(setDoc(doc(c, "businesses/b2/pauses/p_wrong_id"), pause("b2", "c1")));
+    await assertFails(setDoc(doc(c, "businesses/b2/pauses/p_wrong_biz"), pause("b1", "c7")));
+    await assertFails(setDoc(doc(c, "businesses/b2/pauses/p_other"), pause("b2", "c8")));
+    // Not at a vendor they are not linked to, and not for another customer.
+    await assertFails(setDoc(doc(c, "businesses/b3/pauses/p"), pause("b3", "c7")));
+    await assertFails(setDoc(doc(db(CUST2), "businesses/b2/pauses/p_c2"), { ...pause("b2", "c7"), customerUid: CUST2 }));
+    // The 90-day limit applies at every vendor.
+    await assertFails(setDoc(doc(c, "businesses/b2/pauses/p_long"), pause("b2", "c7", { to: istDay(Date.now() + (3 + 90) * 24 * HOUR) })));
+    await assertSucceeds(setDoc(doc(c, "businesses/b2/pauses/p_90"), pause("b2", "c7", { to: istDay(Date.now() + (3 + 89) * 24 * HOUR) })));
+    // The other vendor's owner never sees it.
+    await assertFails(getDoc(doc(db(OWNER), `businesses/b2/pauses/c7_${FROM}_${TO}`)));
+    await assertSucceeds(getDoc(doc(db(OWNER2), `businesses/b2/pauses/c7_${FROM}_${TO}`)));
+  });
+
+  it("each vendor's cutoff is its own: closed at one vendor, still open at the other", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore() as unknown as Firestore, "businesses/b1/public/profile"), { businessId: "b1", name: "Vendor b1", cutoffMin: 0, cutoffApplies: "nightBefore" });
+      await setDoc(doc(ctx.firestore() as unknown as Firestore, "businesses/b2/public/profile"), { businessId: "b2", name: "Vendor b2", cutoffMin: 23 * 60 + 59, cutoffApplies: "sameDay" });
+    });
+    const tomorrow = plusDays(1);
+    const c = db(CUST);
+    await assertFails(setDoc(doc(c, `businesses/b1/pauses/c1_${tomorrow}`), pause("b1", "c1", { from: tomorrow, to: tomorrow })));
+    await assertSucceeds(setDoc(doc(c, `businesses/b2/pauses/c7_${tomorrow}`), pause("b2", "c7", { from: tomorrow, to: tomorrow })));
+  });
+});

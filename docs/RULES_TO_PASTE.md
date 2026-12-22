@@ -65,6 +65,12 @@ time of writing; if they ever differ, paste the file. No Firebase CLI login is u
 | Follow-up Offers | Offer `audience.kind` is `all`, `areas` or `customers` (was `items`); a `customers` audience needs a `customerIds` list of at most 200 | None |
 | 8 Review | Credit the day needs the delivery marked delivered and stamped `creditId` in the same batch; a credited delivery's status, lines and extras are frozen for owner and staff | None (the customer deliveries query now orders `date` descending to match index #1 exactly) |
 
+## Phase 3 changes (append below, keep order)
+
+| Step | Rules | Indexes |
+|---|---|---|
+| 1 Multiple vendors per customer | **None** (nothing to paste). The existing rules already isolate vendors for a customer with several links; Step 1 only added rules tests proving it (tests/rules, "Phase 3 Step 1: one customer, several vendors"). Pause ids are now `{customerId}_{from}_{to}` on the client; the pause rule accepts any id and refuses updates, so a retried "Pause all" can never double a pause | None (the customer deliveries index #1 already covers the All vendors summary) |
+
 ## The full rules
 
 ```

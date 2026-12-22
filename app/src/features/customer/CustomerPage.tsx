@@ -4,8 +4,8 @@ import { Link } from "react-router";
 import { VendorSwitcher } from "@/components/app/VendorSwitcher";
 import { useCustomer } from "./context";
 
-/** Page title with a greeting, then the vendor switcher. Used by Home, Calendar and Bills. */
-export function CustomerPage({ title, greeting = true, bell, children }: { title: string; greeting?: boolean; bell?: boolean; children: ReactNode }) {
+/** Page title with a greeting, then the vendor switcher. Used by Home, Calendar and Bills. `top` sits above the switcher (Home's All vendors strip). */
+export function CustomerPage({ title, greeting = true, bell, top, children }: { title: string; greeting?: boolean; bell?: boolean; top?: ReactNode; children: ReactNode }) {
   const { name, vendors, vendor, setVendor, offers, seenAt } = useCustomer();
   const unread = bell ? offers.filter((o) => o.bid === vendor.bid && o.startsAt.getTime() > (seenAt[vendor.bid] ?? 0)).length : 0;
   return (
@@ -22,6 +22,7 @@ export function CustomerPage({ title, greeting = true, bell, children }: { title
           </Link>
         )}
       </header>
+      {top}
       <VendorSwitcher vendors={vendors} value={vendor.bid} onChange={setVendor} />
       {children}
     </>

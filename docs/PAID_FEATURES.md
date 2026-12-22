@@ -18,6 +18,10 @@ Every Phase 2 feature runs on the free Spark plan. Summary of the rows below:
 - **Watch:** Firestore reads are the first limit: 5 vendors of 200 customers with daily backups reach ~50K a day (FREE_PLAN_BUDGET.md section 11). Decide on Blaze before the 5th vendor.
 - Step 8 changed no row's status. It fixed a free-alternative gap: "credit the day" on a Not received complaint could credit a day twice (LATER 36c), now prevented by the rules without Cloud Functions.
 
+## Phase 3 status
+
+- **Step 1 (multiple vendors per customer, 2026-12-22):** no paid feature involved, no row changed. The All vendors summary and "Pause all vendors" run on the client with the existing rules. What the free version gives up: (a) the summary's month-so-far amounts are an estimate from delivered days and current rates on the customer's device (a server-kept per-vendor running total would need a Functions trigger, section A "Dues totals"); (b) each vendor learns of a "Pause all" only when its owner's device builds the sheet (no push to the vendor, section A "Push notifications").
+
 ## A. Needs the Firebase Blaze plan (pay as you go, card required, free allowance included)
 
 | Feature | Why it needs paid | Free alternative used now | Marking | Do it when | Status |

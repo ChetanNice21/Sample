@@ -188,3 +188,13 @@ Recounted after all of Phase 2, for one vendor with 200 customers (assumptions o
 
 **Cut in Step 8:** ~850 backup reads per vendor a day (~4,250 for 5 vendors). The offers listener now restarts once an hour while the customer app stays open (≤ 10 docs a vendor an hour, only for customers who keep the app open), and a refused offers query (device clock ahead) is retried at most 3 times further back (1 read each).
 
+
+## 12. Phase 3 Step 1 (multiple vendors per customer, 2026-12-22)
+
+**No new reads or writes.** The All vendors summary (today's status and each vendor's month so far) is worked out on the
+device from data the customer Home already loads: one collection-group query for the month's deliveries across all linked
+vendors (one doc per vendor per day, ~30 a vendor per cold open, cached afterwards) and the per-vendor `rates` listener.
+No vendor is scanned; only linked vendors' small docs are read (`public/profile`, items, rates, the customer's own plans,
+changes, pauses and upcoming holidays). A customer with 3 vendors costs ~3x one vendor (~45 reads per vendor on a cold open,
+section 4). "Pause all vendors" writes one pause doc per vendor (3 writes for 3 vendors), each create-only with a
+deterministic id, so retries add no writes. Totals in section 11 are unchanged.

@@ -255,3 +255,11 @@ Remove an item once it is done. Linked from the top of docs/PROGRESS.md.
 - **When:** with Blaze (scheduled backup function to Storage) or when files pass ~20 MB.
 - **How:** a scheduled function using the Firestore export API, or a yearly archive file (backup to Drive, then delete old delivery docs within the 20K deletes a day); a "Full backup" button; resumable restore jobs stored in Firestore instead of IndexedDB.
 
+
+## Multiple vendors per customer (Phase 3 Step 1)
+
+### 39. All vendors summary and Pause all: limits
+- **What:** (a) The All vendors strip shows each vendor's month so far as an estimate (delivered days x that vendor's current rates, rounded once), not the ledger; dues per vendor stay on each vendor's Bills tab, never summed. (b) "Pause all" writes one pause per vendor in separate writes, not one batch: if one vendor's cutoff has passed or a write is refused, the others are still paused and the page names the vendor left out; a retry writes only the missing ones (deterministic ids `{customerId}_{from}_{to}`, existing ones are shown as "already paused"). (c) A customer cannot leave a vendor from the app (links are create-only in the rules); the owner removes the customer. (d) Vendor colours repeat after three vendors (tokens vendor-1..3); the switcher scrolls sideways from four. (e) The cross-vendor rules tests have not run (CI only, BLOCKER in PROGRESS).
+- **Why skipped:** no Cloud Functions on the free plan; leaving a vendor is not in the brief.
+- **When:** if customers ask to leave a vendor, or with Functions.
+- **How:** a `leftAt` field on the link (owner or customer may set it once) and a rules change; a server-kept month total per customer with Functions.

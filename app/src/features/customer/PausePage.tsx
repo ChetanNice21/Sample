@@ -1,4 +1,4 @@
-import { DEFAULT_CUTOFF, MAX_PAUSE_DAYS, firstOpenDay, formatMinutes, isOpenForChanges, pauseLength } from "@doordelee/shared";
+import { DEFAULT_CUTOFF, MAX_PAUSE_DAYS, firstOpenDay, formatMinutes, isOpenForChanges, planPauses } from "@doordelee/shared";
 import { addDays, format, parseISO } from "date-fns";
 import { ArrowLeft, Pause } from "lucide-react";
 import { useState } from "react";
@@ -15,7 +15,6 @@ import { cancelPause, createPause } from "./data";
 
 const plusDays = (d: string, n: number) => format(addDays(parseISO(d), n), "yyyy-MM-dd");
 const short = (d: string) => format(parseISO(d), "EEE d MMM");
-const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 /** C3: pause a date range for one vendor, or for all of them as separate pauses. Until the cutoff of the first paused day. */
 export default function PausePage() {
@@ -28,13 +27,15 @@ export default function PausePage() {
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const valid = isDay(from) && isDay(to) && from <= to;
-  const days = valid ? pauseLength(from, to) : 0;
-  const tooLong = days > MAX_PAUSE_DAYS;
-  const overlap = valid ? vendor.pauses.some((p) => p.from <= to && from <= p.to) : false;
   const targets = all ? vendors : [vendor];
-  const late = targets.filter((v) => valid && !isOpenForChanges(from, v.profile?.cutoff ?? DEFAULT_CUTOFF, now));
-  const ok = targets.filter((v) => !late.includes(v));
+  // One plan for one vendor or all of them: each vendor's own cutoff, 90-day limit, and no second pause for a range already paused.
+  const plan = planPauses(targets.map((v) => ({ bid: v.bid, customerId: v.customerId, cutoff: v.profile?.cutoff, pauses: v.pauses })), from, to, now);
+  const valid = plan.error !== "invalid";
+  const days = plan.days;
+  const tooLong = plan.error === "tooLong";
+  const nameOf = (bid: string) => vendors.find((v) => v.bid === bid)?.name ?? bid;
+  const late = targets.filter((v) => plan.late.includes(v.bid));
+  const ok = targets.filter((v) => plan.create.some((c) => c.bid === v.bid));
   const canSave = valid && !tooLong && ok.length > 0 && !busy;
 
   const confirm = async () => {
@@ -86,10 +87,18 @@ export default function PausePage() {
               : `${days} day${days === 1 ? "" : "s"} skipped. Delivery resumes ${short(plusDays(to, 1))}. These days are not billed.`}
           </p>
         )}
-        {overlap && !tooLong && <p className="text-caption text-muted-foreground">This overlaps a pause you already have. Overlapping days are skipped once and not billed.</p>}
+        {plan.overlap.length > 0 && !tooLong && (
+          <p className="text-caption text-muted-foreground">
+            This overlaps a pause you already have{all ? ` with ${plan.overlap.map(nameOf).join(", ")}` : ""}. Overlapping days are skipped once and not billed.
+          </p>
+        )}
+        {plan.already.length > 0 && !tooLong && (
+          <p className="text-caption text-muted-foreground">Already paused for these dates: {plan.already.map(nameOf).join(", ")}.</p>
+        )}
         {late.length > 0 && (
           <p role="alert" className="text-caption text-danger">
-            {late.map((v) => v.name).join(", ")}: changes for {short(from)} closed at {formatMinutes((late[0]!.profile?.cutoff ?? DEFAULT_CUTOFF).cutoffMin)}. Pick a later start date or contact the vendor.
+            {late.map((v) => `${v.name} (closed at ${formatMinutes((v.profile?.cutoff ?? DEFAULT_CUTOFF).cutoffMin)})`).join(", ")}: changes for {short(from)} are closed.{" "}
+            {ok.length ? "The others are paused; pick a later start date for these or contact the vendor." : "Pick a later start date or contact the vendor."}
           </p>
         )}
       </section>
@@ -109,6 +118,8 @@ export default function PausePage() {
                 <li key={v.bid} className="flex items-center gap-2 text-row font-semibold">
                   <span className={cn("size-2.5 rounded-full", vendorStyle(v.index).dot)} aria-hidden />
                   {v.name} · {valid ? `${format(parseISO(from), "d")} to ${format(parseISO(to), "d MMM")}` : "pick dates"}
+                  {plan.late.includes(v.bid) && <span className="text-caption font-semibold text-danger">· cutoff passed</span>}
+                  {plan.already.includes(v.bid) && <span className="text-caption font-semibold text-muted-foreground">· already paused</span>}
                 </li>
               ))}
             </ul>
