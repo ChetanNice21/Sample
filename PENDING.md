@@ -81,7 +81,7 @@ Do these, one at a time, running lint, type checks, tests and the build after ea
 ### B1b. Longer join codes  [Sonnet] (only if you chose option (b) in A5)
 
 ```
-Read docs/PROGRESS.md, docs/PAID_FEATURES.md, docs/PAID_FEATURES.md row "Limit on guessing 6-digit join codes", docs/RULES_TO_PASTE.md, CLAUDE.md and PENDING.md.
+Read docs/PROGRESS.md, docs/PAID_FEATURES.md (row "Limit on guessing 6-digit join codes"), docs/RULES_TO_PASTE.md, CLAUDE.md and PENDING.md.
 Replace the 6-digit customer join code with a longer code (at least 10 characters from an unambiguous alphabet, no 0/O/1/I) plus an expiry the owner can renew.
 Keep the owner approval of every join request. Update the code that creates and checks codes, the Welcome/join screens and the owner's share text, the firestore.rules checks
 and the rules tests (add negative tests: wrong length, expired code, another vendor's code). Keep existing codes working until they expire or are replaced.
