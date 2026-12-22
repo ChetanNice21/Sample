@@ -41,8 +41,8 @@ export default function BillsPage() {
         {pending > 0 && <p className="text-caption text-muted-foreground">{t("waitingSent", { amount: formatPaise(pending), name: v.name })}</p>}
         {dues.ready && dues.duePaise < 0 && <p className="text-caption text-success">{t("paidAdvance", { amount: formatPaise(-dues.duePaise) })}</p>}
         <div className="grid grid-cols-2 gap-3">
-          <Button size="lg" nativeButton={false} render={<Link to={`/c/pay?v=${v.bid}`} />}><IndianRupee aria-hidden /> {t("payNowBtn")}</Button>
-          <Button size="lg" variant="secondary" onClick={() => setSheet(true)}><Check aria-hidden /> {t("iHavePaid")}</Button>
+          <Button size="lg" className="px-3" nativeButton={false} render={<Link to={`/c/pay?v=${v.bid}`} />}><IndianRupee aria-hidden /> {t("payNowBtn")}</Button>
+          <Button size="lg" variant="secondary" className="bg-success-bg px-3 text-primary hover:bg-success-bg/80" onClick={() => setSheet(true)}><Check aria-hidden /> {t("iHavePaid")}</Button>
         </div>
         {bill && bill.previousTotal > 0 && <p className="text-caption text-muted-foreground">{t("previousPlusMonth", { prev: formatPaise(bill.previousTotal), month: periodLabel(bill.month).split(" ")[0], amount: formatPaise(bill.charges + bill.otherCharges - bill.creditApplied) })}</p>}
         <p className="text-meta text-muted-foreground">{t("billsIncludes", { name: v.name })}</p>

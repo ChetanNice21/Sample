@@ -87,6 +87,16 @@ export default function BillPage() {
     }
   };
 
+  const actions = (
+    <>
+      <Button size="lg" onClick={send}><Send aria-hidden /> {t("bill.send")}</Button>
+      <Button size="lg" variant="outline" onClick={() => printBill(`${base.name} bill ${loaded.customer.name} ${month}`)}><Download aria-hidden /> {t("bill.pdf")}</Button>
+      <Button size="lg" variant="outline" onClick={() => navigate(`/o/${base.bid}/customers/${id}/pay`)}><Receipt aria-hidden /> {t("bill.recordPayment")}</Button>
+      <p className="text-caption text-muted-foreground">{t("bill.pdfHint")}</p>
+      {loaded.sentAt && <StatusChip status="sent" className="self-start">{t("bill.sentOn", { date: format(loaded.sentAt, "d MMM") })}</StatusChip>}
+    </>
+  );
+
   const summary = (
     <section aria-label={t("bill.thisBill")} className="flex flex-col gap-3 rounded-[16px] border border-border bg-surface p-4">
       {desktop && <h2 className="font-display text-group">{t("bill.thisBill")}</h2>}
@@ -101,11 +111,7 @@ export default function BillPage() {
       {loaded.stored && <p className="text-caption text-muted-foreground">{t("bill.closedNote", { month: periodLabel(month) })}</p>}
       {bill.unpriced > 0 && <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-caption text-warn">{t("bill.unpriced", { count: bill.unpriced })} {loaded.stored ? t("bill.unpricedFixStored") : t("bill.unpricedFixOpen")}</p>}
       {!c.phone && <p className="text-caption text-muted-foreground">{t("bill.noPhone")}</p>}
-      <Button size="lg" onClick={send}><Send aria-hidden /> {t("bill.send")}</Button>
-      <Button size="lg" variant="outline" onClick={() => printBill(`${base.name} bill ${loaded.customer.name} ${month}`)}><Download aria-hidden /> {t("bill.pdf")}</Button>
-      <Button size="lg" variant="outline" onClick={() => navigate(`/o/${base.bid}/customers/${id}/pay`)}><Receipt aria-hidden /> {t("bill.recordPayment")}</Button>
-      <p className="text-caption text-muted-foreground">{t("bill.pdfHint")}</p>
-      {loaded.sentAt && <StatusChip status="sent" className="self-start">{t("bill.sentOn", { date: format(loaded.sentAt, "d MMM") })}</StatusChip>}
+      {desktop && actions}
     </section>
   );
 
@@ -117,7 +123,7 @@ export default function BillPage() {
       {desktop ? (
         <div className="grid items-start gap-6 grid-cols-2">{summary}<WhatsAppPreview to={c.name} text={text} /></div>
       ) : (
-        <>{summary}<WhatsAppPreview to={c.name} text={text} /></>
+        <>{summary}<WhatsAppPreview to={c.name} text={text} /><div className="flex flex-col gap-3">{actions}</div></>
       )}
     </>
   );

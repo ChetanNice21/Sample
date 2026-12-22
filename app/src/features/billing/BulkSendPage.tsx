@@ -75,7 +75,7 @@ export default function BulkSendPage() {
 
   const head = (
     <header className="flex items-center gap-3">
-      <Button size="icon-sm" variant="outline" aria-label={t("common:back")} onClick={() => navigate("../billing")}><ArrowLeft /></Button>
+      <Button size="icon-sm" variant="ghost" className="text-foreground" aria-label={t("common:back")} onClick={() => navigate("../billing")}><ArrowLeft /></Button>
       <div className="min-w-0">
         <h1 className="font-display text-heading">{month ? t("send.titleMonth", { month: periodLabel(month, false).split(" ")[0] }) : t("send.title")}</h1>
         <p className="truncate text-caption text-muted-foreground">{base.name}</p>
@@ -110,8 +110,8 @@ export default function BulkSendPage() {
           {!next.customer.phone && <p className="text-caption text-muted-foreground">{t("bill.noPhone")}</p>}
           <Button size="lg" onClick={() => open(next)}><Send aria-hidden /> {t("send.openWhatsApp")}</Button>
           <div className="grid grid-cols-2 gap-3">
-            <Button size="lg" variant="outline" onClick={() => setSkipped((s) => new Set(s).add(next.id))}>{t("send.skip")}</Button>
-            <Button size="lg" variant="secondary" onClick={() => markSent(next)}><Check aria-hidden /> {t("send.markSent")}</Button>
+            <Button size="lg" variant="outline" className="px-3" onClick={() => setSkipped((s) => new Set(s).add(next.id))}>{t("send.skip")}</Button>
+            <Button size="lg" variant="secondary" className="px-3 bg-success-bg text-success hover:bg-success-bg/80" onClick={() => markSent(next)}><Check aria-hidden /> {t("send.markSent")}</Button>
           </div>
         </section>
       ) : (

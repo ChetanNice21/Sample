@@ -6,6 +6,7 @@
   "tabDashboard": "Dashboard",
   "tabSettings": "Settings",
   "mainNav": "Main",
+  "roleOwner": "Owner",
   "openFailed": "Could not open your business",
   "openFailedBody": "Check your connection and try again.",
   "tryAgain": "Try again",

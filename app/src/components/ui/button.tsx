@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils"
 
 // DS button: 48 high, radius 12, 16/700, padding 0 18, gap 8, 20 px icons, disabled opacity .45.
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center gap-2 rounded-[12px] border border-transparent font-sans font-bold whitespace-nowrap transition-colors outline-none select-none focus-visible:border-2 focus-visible:border-ring focus-visible:outline-3 focus-visible:outline-success-bg active:translate-y-px disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
+  "group/button inline-flex shrink-0 items-center justify-center gap-2 rounded-[12px] border border-transparent font-sans font-bold text-center transition-colors outline-none select-none focus-visible:border-2 focus-visible:border-ring focus-visible:outline-3 focus-visible:outline-success-bg active:translate-y-px disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-5",
   {
     variants: {
       variant: {
@@ -16,9 +16,9 @@ const buttonVariants = cva(
         link: "h-auto px-0 text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-12 px-[18px] text-body",
-        sm: "h-10 rounded-[10px] px-3.5 text-label [&_svg:not([class*='size-'])]:size-4",
-        lg: "h-14 px-6 text-row",
+        default: "min-h-12 px-[18px] py-1.5 text-body",
+        sm: "min-h-10 rounded-[10px] px-3.5 py-1 text-label [&_svg:not([class*='size-'])]:size-4",
+        lg: "min-h-14 px-6 py-2 text-row",
         icon: "size-12",
         "icon-sm": "size-10 rounded-[10px]",
       },

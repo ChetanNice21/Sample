@@ -26,8 +26,8 @@ export function SocietySection({
   const [open, setOpen] = useState(defaultOpen);
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
-    <section className={cn("overflow-hidden rounded-[14px] border border-border bg-surface", className)}>
-      <div className="flex min-h-14 items-center gap-2 border-b border-border bg-background px-4 py-3">
+    <section className={cn("-mx-4 -mb-4 overflow-hidden border-y border-border bg-surface md:mx-0 md:mb-0 md:rounded-[14px] md:border", className)}>
+      <div className="flex min-h-14 items-center gap-2 border-b border-border bg-background px-4 py-3 max-md:border-b-0">
         <button
           type="button"
           aria-expanded={open}

@@ -10,6 +10,7 @@ export function BottomSheet({
   title,
   description,
   footer,
+  icon,
   children,
 }: {
   open: boolean;
@@ -17,6 +18,8 @@ export function BottomSheet({
   title: string;
   description?: ReactNode;
   footer?: ReactNode;
+  /** Tile shown beside the title (RS_m: the warning icon). */
+  icon?: ReactNode;
   children: ReactNode;
 }) {
   const phone = useIsPhone();
@@ -25,7 +28,7 @@ export function BottomSheet({
       <Drawer open={open} onOpenChange={onOpenChange}>
         <DrawerContent>
           <DrawerHeader>
-            <DrawerTitle>{title}</DrawerTitle>
+            {icon ? <div className="flex items-center gap-3">{icon}<DrawerTitle>{title}</DrawerTitle></div> : <DrawerTitle>{title}</DrawerTitle>}
             {description && <DrawerDescription>{description}</DrawerDescription>}
           </DrawerHeader>
           <div className="overflow-y-auto">{children}</div>
@@ -38,7 +41,7 @@ export function BottomSheet({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[440px]">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          {icon ? <div className="flex items-center gap-3">{icon}<DialogTitle>{title}</DialogTitle></div> : <DialogTitle>{title}</DialogTitle>}
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         <div>{children}</div>

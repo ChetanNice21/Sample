@@ -107,8 +107,8 @@ export default function BillingPage() {
       {state === "ready" && rows.length === 0 && (filter === "all" ? <EmptyState title={t("page.noCustomers")} body={t("page.noCustomersBody")} /> : <p className="py-6 text-center text-muted-foreground">{filter === "dues" ? t("page.noDues") : t("page.noOverdue")}</p>)}
       <ul className="grid gap-3 min-[1200px]:grid-cols-2">
         {state === "ready" && shown.map((c) => (
-          <li key={c.id} className="flex items-center gap-3 rounded-[14px] border border-border bg-surface p-4">
-            <Link to={`../customers/${c.id}`} className="min-w-0 flex-1">
+          <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border border-border bg-surface p-4">
+            <Link to={`../customers/${c.id}`} className="min-w-[45%] flex-1">
               <p className="font-display text-row font-bold break-words">{c.name}</p>
               <p className="text-caption text-muted-foreground">
                 {spot(c)}
@@ -117,7 +117,7 @@ export default function BillingPage() {
             </Link>
             <PayStatus c={c} claimed={claimed.has(c.id)} />
             {(c.duePaise ?? 0) > 0 && <AmountText paise={c.duePaise!} tone="due" className="text-row" />}
-            <Button size="sm" variant="outline" nativeButton={false} render={<Link to={`../customers/${c.id}/bill`} aria-label={t("page.billFor", { name: c.name })} />}><Send aria-hidden /> {t("page.bill")}</Button>
+            <Button size="sm" variant="outline" className="ml-auto" nativeButton={false} render={<Link to={`../customers/${c.id}/bill`} aria-label={t("page.billFor", { name: c.name })} />}><Send aria-hidden /> {t("page.bill")}</Button>
           </li>
         ))}
       </ul>

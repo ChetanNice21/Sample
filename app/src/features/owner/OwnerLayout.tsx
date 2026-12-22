@@ -142,6 +142,7 @@ export default function OwnerLayout() {
                 </NavLink>
               ))}
             </nav>
+            <p className="mt-auto truncate px-3 text-meta text-muted-foreground">{base.name} · {t("roleOwner")}</p>
           </aside>
         )}
         <div className="flex min-w-0 flex-1 flex-col">

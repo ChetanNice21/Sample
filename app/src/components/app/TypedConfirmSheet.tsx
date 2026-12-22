@@ -40,6 +40,7 @@ export function TypedConfirmSheet({
       open={open}
       onOpenChange={close}
       title={title}
+      icon={<span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-danger-bg text-danger" aria-hidden><AlertTriangle className="size-6" /></span>}
       footer={
         <div className="grid grid-cols-2 gap-3">
           <Button variant="outline" onClick={() => close(false)}>{t("common:cancel")}</Button>
@@ -58,9 +59,6 @@ export function TypedConfirmSheet({
       }
     >
       <div className="flex flex-col gap-3 px-4 pb-2 md:px-0">
-        <span className="flex size-11 items-center justify-center rounded-[12px] bg-danger-bg text-danger" aria-hidden>
-          <AlertTriangle className="size-6" />
-        </span>
         <p className="text-body font-semibold">{lead}</p>
         {body && <div className="text-caption text-muted-foreground">{body}</div>}
         <label className="flex flex-col gap-1.5 text-label font-semibold text-muted-foreground">

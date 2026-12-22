@@ -32,3 +32,7 @@ Written at the end of Prompt 2 (2026-12-21). Items already explained in `docs/LA
 
 ## Fixed in Phase 3 Step 6 (2026-12-22)
 - Welcome language chips work (English, Hindi, Marathi) and the hint "stays in English" is gone; W1 chips set the bill language. Hindi and Marathi screens exist for every owner, staff and customer screen. Still not checked in hi/mr: Today, Customers, Billing and customer screens at 390 and 1440 (need a signed-in session).
+
+## Fixed in Phase 3 Step 7 (2026-12-22, design polish)
+- Dark boards (TD_m_dk, TD_d_dk) compared; all other screens checked in dark. Bulk send D4, Billing chips and rows, customer Bills (BC_m), backup preview and restore confirmation (BP_m, RS_m, RS_d), owner Offers on desktop, the Not received sheet, offer audience control at 390, staff screens, and Hindi/Marathi layouts of Today, Customers, Billing and the customer screens were checked with sample data and fixed (details in docs/PROGRESS.md, Step 7). Flat Today society rows, full-bleed hero and "Morning route", Settings icon tiles and sidebar footer are done.
+- Not done (features, see PROGRESS Step 7): Ctrl K search, sort arrows, Columns menu, sidebar badges and collapse, Hindi subtitle on Today.

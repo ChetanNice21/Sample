@@ -1,8 +1,8 @@
-import { Check, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-/** Pill chip, 44 high. Selected = success-bg fill, primary 2 px border, tick. `dashed` is the "+ Add" chip. */
+/** Pill chip, 44 high. Selected = success-bg fill and a primary 2 px border (solid: filled primary). `dashed` is the "+ Add" chip. */
 export function Chip({
   selected,
   dashed,
@@ -11,6 +11,7 @@ export function Chip({
   disabled,
   ariaLabel,
   small,
+  solid,
 }: {
   selected?: boolean;
   dashed?: boolean;
@@ -19,6 +20,8 @@ export function Chip({
   disabled?: boolean;
   ariaLabel?: string;
   small?: boolean;
+  /** Selected = solid primary fill (the Today filter pills). */
+  solid?: boolean;
 }) {
   return (
     <button
@@ -33,12 +36,13 @@ export function Chip({
         dashed
           ? "border-dashed border-primary text-primary"
           : selected
-            ? "border-2 border-primary bg-success-bg font-bold text-primary"
+            ? solid
+              ? "border-primary bg-primary font-bold text-primary-foreground"
+              : "border-2 border-primary bg-success-bg font-bold text-primary"
             : "border-border bg-surface text-foreground",
       )}
     >
       {dashed && <Plus className="size-4" strokeWidth={2.5} aria-hidden />}
-      {selected && !dashed && <Check className="size-4" strokeWidth={2.5} aria-hidden />}
       {children}
     </button>
   );

@@ -686,7 +686,7 @@ Decisions to confirm with the reviewer:
 | `bill-text:billedPaid` | ₹2,000 billed, ₹500 paid | ₹2,000 बिल, ₹500 चुकाए | ₹2,000 बिल, ₹500 भरले |
 | `bill-text:months` | January, February, March, April, May, June, July, August, September, October, November, December | जनवरी, फ़रवरी, मार्च, अप्रैल, मई, जून, जुलाई, अगस्त, सितंबर, अक्टूबर, नवंबर, दिसंबर | जानेवारी, फेब्रुवारी, मार्च, एप्रिल, मे, जून, जुलै, ऑगस्ट, सप्टेंबर, ऑक्टोबर, नोव्हेंबर, डिसेंबर |
 
-## Everything else (1104 rows)
+## Everything else (1106 rows)
 
 | Key | English | Hindi | Marathi |
 |---|---|---|---|
@@ -1210,7 +1210,7 @@ Decisions to confirm with the reviewer:
 | `offers:audience` | Audience | समूह | गट |
 | `offers:audAll` | All | सभी | सर्व |
 | `offers:audSocieties` | Societies | सोसाइटी | सोसायट्या |
-| `offers:audSelected` | Selected customers | चुने हुए ग्राहक | निवडलेले ग्राहक |
+| `offers:audSelected` | Customers | चुने ग्राहक | निवडक ग्राहक |
 | `offers:societies` | Societies | सोसाइटी | सोसायट्या |
 | `offers:addSocieties` | Add societies in Settings first. | पहले सेटिंग्स में सोसाइटी जोड़ें। | आधी सेटिंग्जमध्ये सोसायट्या जोडा. |
 | `offers:searchCustomers` | Search customers | ग्राहक खोजें | ग्राहक शोधा |
@@ -1241,6 +1241,7 @@ Decisions to confirm with the reviewer:
 | `owner:tabDashboard` | Dashboard | डैशबोर्ड | डॅशबोर्ड |
 | `owner:tabSettings` | Settings | सेटिंग्स | सेटिंग्ज |
 | `owner:mainNav` | Main | मुख्य मेनू | मुख्य मेनू |
+| `owner:roleOwner` | Owner | मालिक | मालक |
 | `owner:openFailed` | Could not open your business | आपका बिज़नेस नहीं खुल सका | तुमचा व्यवसाय उघडता आला नाही |
 | `owner:openFailedBody` | Check your connection and try again. | इंटरनेट जाँचकर दोबारा कोशिश करें। | इंटरनेट तपासा आणि पुन्हा प्रयत्न करा. |
 | `owner:tryAgain` | Try again | दोबारा कोशिश करें | पुन्हा प्रयत्न करा |
@@ -1691,6 +1692,7 @@ Decisions to confirm with the reviewer:
 | `today:filtersOn` | Filters · on | फ़िल्टर · चालू | फिल्टर · चालू |
 | `today:titleDesktop` | Today's deliveries | आज की डिलीवरी | आजच्या डिलिव्हरी |
 | `today:titleMobile` | Today | आज | आज |
+| `today:morningRoute` | Morning route | सुबह का रूट | सकाळचा मार्ग |
 | `today:helperRoutes` | Helper routes | सहायकों के रूट | मदतनिसांचे मार्ग |
 | `today:history` | History | इतिहास | इतिहास |
 | `today:refreshSheet` | Refresh sheet | सूची ताज़ा करें | यादी ताजी करा |

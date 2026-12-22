@@ -1,4 +1,4 @@
-import { Plus, Repeat, LogOut } from "lucide-react";
+import { ChevronRight, LogOut, Plus, Repeat } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -16,37 +16,48 @@ export default function ProfilePage() {
   const { user, memberships } = useAuth();
   const navigate = useNavigate();
   return (
-    <CustomerPage title={t("tabProfile")} greeting={false}>
-      <section className="rounded-[14px] border border-border bg-surface p-4">
-        <p className="text-row font-bold">{name}</p>
-        {user?.email && <p className="text-caption text-muted-foreground">{user.email}</p>}
+    <CustomerPage title={t("tabProfile")} greeting={false} switcher={false}>
+      <section className="flex items-center gap-4 rounded-[14px] border border-border bg-surface p-4">
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-success-bg font-display text-heading text-primary" aria-hidden>{name.trim().charAt(0).toUpperCase()}</span>
+        <div className="min-w-0">
+          <p className="text-row font-bold break-words">{name}</p>
+          {user?.email && <p className="text-caption break-all text-muted-foreground">{user.email}</p>}
+        </div>
       </section>
-      <section aria-label={t("myVendors")} className="flex flex-col gap-2">
-        <h2 className="text-label font-bold text-muted-foreground">{t("myVendors")}</h2>
-        {vendors.map((v) => (
-          <div key={v.bid} className="flex items-center gap-3 rounded-[14px] border border-border bg-surface px-4 py-3">
-            <span className={cn("size-2.5 shrink-0 rounded-full", vendorStyle(v.index).dot)} aria-hidden />
-            <div className="min-w-0 flex-1">
-              <p className="text-row font-semibold">{v.name}</p>
-              {v.profile?.phone && <a href={`tel:${v.profile.phone}`} className="text-caption font-semibold text-primary">{v.profile.phone}</a>}
-            </div>
-          </div>
-        ))}
-        <Button variant="outline" size="lg" block onClick={() => navigate("/join")}>
-          <Plus />
+      <section aria-label={t("myVendors")} className="rounded-[14px] border border-border bg-surface px-4 py-3">
+        <h2 className="border-b border-border pb-2 font-display text-group">{t("myVendors")}</h2>
+        <ul className="divide-y divide-border">
+          {vendors.map((v) => (
+            <li key={v.bid} className="flex items-center gap-3 py-3">
+              <span className={cn("size-2.5 shrink-0 rounded-full", vendorStyle(v.index).dot)} aria-hidden />
+              <div className="min-w-0 flex-1">
+                <p className="text-row font-semibold break-words">{v.name}</p>
+                {v.profile?.phone && <a href={`tel:${v.profile.phone}`} className="text-caption font-semibold text-primary">{v.profile.phone}</a>}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <Button variant="outline" size="lg" block className="mt-1" onClick={() => navigate("/join")}>
+          <Plus aria-hidden />
           {t("joinAnother")}
         </Button>
       </section>
-      <div className="flex flex-col gap-2">
-        <Link to="/switch" className="inline-flex h-12 items-center justify-center gap-2 rounded-[12px] border-[1.5px] border-border font-bold">
-          <Repeat className="size-5" aria-hidden />
-          {memberships.length ? t("switchToBiz") : t("switchRole")}
-        </Link>
-        <Button variant="ghost" block onClick={() => signOut().then(() => navigate("/welcome", { replace: true }))}>
-          <LogOut />
-          {t("signOut")}
-        </Button>
-      </div>
+      <ul className="flex flex-col divide-y divide-border rounded-[14px] border border-border bg-surface px-1">
+        <li>
+          <Link to="/switch" className="flex items-center gap-3 px-3 py-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-success-bg text-primary"><Repeat className="size-5" aria-hidden /></span>
+            <span className="min-w-0 flex-1 text-body font-semibold">{memberships.length ? t("switchToBiz") : t("switchRole")}</span>
+            <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+          </Link>
+        </li>
+        <li>
+          <button type="button" className="flex w-full items-center gap-3 px-3 py-3 text-left" onClick={() => void signOut().then(() => navigate("/welcome", { replace: true }))}>
+            <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-danger-bg text-danger"><LogOut className="size-5" aria-hidden /></span>
+            <span className="min-w-0 flex-1 text-body font-semibold text-danger">{t("signOut")}</span>
+            <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+          </button>
+        </li>
+      </ul>
     </CustomerPage>
   );
 }

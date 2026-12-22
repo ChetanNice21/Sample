@@ -14,7 +14,7 @@ export function WhatsAppPreview({ to, text }: { to: string; text: string }) {
         </div>
       </div>
       <div className="bg-surface2 p-3">
-        <pre className="rounded-[14px] border border-border bg-success-bg p-4 font-sans text-body leading-[1.45] whitespace-pre-wrap text-foreground">{text}</pre>
+        <pre className="rounded-[14px] border border-border bg-success-bg p-4 font-sans text-body leading-[1.45] whitespace-pre-wrap [overflow-wrap:anywhere] text-foreground">{text}</pre>
       </div>
     </section>
   );

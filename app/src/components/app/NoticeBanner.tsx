@@ -15,7 +15,7 @@ export function NoticeBanner({ tone = "warn", children, action, className }: { t
       )}
     >
       <Icon className="size-5 shrink-0" aria-hidden />
-      <p className="min-w-0 flex-1 text-label font-semibold">{children}</p>
+      <p className="min-w-[60%] flex-1 text-label font-semibold">{children}</p>
       {action}
     </div>
   );

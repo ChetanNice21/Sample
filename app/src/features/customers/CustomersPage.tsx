@@ -1,6 +1,6 @@
 import { monthKey, today as todayKey, type Plan } from "@doordelee/shared";
 import type { QueryDocumentSnapshot } from "firebase/firestore";
-import { Phone, Plus, Search, Send } from "lucide-react";
+import { MoreHorizontal, Phone, Plus, Search, Send } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
@@ -162,8 +162,8 @@ export default function CustomersPage() {
                 ) : (
                   <Button size="icon" variant="outline" aria-label={t("noPhone")} disabled><Phone /></Button>
                 )}
-                <Button variant="outline" className="flex-1" nativeButton={false} render={<Link to={c.id} />}>{t("viewCustomer")}</Button>
-                <Button size="icon" variant="outline" aria-label={t("whatsappBillFor", { name: c.name })} nativeButton={false} render={<Link to={`${c.id}/bill`} />}><Send /></Button>
+                <Button className="min-w-0 flex-1" aria-label={t("whatsappBillFor", { name: c.name })} nativeButton={false} render={<Link to={`${c.id}/bill`} />}><Send aria-hidden /> <span className="truncate">{t("whatsappBill")}</span></Button>
+                <Button size="icon" variant="outline" aria-label={t("viewCustomer")} nativeButton={false} render={<Link to={c.id} />}><MoreHorizontal /></Button>
               </div>
             </li>
           );

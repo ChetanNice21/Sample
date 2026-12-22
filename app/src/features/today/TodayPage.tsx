@@ -200,14 +200,14 @@ export default function TodayPage() {
     ) : null;
 
   const hero = (
-    <LoadSummaryHero items={loadTotals(active)} done={done} total={active.length} pending={pending} route={desktop ? undefined : undefined} />
+    <LoadSummaryHero items={loadTotals(active)} done={done} total={active.length} pending={pending} route={!desktop && base.delivery?.shifts.morning.on && !base.delivery.shifts.evening.on ? t("morningRoute") : undefined} className={desktop ? undefined : "-mx-4 !rounded-t-none"} />
   );
 
   const filterControls = (
     <>
       <ChipGroup label={t("show")}>
-        <Chip selected={filter === "pending"} onClick={() => setFilter("pending")}>{t("pendingChip", { count: pending })}</Chip>
-        <Chip selected={filter === "all"} onClick={() => setFilter("all")}>{t("allChip", { count: rows.length })}</Chip>
+        <Chip solid selected={filter === "pending"} onClick={() => setFilter("pending")}>{t("pendingChip", { count: pending })}</Chip>
+        <Chip solid selected={filter === "all"} onClick={() => setFilter("all")}>{t("allChip", { count: rows.length })}</Chip>
       </ChipGroup>
     </>
   );
