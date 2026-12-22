@@ -1,10 +1,11 @@
-import { lazy as reactLazy, Suspense, type ComponentType } from "react";
+import { lazy as reactLazy, Suspense, useState, type ComponentType } from "react";
 import { createBrowserRouter, Navigate, Outlet } from "react-router";
 import { RequireAuth } from "@/components/app/RequireAuth";
 import { AppearanceSync } from "@/components/app/AppearanceSync";
 import { LanguageSync } from "@/components/app/LanguageSync";
 import { AuthProvider } from "@/lib/auth";
 import { wasSignedIn } from "@/lib/auth-hint";
+import { needsEmailVerification } from "@/lib/email-auth";
 import { homePath } from "@/lib/home-path";
 import { useAuth } from "@/lib/auth-context";
 import { isReloadingForStaleChunk, tryStaleReload } from "@/lib/stale-chunk";
@@ -77,13 +78,23 @@ const CustomerNotificationsPage = lazy(() => import("@/features/customer/Notific
 const CustomerOrderPage = lazy(() => import("@/features/customer/OrderPage"));
 const CustomerNotReceivedPage = lazy(() => import("@/features/customer/NotReceivedPage"));
 
+const VerifyEmailPage = lazy(() => import("@/features/auth/VerifyEmailPage"));
+
+/** UI gate: an unverified email + password user sees only "Check your email". The rules enforce nothing here yet. */
+function EmailGate() {
+  const { user } = useAuth();
+  const [, refresh] = useState(0);
+  if (needsEmailVerification(user)) return <VerifyEmailPage onVerified={() => refresh((n) => n + 1)} />;
+  return <Outlet />;
+}
+
 function Root() {
   return (
     <AuthProvider>
       <LanguageSync />
       <AppearanceSync />
       <Suspense fallback={null}>
-        <Outlet />
+        <EmailGate />
       </Suspense>
     </AuthProvider>
   );

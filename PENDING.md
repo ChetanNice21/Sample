@@ -9,6 +9,7 @@ Last updated: 2026-12-22
 
 ### A1. Firebase console (dev project)
 - [ ] Authentication > Get started > Sign-in method > enable Google (with a support email)
+- [ ] Firebase console > Authentication > Sign-in method > enable Email/Password, and turn on email enumeration protection
 - [ ] Firestore Database created in production mode, location asia-south1
 - [ ] Paste the whole firestore.rules (Firestore > Rules > Publish)
 - [ ] Create the indexes in the order in docs/RULES_TO_PASTE.md

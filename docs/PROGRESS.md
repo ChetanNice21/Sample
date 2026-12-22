@@ -20,6 +20,8 @@ Read this first in every new session, along with CLAUDE.md and docs/PLAN.md. Las
 
 > **Theme step (2026-12-22):** 7 colour themes (Indigo default; Ocean, Violet, Rose, Amber, Slate, Green), per-user Appearance screen at `/appearance` (linked from owner Settings, customer Profile, staff header), saved to localStorage and `users/{uid}.theme/themeMode` (no rules change: the own-profile update rule already allows it), applied before React. Contrast test: `app/src/styles/theme-contrast.test.ts`. LATER 43 (a)(b) closed. Not verified in a browser: signed-in screens (need Google sign-in); only Welcome and the design-system page were checked.
 
+> **Email + password sign-in (2026-12-22, free plan, no rules change):** next to Google on Welcome: email form, Create account (min 8, show/hide, confirm), Forgot password (same neutral message either way), "Check your email" screen (Resend with 60 s cooldown, "I have verified"). Unverified email users see only that screen (`EmailGate` in routes.tsx, UI only: **firestore.rules does not check `email_verified` yet, next step**). Pure logic + tests: `app/src/lib/email-auth.ts`; UI in `app/src/features/auth/`. Errors log only the code. Hindi/Marathi strings are AI-written (add to the native-speaker review). **You must enable Email/Password in the Firebase console first** (PENDING.md A1). There is no delete-account feature in the app yet, so nothing to change there; sign-out works for both methods.
+
 ## 1. Decisions so far
 | Decision | Why |
 |---|---|

@@ -44,5 +44,8 @@
   "previewButton": "Mark delivered",
   "previewDelivered": "Delivered",
   "previewDue": "Due",
-  "previewNote": "Delivered, paid and due colours stay the same in every theme."
+  "previewNote": "Delivered, paid and due colours stay the same in every theme.",
+  "or": "or",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password"
 }

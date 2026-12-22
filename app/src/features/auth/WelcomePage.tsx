@@ -9,6 +9,9 @@ import { BrandLockup } from "@/components/app/BrandLockup";
 import { LanguageChips } from "@/components/app/LanguageChips";
 import { ChoiceCard } from "@/components/app/ChoiceCard";
 import { LazyPhoneSignInSheet as PhoneSignInSheet } from "@/components/app/LazyPhoneSignInSheet";
+import { CreateAccountSheet } from "./CreateAccountSheet";
+import { EmailSignIn } from "./EmailSignIn";
+import { ForgotPasswordSheet } from "./ForgotPasswordSheet";
 import { features } from "@/config/features";
 import { PublicPage } from "@/components/app/PublicPage";
 import { Button } from "@/components/ui/button";
@@ -17,19 +20,25 @@ import { useAuth } from "@/lib/auth-context";
 
 type Choice = Extract<Role, "owner" | "customer">;
 
+const PENDING_ROLE = "dd-pending-role";
+
 /** Welcome: pick "I deliver" (owner) or "I receive" (customer), then sign in. */
 export default function WelcomePage() {
   const { t } = useTranslation(["auth", "common"]);
   const { user, profile, memberships, links, ready } = useAuth();
   const navigate = useNavigate();
-  const [role, setRole] = useState<Choice>("owner");
+  // The role survives the "Check your email" screen, which replaces this page until the email is verified.
+  const [role, setRole] = useState<Choice>(() => (sessionStorage.getItem(PENDING_ROLE) === "customer" ? "customer" : "owner"));
   const [chosen, setChosen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [forgotOpen, setForgotOpen] = useState(false);
 
   // After signing in from this page, remember the choice and go home.
   useEffect(() => {
     if (!user || !ready || !chosen) return;
+    sessionStorage.removeItem(PENDING_ROLE);
     void import("@/lib/auth-actions").then(({ rememberRole }) => rememberRole(user.uid, role));
     navigate(homePath(role, memberships, links), { replace: true });
   }, [user, ready, chosen, role, memberships, links, navigate]);
@@ -61,14 +70,29 @@ export default function WelcomePage() {
             {t("common:continue")}
           </Button>
         ) : (
-          <AuthButtons
-            busy={busy}
-            onGoogle={google}
-            onPhone={() => {
-              setChosen(true);
-              setPhoneOpen(true);
-            }}
-          />
+          <>
+            <AuthButtons
+              busy={busy}
+              onGoogle={google}
+              onPhone={() => {
+                setChosen(true);
+                setPhoneOpen(true);
+              }}
+            />
+            <div className="flex items-center gap-3 text-caption text-muted-foreground" aria-hidden>
+              <span className="h-px flex-1 bg-border" />
+              {t("common:or")}
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <EmailSignIn
+              disabled={busy}
+              onGoogle={google}
+              onForgot={() => setForgotOpen(true)}
+              onCreate={() => setCreateOpen(true)}
+              onStart={() => setChosen(true)}
+              onFail={() => setChosen(false)}
+            />
+          </>
         )
       }
     >
@@ -90,6 +114,16 @@ export default function WelcomePage() {
         <span className="text-label font-semibold text-muted-foreground">{t("common:language")}</span>
         <LanguageChips />
       </div>
+      <CreateAccountSheet
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onGoogle={google}
+        onCreated={() => {
+          sessionStorage.setItem(PENDING_ROLE, role);
+          setChosen(true);
+        }}
+      />
+      <ForgotPasswordSheet open={forgotOpen} onOpenChange={setForgotOpen} />
       {features.phoneAuth && (
       <PhoneSignInSheet
         open={phoneOpen}
