@@ -1,0 +1,953 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 08: Billing and ledger
+Covers: Money ledger, bill maths, month close, Billing and Bill pages, WhatsApp bill, PDF and bulk send. "Rs" means
+        the rupee sign on screen; "-" also stands for the dot and minus signs.
+Code read: shared/src/{ledger,bill,money,sending,rates,qty,lang}.ts and tests (ledger, shared, sending, step5, step8);
+        app/src/features/billing/{BillingPage,BillPage,BulkSendPage,PrintBill}.tsx and
+        {ledger,data,message,send,print,claims}.ts;
+        app/src/features/customers/{CustomerDetailPage.tsx,CustomerFormPage.tsx,data.ts};
+        app/src/components/app/WhatsAppPreview.tsx; app/src/locales/en/{billing,customers}.json; firestore.rules
+        (ledger, bills)
+============================================================
+
+--- Ledger: entry kinds and signs ---
+
+AC-08-001  Money is kept as whole paise
+Role:   Owner
+Screen: none (calculation)
+Given   Any amount in the app (bill, payment, due, rate, cost).
+When    The app stores or calculates it.
+Then
+        - It is kept as a whole number of paise. Example: Rs 62.50 is stored as 6250.
+        - A fraction of a paisa (10.5 paise) is refused by the ledger checks.
+        - Amounts show in Indian grouping, for example Rs 1,25,000. Paise show only when not a whole rupee (Rs
+          2,340.5).
+        - A negative amount shows with a minus sign in front.
+Status: BUILT, unit tested
+Source: shared/src/money.ts; shared/src/shared.test.ts; shared/src/ledger.test.ts
+
+AC-08-002  Five kinds of ledger entry
+Role:   Owner
+Screen: none (calculation)
+Given   A customer's money history.
+When    Any money event is recorded.
+Then    It is one entry of one of these kinds: bill, payment, openingDue (previous due), adjustment (correction),
+        reversal. No screen in the app creates a "reversal" entry today; it is only an allowed kind.
+Status: BUILT, not tested with a real account
+Source: shared/src/ledger.ts; firestore.rules
+
+AC-08-003  Sign of each entry
+Role:   Owner
+Screen: none (calculation)
+Given   A ledger entry.
+When    It is written.
+Then
+        - A positive amount means the customer owes more (bill, previous due, extra charge).
+        - A negative amount means the customer owes less (payment, discount, credit for a day).
+        - A payment must be negative. A bill or previous due must be positive. An adjustment may be either.
+Status: BUILT, rules test written but never run
+Source: shared/src/ledger.ts; firestore.rules; tests/rules/firestore.test.ts; shared/src/ledger.test.ts
+
+AC-08-004  Zero amount and missing month are refused
+Role:   Owner
+Screen: none (calculation)
+Given   A new ledger entry.
+When    The amount is 0 or not whole paise, or the month is not "before" or a real month like 2026-12.
+Then
+        - The entry is not saved.
+        - The check messages are "Amount must be whole paise and not zero" and "Pick a month".
+        - Month 2026-13 is refused.
+Status: BUILT, unit tested
+Source: shared/src/ledger.ts; shared/src/ledger.test.ts; firestore.rules
+
+AC-08-005  Ledger entries are never changed or deleted
+Role:   Owner
+Screen: none (calculation)
+Given   A saved ledger entry.
+When    Anyone tries to edit or delete it.
+Then
+        - It is refused. A mistake is fixed by adding a new entry (correction).
+        - The only change ever allowed is stamping the customer's sign-in id once, when the customer links.
+        - Sample (demo) businesses may be deleted whole.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-08-006  Only the owner of the business can write the ledger
+Role:   Owner, Helper, Customer
+Screen: none (permission)
+Given   A helper, a customer, or the owner of another business.
+When    They try to write a ledger entry or a bill.
+Then    It is refused. Helpers also cannot read ledger or bills. A customer can read only their own ledger entries and
+        bills.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-08-007  Every entry is stamped with business, customer, writer and time
+Role:   Owner
+Screen: none (calculation)
+Given   The owner records any money entry.
+When    It is saved.
+Then    It carries the business id, customer id, type, amount, month, note (or empty), who created it and the server
+        time. A linked customer's sign-in id is added so they can read it. A note longer than 300 letters is refused.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ledger.ts; firestore.rules
+
+AC-08-008  Balance is worked out, never typed over
+Role:   Owner
+Screen: none (calculation)
+Given   A customer with a bill of Rs 2,000 and a payment of Rs 500.
+When    The app shows what they owe.
+Then
+        - Outstanding = all debits minus all credits = Rs 1,500.
+        - Nobody can type a new balance anywhere in the app.
+Status: BUILT, unit tested
+Source: shared/src/ledger.ts; shared/src/ledger.test.ts
+
+AC-08-009  Saved dues summary on the customer record
+Role:   Owner
+Screen: none (calculation)
+Given   A new ledger entry.
+When    It is saved.
+Then    In the same single save, the customer record gets: debits per month, total credits, amount due, and the oldest
+        unpaid month. Lists and the dashboard use these, so they do not read the ledger. Example: opening due Rs 500
+        (before) and a payment of Rs 600 gives due = -Rs 100 and no oldest unpaid month.
+Status: BUILT, unit tested
+Source: shared/src/ledger.ts; app/src/features/billing/ledger.ts; shared/src/ledger.test.ts
+
+AC-08-010  Dues summary is repaired from the ledger if wrong
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   The saved summary does not match the ledger.
+When    The owner opens that customer's page while online.
+Then
+        - The summary is rewritten from the ledger.
+        - It is never rewritten from an offline copy, or when the ledger read reached its limit of 1000 entries.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ledger.ts; app/src/features/customers/CustomerDetailPage.tsx
+
+AC-08-011  One-time fill of the summary for older businesses
+Role:   Owner
+Screen: /o/:bid
+Given   A business whose ledger existed before the summary was added.
+When    The owner opens the business (online).
+Then    The app reads the ledger once, 1000 entries at a time, fills every customer's summary and marks the business
+        done, so it does not run again.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ledger.ts; app/src/features/owner/OwnerLayout.tsx
+
+--- Oldest-first allocation ---
+
+AC-08-012  Payments clear the oldest dues first
+Role:   Owner
+Screen: none (calculation)
+Given   Dues: before the app Rs 500, October Rs 1,200, November Rs 2,340. Paid Rs 800.
+When    The app works out what is still unpaid.
+Then    "Before" is paid fully (Rs 500), October gets Rs 300 (Rs 900 left), November stays Rs 2,340.
+Status: BUILT, unit tested
+Source: shared/src/ledger.ts; shared/src/ledger.test.ts
+
+AC-08-013  Extra money stays as advance
+Role:   Owner
+Screen: none (calculation)
+Given   Earlier dues total Rs 4,040 and the customer has paid Rs 5,000.
+When    The next bill is worked out.
+Then
+        - No previous dues are listed.
+        - The left over Rs 960 is taken off that month's charges.
+        - If money is still left, the customer page shows it as "Advance paid".
+Status: BUILT, unit tested
+Source: shared/src/ledger.ts; shared/src/bill.ts; shared/src/ledger.test.ts
+
+AC-08-014  A discount also goes to the oldest dues first
+Role:   Owner
+Screen: none (calculation)
+Given   October unpaid Rs 500 and November unpaid Rs 800.
+When    The owner adds a discount of Rs 200 and picks November.
+Then    The discount is treated like a payment: October becomes Rs 300 and November stays Rs 800. The picked month is
+        only written on the statement line.
+Status: BUILT, not tested with a real account (read from code; no test for a dated discount)
+Source: shared/src/ledger.ts
+
+AC-08-015  Due for 2 or more months
+Role:   Owner
+Screen: none (calculation)
+Given   Today is in December 2026.
+When    A customer's oldest unpaid month is checked.
+Then
+        - October or older (also "before the app") counts as due 2+ months.
+        - An unpaid November bill alone does not count.
+Status: BUILT, unit tested
+Source: shared/src/ledger.ts; shared/src/ledger.test.ts
+
+--- Bill calculation ---
+
+AC-08-016  Only delivered days are charged
+Role:   Owner
+Screen: none (calculation)
+Given   A month with delivered, not delivered, skipped and pending (not marked) days.
+When    The month's charges are worked out.
+Then
+        - Only delivered days are charged.
+        - Days with no delivery record are not charged.
+        - There is no warning about days that are still pending.
+Status: BUILT, unit tested (the pending-warning point is not tested)
+Source: shared/src/bill.ts; shared/src/shared.test.ts; shared/src/ledger.test.ts
+
+AC-08-017  Each day uses the rate of that day
+Role:   Owner
+Screen: none (calculation)
+Given   A delivery on a given date.
+When    It is priced.
+Then
+        - The newest normal rate that started on or before that date is used.
+        - A weekday rate for that day of the week wins over the normal rate.
+        - If two rates start the same day, the one saved later wins.
+Status: BUILT, unit tested
+Source: shared/src/rates.ts; shared/src/ledger.test.ts
+
+AC-08-018  Price change in the middle of a month gives two lines
+Role:   Owner
+Screen: none (calculation)
+Given   Milk 1 L is Rs 78 till 15 Dec and Rs 80 from 16 Dec. One pack delivered every day.
+When    December is billed.
+Then
+        - Two lines: 15 days at Rs 78 = Rs 1,170 and 16 days at Rs 80 = Rs 1,280.
+        - Month total Rs 2,450.
+Status: BUILT, unit tested
+Source: shared/src/bill.ts; shared/src/shared.test.ts; shared/src/ledger.test.ts
+
+AC-08-019  Weekday rate shows as its own line
+Role:   Owner
+Screen: none (calculation)
+Given   Newspaper is Rs 6 normally and Rs 10 on Sunday.
+When    The month is billed.
+Then    Sunday copies are on a separate line at Rs 10. Other days are at Rs 6.
+Status: BUILT, unit tested
+Source: shared/src/bill.ts; shared/src/rates.ts; shared/src/ledger.test.ts
+
+AC-08-020  Partial delivery is charged for what was given
+Role:   Owner
+Screen: none (calculation)
+Given   A line of 2 packs of 500 ml (1 L). Only 0.5 L was delivered.
+When    It is billed.
+Then    1 pack is charged, not 2.
+Status: BUILT, unit tested
+Source: shared/src/rates.ts; shared/src/ledger.test.ts
+
+AC-08-021  Extra items and one-time orders are billed
+Role:   Owner
+Screen: none (calculation)
+Given   A delivered day that has an extra item (for example Ghee 500 g).
+When    The month is billed.
+Then    It is a separate line starting with "Extra " and is priced at that day's rate.
+Status: BUILT, not tested with a real account
+Source: shared/src/bill.ts
+
+AC-08-022  Delivered item with no rate is left out and counted
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   A delivered item has no rate on its day.
+When    The bill is shown.
+Then
+        - That item is not charged.
+        - The screen shows "{count} delivered item has no rate on its day, so it is left out of this bill." (or "items
+          have").
+        - For an open month it adds "Set the rate and open the bill again."
+        - For a closed month it adds "Add the missing amount as an extra charge on the customer."
+Status: BUILT, not tested with a real account
+Source: shared/src/bill.ts; app/src/features/billing/BillPage.tsx
+
+AC-08-023  Only the month total is rounded to the rupee
+Role:   Owner
+Screen: none (calculation)
+Given   Line amounts that include paise.
+When    The month charges are totalled.
+Then
+        - The lines are added with paise and the total is rounded once, half going up.
+        - Rs 1.495 gives Rs 1; Rs 1.50 gives Rs 2.
+Status: BUILT, unit tested
+Source: shared/src/bill.ts; shared/src/money.ts; shared/src/ledger.test.ts
+
+AC-08-024  Line amounts in the bill text are rounded for display
+Role:   Owner
+Screen: none (calculation)
+Given   Two bill lines of Rs 10.50 each.
+When    The WhatsApp text or PDF is made.
+Then
+        - Each line shows Rs 11.
+        - The month total shows Rs 21 (rounded from Rs 21.00). So the lines shown can differ from the total by a
+          rupee.
+Status: BUILT, not tested with a real account (read from code)
+Source: shared/src/bill.ts
+
+AC-08-025  Bill total formula
+Role:   Owner
+Screen: none (calculation)
+Given   Previous unpaid Rs 1,200, this month Rs 2,612, other charges Rs 50, unused advance Rs 0.
+When    The bill total is worked out.
+Then    Total payable = previous unpaid + month charges + other charges - advance applied = Rs 3,862.
+Status: BUILT, unit tested
+Source: shared/src/bill.ts; shared/src/ledger.test.ts; shared/src/shared.test.ts
+
+AC-08-026  Other charges dated in the bill month are added once
+Role:   Owner
+Screen: none (calculation)
+Given   December charges Rs 2,400 and an extra charge of Rs 50 for December.
+When    The December bill is shown, before or after closing December.
+Then    Total is Rs 2,450. After closing, the month's own bill entry is not counted a second time.
+Status: BUILT, unit tested
+Source: shared/src/bill.ts; shared/src/ledger.test.ts
+
+AC-08-027  Previous dues are listed month by month
+Role:   Owner
+Screen: none (calculation)
+Given   A customer with unpaid older months.
+When    A bill is made.
+Then
+        - Each unpaid month before the bill month is one row, oldest first, with what was billed, paid and still due.
+        - Dues entered as "before the app" show as "Earlier dues".
+        - Debits of the bill month or later are not in previous dues.
+Status: BUILT, unit tested
+Source: shared/src/bill.ts; shared/src/ledger.ts; shared/src/ledger.test.ts
+
+AC-08-028  Bills of different businesses are never combined
+Role:   Owner, Customer
+Screen: none (calculation)
+Given   A customer linked to two vendors.
+When    A bill is made.
+Then    It contains only one business's deliveries, dues and UPI ID.
+Status: BUILT, not tested with a real account
+Source: shared/src/bill.ts; app/src/features/billing/message.ts
+
+--- Adding previous dues and corrections ---
+
+AC-08-029  Previous due while adding a customer
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   A new customer form. Section "Previous dues (optional)".
+When    The owner types an amount, picks a month or "Before using DoorDelee", adds an optional note and saves.
+Then
+        - A previous due entry is saved together with the customer.
+        - A wrong amount shows "Enter an amount like 1200".
+        - An empty amount adds no due.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx; app/src/features/customers/data.ts
+
+AC-08-030  Customer page shows outstanding or advance
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   A customer page.
+When    It loads.
+Then
+        - It shows "Outstanding" (or "Advance paid" when the balance is below zero) with the amount.
+        - Chip "Due" when money is owed, else "Paid".
+        - "Unpaid by month (payments go to the oldest first)" lists unpaid months, with "(part paid)" where part was
+          paid.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+AC-08-031  Add a previous due, extra charge or discount later
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   The owner taps "Due or correction".
+When    The sheet opens.
+Then
+        - "What is it?" offers "Previous due (owed from before)", "Extra charge", "Discount or write-off".
+        - "For month" lists the last 12 months. "Before using DoorDelee" is offered only for a previous due.
+        - Note field allows up to 200 letters.
+        - Sheet text: "A new entry in their account. Earlier entries are never changed."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+AC-08-032  Saving a due or correction
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   The sheet has an amount.
+When    The owner taps "Add due", "Add extra charge" or "Add discount".
+Then
+        - A wrong or zero amount shows "Enter an amount like 1200" and nothing is saved.
+        - A due or charge increases what is owed; a discount reduces it.
+        - Toast "Due added", "Extra charge added" or "Discount added".
+        - It works offline and syncs later.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx; app/src/features/billing/ledger.ts;
+        app/src/features/customers/data.ts
+
+AC-08-033  Customer statement
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   A customer with ledger entries.
+When    The page is shown.
+Then
+        - "Statement" lists entries newest first with hint "Every bill, payment and due, newest first. Entries are
+          never changed; a mistake is fixed with a correction."
+        - First 8 entries, then button "Show all {count}".
+        - Payment lines show date and Cash or UPI. Adjustments show "Discount" or "Extra charge" and the month.
+        - Credits are shown as negative amounts.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx; app/src/features/billing/ledger.ts
+
+--- Month close ---
+
+AC-08-034  Which month is offered for closing
+Role:   Owner
+Screen: /o/:bid/billing
+Given   Past months that are not closed. The first month is the month the business was created.
+When    Billing is opened.
+Then
+        - Only the oldest unclosed past month is offered. The current month is never offered.
+        - Card "Close {month} bills" and button "Close {month}".
+        - If more months wait it adds "{n} more months after this." At most 12 months are listed in one run.
+Status: BUILT, unit tested (the card text is not tested)
+Source: shared/src/ledger.ts; shared/src/ledger.test.ts; app/src/features/billing/BillingPage.tsx
+
+AC-08-035  Closing a month makes one stored bill per customer
+Role:   Owner
+Screen: /o/:bid/billing
+Given   Deliveries exist in the month.
+When    The owner taps "Close {month}".
+Then
+        - For every customer with charges above zero, one bill record and one bill ledger entry are saved and their
+          dues go up.
+        - Customers with no charges get nothing.
+        - A removed customer who had deliveries is billed too.
+        - The business is marked closed up to that month.
+        - Toast "{month} closed: {count} bills added to dues."
+        - There is no "are you sure" question before closing.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ledger.ts; app/src/features/billing/BillingPage.tsx
+
+AC-08-036  Progress while closing
+Role:   Owner
+Screen: /o/:bid/billing
+Given   Closing has started.
+When    The work runs.
+Then    The button is disabled and shows "Reading deliveries..." then "Saving bills {done} of {total}...". Bills are
+        saved 8 customers at a time.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillingPage.tsx; app/src/features/billing/ledger.ts
+
+AC-08-037  Closing needs internet
+Role:   Owner
+Screen: /o/:bid/billing
+Given   The phone is offline.
+When    The owner taps "Close {month}".
+Then
+        - Nothing is saved. Toast "Closing a month needs a connection. Try again when you are online."
+        - Data is always read from the server, never from the offline copy.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ledger.ts; app/src/features/billing/BillingPage.tsx
+
+AC-08-038  Failed close can be run again safely
+Role:   Owner
+Screen: /o/:bid/billing
+Given   Closing stopped half way.
+When    The owner taps close again.
+Then
+        - The error toast was "Could not close the month. Some bills may be saved already; try again to finish."
+        - Customers already billed are skipped. No customer is billed twice.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ledger.ts; app/src/features/billing/BillingPage.tsx
+
+AC-08-039  A customer can have only one bill per month
+Role:   Owner
+Screen: none (permission)
+Given   A closed bill exists for customer c1 for 2026-11.
+When    The same bill is written again, or a bill is written without its ledger entry, or the two amounts differ.
+Then    It is refused. The ids are fixed: bill {customer}_{month} and ledger bill_{customer}_{month}.
+Status: BUILT, rules test written but never run
+Source: shared/src/ledger.ts; app/src/features/billing/ledger.ts; firestore.rules; tests/rules/firestore.test.ts
+
+AC-08-040  Unmarked rate problem stops the close
+Role:   Owner
+Screen: /o/:bid/billing
+Given   Some delivered items in the month have no rate.
+When    The owner closes the month.
+Then
+        - A box "Some deliveries have no rate" appears with the count and tells to set the rate with an earlier start
+          date.
+        - "Close and leave out" closes the month without those items.
+        - Cancel closes nothing.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ledger.ts; app/src/features/billing/BillingPage.tsx
+
+AC-08-041  A closed bill does not change after edits
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   November is closed.
+When    A November delivery, or a rate, is changed later.
+Then
+        - The November bill and dues stay the same.
+        - The bill screen says "November 2026 is closed: these charges are the stored bill."
+        - To fix an amount the owner adds an extra charge or discount.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/data.ts; app/src/features/billing/BillPage.tsx; app/src/features/billing/ledger.ts
+
+AC-08-042  Closed bill can only get a sent date
+Role:   Owner
+Screen: none (permission)
+Given   A stored bill.
+When    The owner updates it.
+Then    Only the sent date (and the one-time customer link stamp) can change. It cannot be deleted.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+--- Billing page ---
+
+AC-08-043  Open the Billing page
+Role:   Owner
+Screen: /o/:bid/billing
+Given   The owner is on any owner screen.
+When    They tap the "Billing" tab.
+Then
+        - The page shows the business name and current month, title "Billing".
+        - On a phone a chart button (label "Dashboard") opens the dashboard.
+        - While loading: "Loading customers...".
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillingPage.tsx
+
+AC-08-044  Billing list load error
+Role:   Owner
+Screen: /o/:bid/billing
+Given   Customers cannot be loaded.
+When    The page loads.
+Then    "Could not load customers", "Check your connection and try again." and button "Try again".
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillingPage.tsx
+
+AC-08-045  No customers
+Role:   Owner
+Screen: /o/:bid/billing
+Given   The business has no customers and filter "All customers" is on.
+When    The page loads.
+Then    "No customers yet" and "Bills appear here once you have customers."
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillingPage.tsx
+
+AC-08-046  Customer card on Billing
+Role:   Owner
+Screen: /o/:bid/billing
+Given   A list of customers.
+When    It is shown.
+Then
+        - Name, society and flat or house, and "due since {month}" (or "due since before the app") when money is owed.
+        - Status chip, amount due (only when above zero) and button "Bill".
+        - Tapping the name opens the customer page. "Bill" opens that customer's bill.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillingPage.tsx
+
+AC-08-047  50 customers at a time
+Role:   Owner
+Screen: /o/:bid/billing
+Given   More than 50 customers, filter "All customers".
+When    The page loads.
+Then
+        - Customers come by name, 50 per page; button "Load more" adds the next 50.
+        - Removed customers are hidden, so a page can show fewer than 50.
+        - The first page is reused for 2 minutes.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillingPage.tsx; app/src/features/customers/data.ts
+
+AC-08-048  Filter "Dues pending"
+Role:   Owner
+Screen: /o/:bid/billing
+Given   The filter chips.
+When    The owner taps "Dues pending".
+Then
+        - Customers who owe money, biggest first, up to 200. No "Load more".
+        - If none: "Nobody has dues pending."
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillingPage.tsx; app/src/features/customers/data.ts
+
+AC-08-049  Filter "Due 2+ months"
+Role:   Owner
+Screen: /o/:bid/billing
+Given   The filter chips.
+When    The owner taps "Due 2+ months".
+Then
+        - Customers with an unpaid month two or more months back, oldest first, up to 200.
+        - If none: "Nobody has owed for two months or more."
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillingPage.tsx; app/src/features/customers/data.ts
+
+AC-08-050  Payment status of a customer
+Role:   Owner
+Screen: /o/:bid/billing
+Given   A customer.
+When    The status is worked out.
+Then
+        - "Paid": nothing due or money in advance.
+        - "Payment claimed": money due and an "I have paid" is waiting.
+        - "Partial": money due and part of an unpaid month is already paid.
+        - "Unpaid": money due and nothing of the unpaid months is paid.
+        - A customer who never had any bill or due shows no chip.
+Status: BUILT, unit tested (chip display is not tested)
+Source: shared/src/sending.ts; shared/src/sending.test.ts; app/src/features/billing/BillingPage.tsx
+
+AC-08-051  Payment status filter
+Role:   Owner
+Screen: /o/:bid/billing
+Given   Chips "Any status", "Unpaid", "Partial", "Claim pending", "Paid".
+When    One is chosen.
+Then
+        - It filters only the customers already loaded on screen.
+        - If none match: "No customers with this status." or, when more pages exist, "No customers with this status on
+          the loaded pages. Load more to look further."
+        - Only claims in the first 20 waiting claims count as "Claim pending".
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillingPage.tsx
+
+AC-08-052  Payments to confirm list
+Role:   Owner
+Screen: /o/:bid/billing
+Given   Customers sent "I have paid".
+When    Billing is open.
+Then
+        - Box "Payments to confirm" with chip "{n} waiting" (or "20+").
+        - Each row: customer name, "UTR {number}" or "No UTR", date and time, amount. Newest first.
+        - Tapping a row opens the claim.
+        - It updates live. The box is hidden when there is nothing waiting.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillingPage.tsx; app/src/features/billing/claims.ts
+
+AC-08-053  Show more claims and claim load error
+Role:   Owner
+Screen: /o/:bid/billing
+Given   More than 20 claims, or claims cannot load.
+When    The page shows.
+Then
+        - "Show more" adds 20 more.
+        - On error: "Could not load payment claims. Check your connection."
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillingPage.tsx; app/src/features/billing/claims.ts
+
+AC-08-054  Entry to send bills one by one
+Role:   Owner
+Screen: /o/:bid/billing
+Given   At least one month is closed.
+When    Billing is shown.
+Then    Card "Send {month} bills", "One customer at a time on WhatsApp, with a Bill sent mark." and button "Open". The
+        month is the last closed month. No card before the first close.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillingPage.tsx
+
+--- Bill page ---
+
+AC-08-055  Open a customer's bill
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   A customer.
+When    The owner opens the bill.
+Then
+        - Title "WhatsApp bill", customer name and month, back button to the customer page.
+        - While loading "Working out the bill...".
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillPage.tsx
+
+AC-08-056  Choose this month or last month
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   The bill page.
+When    The owner uses the month switch ("Bill month").
+Then
+        - Two choices: last month and this month. This month is shown first.
+        - A month in the address (?m=2026-10) also works; a future or badly written month shows this month.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillPage.tsx
+
+AC-08-057  Open month bill is worked out from deliveries up to today
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   The month is not closed.
+When    The bill loads.
+Then    It is priced from the customer's delivery records from day 1 up to today with the current rate list. Previous
+        dues and advance come from the saved dues summary.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/data.ts; app/src/features/billing/BillPage.tsx
+
+AC-08-058  Bill summary rows
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   A loaded bill.
+When    It is shown.
+Then
+        - "Previous dues" (with months, for example "Previous dues (Oct, Nov)") and amount.
+        - "{month} charges".
+        - "Other charges this month" only if above zero.
+        - "Payments applied" as a negative amount, only if above zero.
+        - "Total payable".
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillPage.tsx
+
+AC-08-059  Warning when last month is not closed
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   The month before the bill month is after the business started and is not closed.
+When    The bill is shown.
+Then    "{month} is not closed yet, so its charges are not in previous dues. Close it on the Billing tab."
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillPage.tsx
+
+AC-08-060  Bill not found or load error
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   The customer was removed or does not exist, or loading fails.
+When    The page loads.
+Then
+        - "This customer was not found."
+        - Or "Could not load the bill", "Check your connection and try again." with "Try again" (reloads the page).
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillPage.tsx; app/src/features/billing/data.ts
+
+AC-08-061  Buttons on the bill page
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   A loaded bill.
+When    It is shown.
+Then    "Send on WhatsApp", "Download PDF with UPI QR", "Record a payment" and hint 'PDF: choose "Save as PDF" in the
+        print window.' On desktop they are beside the preview; on a phone they are under it.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillPage.tsx
+
+AC-08-062  Message preview
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   A loaded bill.
+When    It is shown.
+Then    A box "Message preview" shows the customer's name and the exact WhatsApp text that will be sent.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillPage.tsx; app/src/components/app/WhatsAppPreview.tsx
+
+--- WhatsApp bill text ---
+
+AC-08-063  What the message contains
+Role:   Owner
+Screen: none (calculation)
+Given   A bill.
+When    The WhatsApp text is made.
+Then    In this order:
+        - "{business} - Bill for December 2026" and "Customer: {name}, {address}"
+        - "This month", one line per item and rate (or "No deliveries this month")
+        - "Skipped: 2 days (14, 15 Dec)" when days were skipped
+        - "December total: Rs ..." and "Other charges this month: Rs ..." if any
+        - "Previous unpaid dues", each month, "Dues total"
+        - "Payments applied: -Rs ..." if any
+        - "Total payable: Rs ..."
+        - "Pay now: {link}", "UPI ID: {id}", "Sent with {app name}"
+Status: BUILT, unit tested
+Source: shared/src/bill.ts; shared/src/lang.ts; shared/src/shared.test.ts; shared/src/payments.test.ts
+
+AC-08-064  Item line formats
+Role:   Owner
+Screen: none (calculation)
+Given   Bill lines.
+When    They are written.
+Then
+        - "Milk (1 L) x 29 days @ Rs 78 = Rs 2,262" when one pack each day.
+        - "Milk (1 L) x 2 packs in 1 day @ Rs 80 = Rs 160" when packs and days differ.
+        - A single pack on a single day shows "x 1 = amount" without the rate.
+Status: BUILT, unit tested
+Source: shared/src/bill.ts; shared/src/shared.test.ts
+
+AC-08-065  Part paid month in the message
+Role:   Owner
+Screen: none (calculation)
+Given   October was billed Rs 1,200 and Rs 300 is paid.
+When    The message is made.
+Then    The line reads "Oct 2026: Rs 900 (Rs 1,200 - Rs 300 paid)".
+Status: BUILT, not tested with a real account
+Source: shared/src/bill.ts; shared/src/lang.ts
+
+AC-08-066  Address in the bill
+Role:   Owner
+Screen: none (calculation)
+Given   A customer with society, wing and flat, or house number.
+When    The bill text or PDF is made.
+Then    The address is like "Green Valley, Wing A, 302" or "Area name, House 12".
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/message.ts
+
+AC-08-067  Bill language follows the business, not the screen
+Role:   Owner
+Screen: none (calculation)
+Given   The business bill language is Hindi or Marathi.
+When    A bill message or PDF is made.
+Then    The words, month names and Wing/House are in that language, whatever the screen language is. If missing,
+        English. (Hindi and Marathi words were written by AI and need a native speaker's review.)
+Status: BUILT, not tested with a real account
+Source: shared/src/lang.ts; app/src/features/billing/message.ts; app/src/features/billing/PrintBill.tsx;
+        docs/TRANSLATION_REVIEW.md
+
+AC-08-068  Pay now link and UPI ID in the message
+Role:   Owner
+Screen: none (calculation)
+Given   The business has a UPI ID.
+When    The message is made.
+Then
+        - "UPI ID: {id}" is added.
+        - "Pay now: {link}" is added only when the UPI ID is valid and the total is above zero.
+        - With no UPI ID neither line appears.
+Status: BUILT, unit tested
+Source: app/src/features/billing/message.ts; shared/src/bill.ts; shared/src/payments.test.ts
+
+--- Sending and PDF ---
+
+AC-08-069  Send one bill on WhatsApp
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   A loaded bill.
+When    The owner taps "Send on WhatsApp".
+Then
+        - WhatsApp (wa.me) opens in a new tab with the text filled in. The owner presses send inside WhatsApp.
+        - With a 10-digit phone starting 6-9 it opens that chat (91 added).
+        - Without one the screen says "No phone number saved: WhatsApp will ask who to send it to."
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillPage.tsx; app/src/features/setup/share.ts
+
+AC-08-070  Sent mark for a closed month
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   A closed (stored) bill.
+When    The owner taps "Send on WhatsApp".
+Then
+        - The bill is marked sent at once, even if the message is not sent in WhatsApp. Chip "Bill sent {date}".
+        - If saving fails: "Could not mark the bill as sent."
+        - Bills of an open month get no sent mark.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillPage.tsx; app/src/features/billing/data.ts
+
+AC-08-071  Make a PDF of the bill
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   A loaded bill.
+When    The owner taps "Download PDF with UPI QR".
+Then
+        - The browser print window opens. "Save as PDF" makes the file.
+        - The suggested file name is "{business} bill {customer} {month}", month like 2026-12.
+        - Only the bill page is printed, on A4.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BillPage.tsx; app/src/features/billing/print.ts; app/src/index.css
+
+AC-08-072  What the printed bill shows
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill (print view)
+Given   The print view.
+When    It is printed.
+Then
+        - Business name, app tagline, "Bill - {month}", "Issued {today, India time}".
+        - Customer name and address.
+        - "Previous unpaid dues" by month with "{billed} billed, {paid} paid" for part paid months.
+        - Month lines, skipped days marked "Not charged", other charges, month total.
+        - "Payments applied" if any, then "Total payable".
+        - Footer "Sent with {app name}" and tagline.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/PrintBill.tsx
+
+AC-08-073  QR on the printed bill
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill (print view)
+Given   A valid UPI ID and total above zero.
+When    The bill is printed.
+Then
+        - A UPI QR for the total, with "Scan to pay Rs ...", the UPI ID and "Pays {business} directly. Tell them once
+          you have paid."
+        - The note in the UPI app is "Bill {month}".
+        - No QR when the total is zero or less, or there is no valid UPI ID.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/PrintBill.tsx; app/src/components/app/QRPayCard.tsx
+
+AC-08-074  Send bills one by one: open
+Role:   Owner
+Screen: /o/:bid/billing/send
+Given   The last closed month.
+When    The page opens.
+Then
+        - Title "Send {month} bills" and business name. Footer "Each customer gets their own bill from {business}
+          only."
+        - Only customers who have a stored bill for that month are listed. Removed customers are hidden.
+        - 50 bills load at a time with "Load more".
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BulkSendPage.tsx; app/src/features/billing/send.ts
+
+AC-08-075  Send page with no closed month, loading and errors
+Role:   Owner
+Screen: /o/:bid/billing/send
+Given   No month is closed, or loading fails.
+When    The page opens.
+Then
+        - "No closed month yet", "Close a month on the Billing tab first. Then you can send its bills one by one." and
+          button "Go to Billing".
+        - While loading "Loading bills...".
+        - "Could not load the bills" with "Try again".
+        - "Could not load more. Check your connection." if the next page fails.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BulkSendPage.tsx
+
+AC-08-076  Progress bar
+Role:   Owner
+Screen: /o/:bid/billing/send
+Given   3 customers to send to, 1 marked sent.
+When    The page shows.
+Then
+        - "1 of 3 sent" and "33%".
+        - Customers with nothing due are not counted unless already marked sent.
+        - Only loaded customers are counted.
+Status: BUILT, unit tested
+Source: shared/src/sending.ts; shared/src/sending.test.ts; app/src/features/billing/BulkSendPage.tsx
+
+AC-08-077  Up next card
+Role:   Owner
+Screen: /o/:bid/billing/send
+Given   Customers still to send.
+When    The page shows.
+Then
+        - "Up next" is the first customer who is not sent, not skipped and owes money. Name, area and flat, amount
+          due.
+        - List order is by society (internal id), then name; it is not the route order.
+        - Buttons "Open WhatsApp", "Skip", "Mark sent".
+Status: BUILT, unit tested (order on screen is not tested)
+Source: app/src/features/billing/BulkSendPage.tsx; shared/src/sending.ts; shared/src/sending.test.ts
+
+AC-08-078  Open WhatsApp from the list
+Role:   Owner
+Screen: /o/:bid/billing/send
+Given   The Up next customer.
+When    The owner taps "Open WhatsApp".
+Then    WhatsApp opens with that customer's bill: the stored month charges plus current dues and payments. It does not
+        mark the bill as sent.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BulkSendPage.tsx; app/src/features/billing/message.ts
+
+AC-08-079  Mark sent
+Role:   Owner
+Screen: /o/:bid/billing/send
+Given   The Up next customer.
+When    The owner taps "Mark sent".
+Then    The bill gets a sent date, the row shows "Bill sent" and the next customer comes up. If saving fails: "Could
+        not mark the bill as sent."
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BulkSendPage.tsx; app/src/features/billing/data.ts
+
+AC-08-080  Skip and show skipped again
+Role:   Owner
+Screen: /o/:bid/billing/send
+Given   The Up next customer.
+When    The owner taps "Skip".
+Then
+        - The row shows "Skipped" and the next customer comes up.
+        - "Show {n} skipped again" appears when no one else is left.
+        - Skips are forgotten when the page is reloaded.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BulkSendPage.tsx
+
+AC-08-081  Row chips and end messages
+Role:   Owner
+Screen: /o/:bid/billing/send
+Given   The list.
+When    It shows.
+Then
+        - Row chip is "Bill sent", "Paid" (nothing due), "Skipped" or "Waiting".
+        - When nothing is left: "Nobody has dues to bill." or "All bills are sent." ("All bills are sent." also shows
+          when the rest were only skipped.)
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/BulkSendPage.tsx

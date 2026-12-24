@@ -1,0 +1,1033 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 05: Today's deliveries
+Covers: Owner app frame on the way to Today, loading summary, how the day's list is built, mark, undo, partial, not
+        delivered, extras, mark all, skipped, filters, desktop table and side panel, keyboard, past days, change
+        history.
+Code read: app/src/features/today/*, features/owner/*,
+        components/app/{DeliveryCard,SocietySection,ExceptionSheet,ReasonSheet,QuantityStepper,QtyText,LoadSummaryHero,SelectionBar,undoToast,StatusChip,status,ConfirmDialog};
+        shared/src/{schedule,holidays,orders,pack,dates,rates,qty,model}.ts; locales/en/{today,shared,owner}.json;
+        firestore.rules
+============================================================
+
+--- Owner app frame ---
+
+AC-05-001  Opening the business
+Role:   Owner
+Screen: /o/:bid/*
+Given   the owner opens the app
+When    the business data is loading or fails
+Then    - While loading: "Loading...".
+        - On failure: "Could not open your business", "Check your connection and try again." and a "Try again"
+          button.
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx
+
+AC-05-002  Phone tabs
+Role:   Owner
+Screen: /o/:bid/*
+Given   the window is narrower than 1200 px
+When    an owner screen is shown
+Then    bottom tabs are Today, Customers, Billing, Offers, Settings. The current tab is highlighted. There is no
+        Dashboard tab.
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx
+
+AC-05-003  Desktop side bar
+Role:   Owner
+Screen: /o/:bid/*
+Given   the window is 1200 px or wider
+When    an owner screen is shown
+Then    - A left side bar shows the logo, Today, Customers, Billing, Offers, Dashboard, Settings.
+        - At the bottom: "{business name} · Owner".
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx
+
+AC-05-004  Setup not finished banner
+Role:   Owner
+Screen: /o/:bid/*
+Given   setup is not finished and it is not sample data
+When    an owner screen is shown
+Then    - "Your setup is not finished." with "Continue setup", which opens the saved setup step.
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx
+
+AC-05-005  Delete sample data
+Role:   Owner
+Screen: /o/:bid/*
+Given   the business is sample data
+When    the owner taps "Delete sample data" on the banner
+Then    - Dialog "Delete the sample data?" with "The sample dairy, its items, areas and customers will be removed.
+          Your real business is not touched."
+        - On confirm: "Sample data deleted" and the setup screen opens.
+        - On failure: "Could not delete the sample data. Check your connection and try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx
+
+AC-05-006  Unknown owner address
+Role:   Owner
+Screen: /o/:bid/*
+Given   the address after /o/:bid/ does not exist
+When    it is opened
+Then    Today is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/routes.tsx
+
+--- Today header and loading summary ---
+
+AC-05-007  Header on phone
+Role:   Owner
+Screen: /o/:bid/today
+Given   the window is narrower than 1200 px
+When    Today opens
+Then    - Logo, sync text, a history button ("Change history"), a dashboard button ("Dashboard").
+        - Title "Today" and the date, for example "Thursday, 24 Dec 2026".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-008  Header on desktop
+Role:   Owner
+Screen: /o/:bid/today
+Given   the window is 1200 px or wider
+When    Today opens
+Then    - Title "Today's deliveries" and the date.
+        - Sync text and buttons "Helper routes", "History", "Refresh sheet".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-009  Load the van totals
+Role:   Owner
+Screen: /o/:bid/today
+Given   A gets Milk 1 L, B gets Milk 2 x 500 ml, C is skipped with Milk 1 L
+When    Today is shown
+Then    - "Load the van" shows Milk 2 L.
+        - Skipped rows are not counted. Delivered and not delivered rows are still counted.
+        - Extra items are added. A partial quantity replaces the planned one.
+        - If there is nothing: "Nothing to load today."
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/helpers.ts (loadTotals); app/src/components/app/LoadSummaryHero.tsx
+
+AC-05-010  Delivered and pending counts
+Role:   Owner
+Screen: /o/:bid/today
+Given   10 rows: 4 delivered, 3 pending, 1 not delivered, 2 skipped
+When    Today is shown
+Then    - Big number 4 with "of 8 delivered" (total leaves out skipped).
+        - "3" with "pending".
+        - A progress bar shows 4 of 8.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx; LoadSummaryHero.tsx
+
+AC-05-011  Summary ignores filters
+Role:   Owner
+Screen: /o/:bid/today
+Given   an item or society filter is set
+When    the summary is shown
+Then    it still shows the whole day.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-012  Morning route label
+Role:   Owner
+Screen: /o/:bid/today
+Given   phone view, morning shift on and evening shift off
+When    Today is shown
+Then    the summary shows "Morning route".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+--- How the day's list is built ---
+
+AC-05-013  Sheet is built when the day is empty
+Role:   Owner
+Screen: /o/:bid/today
+Given   today has no delivery rows
+When    the owner opens Today
+Then    - The app builds one row per customer who should get something today.
+        - While building: "Building today's sheet..." and "Reading your customers and their plans."
+        - It tries once per opening of the screen for that day.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx; app/src/features/today/data.ts
+
+AC-05-014  Empty day
+Role:   Owner
+Screen: /o/:bid/today
+Given   nobody is scheduled today
+When    the build finishes
+Then    - "No deliveries today" and "Nobody is scheduled today. Add customers with a default order, or build the
+          sheet again."
+        - Button "Build today's sheet" builds again.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-015  Non-delivery weekday
+Role:   Owner
+Screen: none (calculation)
+Given   the business does not deliver on Sunday
+When    a Sunday sheet is built
+Then    no rows are made, not even for one-time orders.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts (expectedSheet)
+
+AC-05-016  Who gets a row
+Role:   Owner
+Screen: none (calculation)
+Given   the sheet is built
+When    a customer is checked
+Then    - Removed customers and customers without a society or area (or with a deleted one) are left out.
+        - The newest plan starting on or before that day is used.
+        - Lines with a deleted item or pack size are left out.
+        - A customer with no usable plan line and no one-time order gets no row.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts
+
+AC-05-017  Schedule decides the day
+Role:   Owner
+Screen: none (calculation)
+Given   a customer is on Weekdays
+When    a Saturday sheet is built
+Then    there is no row unless the customer has a one-time order.
+Status: BUILT, unit tested (schedule rule)
+Source: shared/src/schedule.ts; shared/src/step5.test.ts
+
+AC-05-018  Quantity of a line
+Role:   Owner
+Screen: none (calculation)
+Given   the plan is 3 packs of 500 ml Milk
+When    the row is built
+Then    the row shows 1.5 L. Packs are limited to 0 to 20; 0 packs removes the line.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts
+
+AC-05-019  Order of rules for a day
+Role:   Owner
+Screen: none (calculation)
+Given   several things apply on the same day
+When    the row is built
+Then    - Not scheduled: no row.
+        - Then holiday for everyone, then pause, then customer skip: row is skipped.
+        - Then holiday or out of stock for one item: that item is removed; if nothing is left the row is skipped.
+Status: BUILT, unit tested
+Source: shared/src/holidays.ts (dayOutcome); shared/src/step5.test.ts
+
+AC-05-020  Holiday for everyone
+Role:   Owner
+Screen: none (calculation)
+Given   the owner marked the day as a holiday for all
+When    the sheet is built
+Then    planned customers get a skipped row and nothing is billed.
+Status: BUILT, unit tested (rule)
+Source: shared/src/holidays.ts; step5.test.ts
+
+AC-05-021  One item off
+Role:   Owner
+Screen: none (calculation)
+Given   Curd is out of stock and a customer takes Milk and Curd
+When    the sheet is built
+Then    the row has Milk only.
+Status: BUILT, unit tested
+Source: shared/src/holidays.ts; step5.test.ts
+
+AC-05-022  Paused customer
+Role:   Owner
+Screen: none (calculation)
+Given   a customer paused from 20 to 26 Dec
+When    the 24 Dec sheet is built
+Then    the row is skipped. Both end dates are included.
+Status: BUILT, unit tested (rule)
+Source: shared/src/holidays.ts, orders.ts; step5.test.ts
+
+AC-05-023  Customer's change for the day
+Role:   Owner
+Screen: none (calculation)
+Given   the customer changed Milk from 2 packs to 1, or skipped the day
+When    the sheet is built
+Then    - The row has 1 pack. 0 packs removes that line.
+        - A skip, or nothing left, makes the row skipped. Extra items are then dropped.
+Status: BUILT, unit tested (rule)
+Source: shared/src/orders.ts (applyOrderChange); shared/src/shared.test.ts; app/src/features/today/data.ts
+
+AC-05-024  Changed order is not highlighted
+Role:   Owner
+Screen: /o/:bid/today
+Given   a customer changed the quantity for today
+When    the row is shown
+Then    only the new quantity is shown; no chip says it differs from the usual order.
+Status: PARTLY BUILT (brief section 5 says highlight changes from usual)
+Source: app/src/features/today/helpers.ts (changeChip)
+
+AC-05-025  One-time orders
+Role:   Owner
+Screen: none (calculation)
+Given   a customer ordered 1 pack of Ghee for today
+When    the sheet is built
+Then    - The row shows it as an extra "(one-time order)".
+        - A customer with no other delivery that day still gets a row.
+        - Packs are limited to 20.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts
+
+AC-05-026  One-time order on a holiday without a planned delivery
+Role:   Owner
+Screen: none (calculation)
+Given   it is a holiday for all and a customer with no delivery scheduled that day has a one-time order
+When    the sheet is built
+Then    a pending row with the one-time order is still made.
+Status: PARTLY BUILT (holiday is not applied to it)
+Source: app/src/features/today/data.ts (expectedSheet)
+
+AC-05-027  One row per customer per day
+Role:   Owner
+Screen: none (calculation)
+Given   the sheet is built again, or on a second device
+When    rows already exist
+Then    - Only missing rows are added. Marks already made are never overwritten.
+        - The server refuses a second creation of the same row and the app ignores that refusal.
+Status: BUILT, rules test written but never run
+Source: app/src/features/today/data.ts; firestore.rules (deliveries); tests/rules/firestore.test.ts
+
+AC-05-028  Refresh sheet
+Role:   Owner
+Screen: /o/:bid/today
+Given   desktop view
+When    the owner taps "Refresh sheet"
+Then    - Missing rows are added (for example a new customer). Existing rows are not changed.
+        - The button is disabled while building.
+        - The phone view has no such button once rows exist.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-029  Tomorrow's sheet after cutoff
+Role:   Owner
+Screen: /o/:bid/today
+Given   the cutoff is 9:00 PM and the owner has Today open at or after 9:00 PM
+When    the time passes
+Then    - Tomorrow's sheet is built and saved on the device, with customers' changes.
+        - Done once per day per device. It runs again after a customer or plan change.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx; app/src/lib/once.ts
+
+AC-05-030  Same-day cutoff update
+Role:   Owner
+Screen: /o/:bid/today
+Given   the cutoff applies "same day" at 6:00 AM
+When    the owner has Today open after 6:00 AM
+Then    - Untouched rows of today are brought in line with the final customer changes (once per day).
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-031  What the update may change
+Role:   Owner
+Screen: none (calculation)
+Given   an automatic update runs
+When    rows are compared
+Then    - Changed: pending rows and rows skipped by the sheet itself that nobody marked.
+        - Never changed: marked rows (also after Undo), partial rows, rows with an extra added by the owner.
+        - Rows are not deleted.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts (buildSheet, reconcile)
+
+AC-05-032  Holiday added for today or tomorrow
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   today's or tomorrow's sheet exists
+When    the owner adds a holiday or out of stock
+Then    unmarked rows are updated to match. Marked rows stay.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/holidays.ts (syncSheets)
+
+AC-05-033  New day after midnight
+Role:   Owner
+Screen: /o/:bid/today
+Given   the app stays open past midnight (business time zone)
+When    the date changes (checked every 30 seconds and when the app returns)
+Then    Today moves to the new day and builds its sheet if empty.
+Status: BUILT, not tested with a real account
+Source: app/src/hooks/useToday.ts; app/src/features/today/TodayPage.tsx
+
+AC-05-034  Today could not load
+Role:   Owner
+Screen: /o/:bid/today
+Given   the live list fails
+When    Today is shown
+Then    "Could not load today" and "Check your connection. Marks you make are saved on this device."
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-035  Very large day
+Role:   Owner
+Screen: /o/:bid/today
+Given   the day has 1000 or more rows
+When    Today is shown
+Then    "Showing the first 1000 deliveries." is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/useDeliveries.ts
+
+AC-05-036  Live updates
+Role:   Owner
+Screen: /o/:bid/today
+Given   Today is open
+When    a helper marks a delivery online
+Then    the row and counts change without reload.
+Status: BUILT, not tested with a real account
+Source: useDeliveries.ts
+
+--- List by society and rows ---
+
+AC-05-037  Sections in route order
+Role:   Owner
+Screen: /o/:bid/today
+Given   phone view with two societies
+When    Today is shown
+Then    - One section per society or area, in the business route order.
+        - Each header has the name, a progress bar, "done / total" (delivered / not skipped) and a mark-all button.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx; app/src/components/app/SocietySection.tsx
+
+AC-05-038  Collapse a section
+Role:   Owner
+Screen: /o/:bid/today
+Given   a section is open
+When    the owner taps its header
+Then    it closes; tapping again opens it. Society sections start open.
+Status: BUILT, not tested with a real account
+Source: SocietySection.tsx
+
+AC-05-039  Row order
+Role:   Owner
+Screen: /o/:bid/today
+Given   a section has rows
+When    it is shown
+Then    pending rows come first, then others; inside each group by flat or house (number order), then name.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/helpers.ts (sortRows)
+
+AC-05-040  Pending row text
+Role:   Owner
+Screen: /o/:bid/today
+Given   a row is pending
+When    it is shown
+Then    - Name, then "Green Park A-302 · Milk 1 L" (place and items). 2 packs show as "2 × 500 ml".
+        - On the right the total quantity with unit (only the first item's unit is added up).
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/helpers.ts (itemsText, totalQty)
+
+AC-05-041  Delivered, not delivered and skipped row text
+Role:   Owner
+Screen: /o/:bid/today
+Given   a row is marked
+When    it is shown
+Then    - Delivered: "6:41 AM · You" (time and who; a helper's name, or "Owner"/"Helper" if unknown).
+        - Not delivered: "Door locked · 6:41 AM".
+        - Skipped: "Skipped by customer".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx (OwnerRow)
+
+AC-05-042  Skipped reason text is always the same
+Role:   Owner
+Screen: /o/:bid/today
+Given   a row is skipped because of a holiday, pause or out of stock
+When    it is shown
+Then    the row still says "Skipped by customer".
+Status: PARTLY BUILT (the stored reason is not shown)
+Source: app/src/features/today/TodayPage.tsx (OwnerRow)
+
+AC-05-043  Row status look
+Role:   Owner
+Screen: /o/:bid/today
+Given   rows with different states
+When    they are shown
+Then    - Pending: clock icon. Delivered: tick on green. Changed (partial or extra) and Skipped: minus icon. Not
+          delivered: cross.
+        - A change also shows a chip.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/DeliveryCard.tsx; app/src/features/today/helpers.ts
+
+AC-05-044  Change chip
+Role:   Owner
+Screen: /o/:bid/today
+Given   a row has a partial quantity or an extra
+When    it is shown
+Then    - Partial: "Qty 1 L → 0.5 L".
+        - Extra: "+0.5 kg Ghee extra" or "... one-time order".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/helpers.ts (changeChip)
+
+AC-05-045  Waiting-to-sync row
+Role:   Owner
+Screen: /o/:bid/today
+Given   a row was marked but not yet sent
+When    it is shown
+Then    it looks slightly faded on the phone list.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-046  Show more
+Role:   Owner
+Screen: /o/:bid/today
+Given   a society has 55 rows to show
+When    the section is shown
+Then    - 40 rows are shown, then "Show more (15)".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx (PAGE_ROWS = 40)
+
+--- Mark, undo ---
+
+AC-05-047  Tap to mark delivered
+Role:   Owner
+Screen: /o/:bid/today
+Given   a row is pending
+When    the owner taps it
+Then    - It becomes delivered with the time and who.
+        - A message "{name} marked delivered" with "Undo" shows for 5 seconds.
+        - Works offline.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx; app/src/components/app/undoToast.tsx
+
+AC-05-048  Delivered row leaves the pending view
+Role:   Owner
+Screen: /o/:bid/today
+Given   the "Pending" filter is selected
+When    a row is marked delivered or not delivered
+Then    it leaves the list. In "All" it moves below the pending rows.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx; app/src/features/today/helpers.ts
+
+AC-05-049  Undo from the message
+Role:   Owner
+Screen: /o/:bid/today
+Given   the message with Undo is visible
+When    the owner taps "Undo"
+Then    the row becomes pending again; reason and note are cleared.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-050  Undo from the row
+Role:   Owner
+Screen: /o/:bid/today
+Given   a row is delivered, not delivered or skipped
+When    the owner taps it
+Then    - It becomes pending and "{name} marked pending" shows (no Undo button).
+        - This also turns a skipped row into a pending one.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx (tap, toPending)
+
+AC-05-051  Who and when are stored
+Role:   Owner
+Screen: /o/:bid/today
+Given   any mark is made
+When    it is saved
+Then    the user and the phone's time are stored, so an offline mark keeps its real time.
+Status: BUILT, rules test written but never run
+Source: app/src/features/today/data.ts (markFields); firestore.rules; tests/rules/firestore.test.ts
+
+AC-05-052  Mark refused by the server
+Role:   Owner
+Screen: /o/:bid/today
+Given   the server refuses a mark
+When    it is sent
+Then    "A mark was not saved: it was already marked by someone else, or that day is over." appears.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts (trackMark)
+
+--- Not delivered with reasons ---
+
+AC-05-053  Swipe to Not delivered
+Role:   Owner
+Screen: /o/:bid/today
+Given   phone view, a pending row
+When    the owner swipes it left
+Then    - A red "Not delivered" button (84 px) appears; tapping it opens the reason sheet.
+        - A short swipe closes again. Marked and skipped rows do not swipe.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/DeliveryCard.tsx
+
+AC-05-054  Reason sheet
+Role:   Owner
+Screen: /o/:bid/today
+Given   the owner chose Not delivered
+When    the sheet opens
+Then    - Title "Not delivered", text "Choose a reason. It will not be billed."
+        - Reasons: "Door locked" (selected), "Customer said no", "Out of stock", "Other". Button "Mark not
+          delivered".
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/ReasonSheet.tsx
+
+AC-05-055  Other needs a note
+Role:   Owner
+Screen: /o/:bid/today
+Given   "Other" is selected
+When    the owner confirms with an empty note
+Then    - "Add a short note" is shown.
+        - The field is "Note (required)" with placeholder "What happened?".
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/ReasonSheet.tsx
+
+AC-05-056  Long note refused
+Role:   Owner
+Screen: /o/:bid/today
+Given   "Other" with a note longer than 300 characters
+When    the owner confirms
+Then    the server refuses the mark and the "A mark was not saved" message appears. The field has no length limit.
+Status: PARTLY BUILT (no length check on screen)
+Source: app/src/components/app/ReasonSheet.tsx; firestore.rules (markOk)
+
+AC-05-057  Result of Not delivered
+Role:   Owner
+Screen: /o/:bid/today
+Given   a reason was chosen
+When    the sheet is confirmed
+Then    - The row shows the reason and time. Nothing is billed.
+        - "{name} marked not delivered" with "Undo".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-058  Not delivered days are not billed
+Role:   Owner
+Screen: none (calculation)
+Given   a row is pending, not delivered or skipped
+When    charges are calculated
+Then    it costs ₹0. Only delivered rows are charged.
+Status: BUILT, unit tested
+Source: shared/src/rates.ts (deliveryAmount); shared/src/shared.test.ts
+
+--- Exception sheet: partial and extra ---
+
+AC-05-059  Open the exception sheet
+Role:   Owner
+Screen: /o/:bid/today
+Given   phone view, any row (also skipped)
+When    the owner presses and holds it for half a second
+Then    - A sheet opens with title "{flat} · {name}" and "Change what was delivered, or mark an exception."
+        - It has Partial delivery, Not delivered, Add an extra item, and "Mark delivered as planned".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx; app/src/components/app/ExceptionSheet.tsx
+
+AC-05-060  Partial quantity steps
+Role:   Owner
+Screen: /o/:bid/today
+Given   the sheet is open
+When    the owner changes a quantity
+Then    - "Partial delivery" / "Change the quantity you actually delivered".
+        - Steps of 0.5 when the planned quantity is 1 or more, else 0.25. From 0 to 99.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/ExceptionSheet.tsx
+
+AC-05-061  Save partial delivery
+Role:   Owner
+Screen: /o/:bid/today
+Given   Milk planned 1 L, owner sets 0.5 L
+When    the owner taps "Save partial delivery"
+Then    - The row is saved as delivered with 0.5 L.
+        - A quantity equal to the plan counts as not changed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx; app/src/features/today/data.ts (saveException)
+
+AC-05-062  Partial billing example
+Role:   Owner
+Screen: none (calculation)
+Given   2 packs of 500 ml (1 L) at ₹30 a pack, delivered 0.5 L
+When    charges are calculated
+Then    1 pack is charged: ₹30.
+Status: BUILT, unit tested
+Source: shared/src/rates.ts (deliveredPacks); shared/src/ledger.test.ts
+
+AC-05-063  Not delivered inside the sheet
+Role:   Owner
+Screen: /o/:bid/today
+Given   the sheet is open
+When    the owner picks a reason and confirms
+Then    the row is marked not delivered and the sheet closes.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/ExceptionSheet.tsx
+
+AC-05-064  Add an extra item
+Role:   Owner
+Screen: /o/:bid/today
+Given   the business has items
+When    the owner picks item, pack size and "Extra packs"
+Then    - Card "Add an extra item" / "For something the customer asked for on the spot".
+        - Packs from 1 to 99.
+        - "Add to today's bill" adds it. The row's status does not change.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/ExceptionSheet.tsx; app/src/features/today/data.ts
+
+AC-05-065  Extra row text
+Role:   Owner
+Screen: /o/:bid/today
+Given   an extra of 2 packs of Ghee 500 g was added
+When    the row is shown
+Then    the items text shows "+ Ghee 500 g extra" (the pack count is not written); the total quantity and chip
+        include it.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/helpers.ts
+
+AC-05-066  Extra cannot be removed
+Role:   Owner
+Screen: /o/:bid/today
+Given   a wrong extra was added
+When    the owner wants to remove it
+Then    there is no remove button. Marking the row "Not delivered" stops it being billed (with the rest of the row).
+Status: PARTLY BUILT (no remove action)
+Source: app/src/components/app/ExceptionSheet.tsx; app/src/features/today/DeliveryDetailPanel.tsx
+
+AC-05-067  Mark delivered as planned
+Role:   Owner
+Screen: /o/:bid/today
+Given   a row has a partial quantity
+When    the owner taps "Mark delivered as planned"
+Then    quantities go back to the plan, extras stay, and the row is delivered.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-068  Credited day is locked
+Role:   Owner
+Screen: /o/:bid/today
+Given   a day was credited from a "Not received" complaint
+When    the owner tries to mark or change it
+Then    - "This day was credited from a Not received complaint, so it cannot be changed. Use Due or correction on
+          the customer instead."
+        - In a bulk mark the other rows are marked and "{n} credited day was left as it is." / "... days were left
+          as they are." appears.
+Status: BUILT, unit tested (lock rule)
+Source: shared/src (isCreditLocked); shared/src/step8.test.ts; app/src/features/today/data.ts
+
+--- Mark all and Skipped today ---
+
+AC-05-069  Mark all in a society
+Role:   Owner
+Screen: /o/:bid/today
+Given   phone view, a society has 5 pending rows
+When    the owner taps the double-tick button of the header
+Then    - Dialog "Mark all delivered in Green Park?" with "5 pending deliveries will be marked delivered. You can
+          undo right after." (1: "1 pending delivery ...").
+        - Buttons "Cancel" and "Mark all delivered".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx; app/src/components/app/ConfirmDialog.tsx
+
+AC-05-070  Mark all result and undo
+Role:   Owner
+Screen: /o/:bid/today
+Given   the dialog is confirmed
+When    the rows are marked
+Then    - All pending rows of that society become delivered; "5 marked delivered in Green Park" with "Undo".
+        - Undo puts back only those rows. Writes are in groups of 400.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx; app/src/features/today/data.ts (markMany)
+
+AC-05-071  Mark all ignores the item filter
+Role:   Owner
+Screen: /o/:bid/today
+Given   the item filter shows only Curd
+When    Mark all is used
+Then    all pending rows of the society are marked, also the hidden ones.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx (markAll)
+
+AC-05-072  Mark all with nothing pending
+Role:   Owner
+Screen: /o/:bid/today
+Given   a society has no pending row
+When    the mark-all button is tapped
+Then    the button still works and the dialog says "0 pending deliveries ...".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-073  Skipped today section
+Role:   Owner
+Screen: /o/:bid/today
+Given   phone view with skipped rows
+When    Today is shown
+Then    - A closed section "Skipped today" with "0 / {number of skipped}" is at the end.
+        - Its rows can be tapped (becomes pending) or long pressed; they cannot be swiped.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+--- Filters ---
+
+AC-05-074  Pending and All
+Role:   Owner
+Screen: /o/:bid/today
+Given   Today has rows
+When    the owner uses the chips
+Then    - "Pending {count}" (selected at first) shows pending and skipped rows.
+        - "All {count}" shows every row; its count includes skipped.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-075  Phone filters sheet
+Role:   Owner
+Screen: /o/:bid/today
+Given   phone view
+When    the owner taps "Filters"
+Then    - A sheet with "All items", "All routes" (the societies and areas) and "Done".
+        - The chip reads "Filters · on" when a filter is set.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-076  Desktop filters
+Role:   Owner
+Screen: /o/:bid/today
+Given   desktop view
+When    the owner picks "Society: All" or "Item: All"
+Then    the table shows only that society or area and/or rows with that item in their plan lines (extras are not
+        checked).
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-077  All done message
+Role:   Owner
+Screen: /o/:bid/today
+Given   phone view, "Pending" selected, and nothing pending or skipped matches
+When    the list is empty
+Then    "All done" and "Every delivery today is marked." are shown (also when a filter simply matches nothing).
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-078  All done with skipped rows
+Role:   Owner
+Screen: /o/:bid/today
+Given   everything is marked but some rows are skipped
+When    Pending is selected
+Then    "All done" is not shown; only "Skipped today" is listed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+--- Desktop table and side panel ---
+
+AC-05-079  Table columns
+Role:   Owner
+Screen: /o/:bid/today
+Given   desktop view with rows
+When    Today is shown
+Then    - Columns: checkbox, Customer, Flat, Items, Qty, Status, "Delivered by".
+        - Items shows only the first word of each planned item name. Extras appear in the chip text.
+        - "Delivered by" shows name and time, or "—" when pending.
+        - Status chips: Delivered, Not delivered, Skipped, Changed, Pending.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/DeliveryTable.tsx
+
+AC-05-080  Select rows
+Role:   Owner
+Screen: /o/:bid/today
+Given   the table is shown
+When    the owner ticks rows or "Select all"
+Then    - Select all selects all rows shown.
+        - A bar shows "{n} selected", "Mark delivered", "Not delivered", "Clear".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/DeliveryTable.tsx; app/src/components/app/SelectionBar.tsx
+
+AC-05-081  Bulk delivered
+Role:   Owner
+Screen: /o/:bid/today
+Given   3 rows are selected
+When    the owner taps "Mark delivered"
+Then    - All selected rows become delivered, also ones already marked. "3 marked delivered" with "Undo".
+        - Undo sets all 3 to pending, not to their earlier state.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-082  Bulk not delivered
+Role:   Owner
+Screen: /o/:bid/today
+Given   3 rows are selected
+When    the owner taps "Not delivered" and picks a reason
+Then    - All 3 are marked. "3 marked not delivered" with "Undo" (1 row uses the name).
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-083  Selection stays when filters change
+Role:   Owner
+Screen: /o/:bid/today
+Given   rows are selected
+When    the owner changes a filter
+Then    the selection is kept, so hidden rows are still included in a bulk action.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-084  Open the side panel
+Role:   Owner
+Screen: /o/:bid/today
+Given   desktop view
+When    the owner clicks a row
+Then    - The panel shows "Selected", name, place, "Today's items".
+        - Before any click: "Select a row to see items, dues and recent deliveries."
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/DeliveryDetailPanel.tsx; app/src/features/today/TodayPage.tsx
+
+AC-05-085  Change quantity in the panel
+Role:   Owner
+Screen: /o/:bid/today
+Given   the panel is open
+When    the owner uses - or +
+Then    the new quantity is saved at once; the status does not change.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/DeliveryDetailPanel.tsx; app/src/features/today/TodayPage.tsx
+
+AC-05-086  Panel Delivered and Not delivered
+Role:   Owner
+Screen: /o/:bid/today
+Given   the panel is open
+When    the owner taps "Delivered" or "Not delivered"
+Then    the row is marked (Not delivered asks for a reason). Extras are listed but cannot be added here.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/DeliveryDetailPanel.tsx
+
+AC-05-087  Panel dues
+Role:   Owner
+Screen: /o/:bid/today
+Given   the panel is open
+When    it loads
+Then    - "Dues" shows the amount saved on the customer, ₹0 if none. "Loading..." until read.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/DeliveryDetailPanel.tsx
+
+AC-05-088  Panel recent deliveries
+Role:   Owner
+Screen: /o/:bid/today
+Given   the panel is open
+When    it loads
+Then    - Up to 3 records from the 5 days before, with status.
+        - "Nothing recorded yet." if none.
+        - A skipped day shows as "Pending".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/DeliveryDetailPanel.tsx
+
+AC-05-089  Panel change history
+Role:   Owner
+Screen: /o/:bid/today
+Given   the panel is open
+When    the owner taps "Show who marked it"
+Then    - Up to 20 records of that delivery, newest first, with India time.
+        - Messages: "Loading...", "Could not load. Check your connection.", "No changes recorded for this delivery."
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/DeliveryDetailPanel.tsx
+
+--- Keyboard use ---
+
+AC-05-090  Keys on a phone-list row
+Role:   Owner
+Screen: /o/:bid/today
+Given   a row has focus
+When    the owner presses keys
+Then    - Enter or Space: same as tap.
+        - Left arrow (pending rows): opens Not delivered and focuses it; Right arrow or Escape closes.
+        - Shift+F10 or the menu key: opens the exception sheet.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/DeliveryCard.tsx
+
+AC-05-091  Keys on the desktop table
+Role:   Owner
+Screen: /o/:bid/today
+Given   a table row has focus
+When    Enter or Space is pressed
+Then    the row opens in the side panel. Checkboxes work with the keyboard.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/DeliveryTable.tsx
+
+--- Past days, saved totals ---
+
+AC-05-092  No past day editing on Today
+Role:   Owner
+Screen: /o/:bid/today
+Given   the owner wants to see or fix yesterday
+When    Today is used
+Then    - There is no date picker; Today shows only the current day.
+        - Past days can be seen only as change history (and the 5 recent days in the desktop panel).
+Status: PARTLY BUILT (no screen to open a past day's sheet)
+Source: app/src/features/today/TodayPage.tsx
+
+AC-05-093  Day summary is saved
+Role:   Owner
+Screen: none (calculation)
+Given   Today is open and online with rows and rates loaded
+When    30 seconds pass after the last change
+Then    - The day's counts, delivered quantities and earned amount are saved for the dashboard.
+        - Earned = delivered rows priced at that day's rate. Items without a rate are counted separately.
+        - Profit figures are added only if purchase costs exist. Nothing is written if unchanged.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts (writeSummary); app/src/features/today/TodayPage.tsx
+
+--- Change history page ---
+
+AC-05-094  Open history
+Role:   Owner
+Screen: /o/:bid/history
+Given   the owner taps History on Today
+When    the page opens
+Then    - Back button (to Today), business name, title "Change history", and today's date.
+        - While reading: "Loading...".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/HistoryPage.tsx
+
+AC-05-095  Move between days
+Role:   Owner
+Screen: /o/:bid/history
+Given   the page is open
+When    the owner uses the arrows
+Then    - "Previous day" goes back with no limit.
+        - "Next day" is disabled on today.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/HistoryPage.tsx
+
+AC-05-096  History lines
+Role:   Owner
+Screen: /o/:bid/history
+Given   changes exist for that day
+When    the page shows them
+Then    - Newest first, with time (India time).
+        - Examples: "Rahul marked delivered Mr. Patil (A-104)", "Asha (owner) marked not delivered: Door locked Mr.
+          Patil".
+        - A note of a single mark is shown under it.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/HistoryPage.tsx; app/src/features/today/helpers.ts (describeLog)
+
+AC-05-097  Other kinds of line
+Role:   Owner
+Screen: /o/:bid/history
+Given   bulk, quantity or takeover changes exist
+When    they are listed
+Then    - "{who} marked delivered for 40 deliveries" (one line per bulk action of up to 400).
+        - "{who} changed quantities for {customer}" or "... and changed quantities".
+        - "{who} put back to pending {customer}" for undo.
+        - "{who} took over {helper}'s route" and "{who} gave {helper}'s route back".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/helpers.ts; locales/en/today.json
+
+AC-05-098  Empty, error and paging
+Role:   Owner
+Screen: /o/:bid/history
+Given   the page is open
+When    there is nothing, a failure, or many records
+Then    - Empty: "No changes this day" and "Every mark made by you or a helper shows here with who and when."
+        - Failure: "Could not load the history", "Check your connection and try again.", "Try again".
+        - 40 at a time with "Show more ({n} left)".
+        - At most 300 are read: "Showing the first 300 changes of the day."
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/HistoryPage.tsx
+
+AC-05-099  Over 300 changes
+Role:   Owner
+Screen: /o/:bid/history
+Given   a day has more than 300 records
+When    the page is opened
+Then    the 300 read are not guaranteed to be the newest ones.
+Status: PARTLY BUILT
+Source: app/src/features/today/HistoryPage.tsx
+
+AC-05-100  Only the owner reads history
+Role:   Owner, Helper
+Screen: none (server rule)
+Given   a helper or customer
+When    tries to read the change history
+Then    the server refuses. Records cannot be changed or deleted.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (deliveryLog); tests/rules/firestore.test.ts
+
+AC-05-101  What is not in history
+Role:   Owner
+Screen: /o/:bid/history
+Given   the sheet is built or a customer changes an order
+When    the history is opened
+Then    these are not listed; only marks, bulk marks, quantity edits and takeovers.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts

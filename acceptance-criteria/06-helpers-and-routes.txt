@@ -1,0 +1,582 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 06: Helpers and routes
+Covers: The helper's screen and what helpers never see, assigned areas, route order, owner takeover, removing a
+        helper, limits on time and own marks. Helper invites are in another file.
+Code read: app/src/features/staff/{HelpersPage,RouteTakeoverPage}.tsx, staff/data.ts;
+        features/today/{StaffTodayPage,StaffRouteView}.tsx, data.ts, useDeliveries.ts;
+        components/app/{StaffDeliveryCard,ReasonSheet,LoadSummaryHero,SyncIndicator};
+        locales/en/{today,staff,shared}.json; firestore.rules
+============================================================
+
+--- Helper screen ---
+
+AC-06-001  Only active helpers get in
+Role:   Helper
+Screen: /s/:bid
+Given   a person opens the helper address without an active helper membership
+When    the screen loads
+Then    they are sent to "Switch role / business".
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffTodayPage.tsx
+
+AC-06-002  Header
+Role:   Helper
+Screen: /s/:bid
+Given   an active helper opens the app
+When    the screen is shown
+Then    - Small line "{helper name} · {business name}", title "My route today", date like "Thursday, 24 Dec".
+        - Sync text is shown, and a button to Appearance (palette icon).
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-003  Privacy banner
+Role:   Helper
+Screen: /s/:bid
+Given   the helper screen is open
+When    the helper looks at the top
+Then    "Helper view. You see only your route. No rates, dues or earnings." is shown with a lock.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-004  Offline banner
+Role:   Helper
+Screen: /s/:bid
+Given   the phone has no network
+When    the screen is shown
+Then    "You are offline. What you save stays on this phone and syncs when you are back online." appears.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx; app/src/components/app/OfflineBanner.tsx
+
+AC-06-005  Phone and tablet layout
+Role:   Helper
+Screen: /s/:bid
+Given   the window is narrower than 768 px, or wider
+When    the screen is shown
+Then    - Wide: a left bar with logo, "Today", and "Switch role / business".
+        - Narrow: a "Switch role / business" button at the bottom. There are no other tabs.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-006  Load for your route
+Role:   Helper
+Screen: /s/:bid
+Given   the route has Milk 1 L and Milk 0.5 L not skipped
+When    the screen is shown
+Then    - "Load for your route" shows Milk 1.5 L.
+        - No delivered or pending counts. "Nothing to load today." if empty.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx; app/src/components/app/LoadSummaryHero.tsx
+
+AC-06-007  Assigned areas
+Role:   Helper
+Screen: /s/:bid
+Given   the helper has areas
+When    the screen is shown
+Then    "Assigned to you" with one chip per area.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-008  Only assigned areas are listed
+Role:   Helper
+Screen: /s/:bid
+Given   the helper is assigned Green Park only
+When    the screen loads
+Then    - Only deliveries of Green Park are read and shown, updating live.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/useDeliveries.ts
+
+AC-06-009  Server limits reading to assigned areas
+Role:   Helper
+Screen: none (server rule)
+Given   an active helper
+When    reads a delivery of an area not assigned
+Then    the server refuses.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-06-010  Sections by area and wing
+Role:   Helper
+Screen: /s/:bid
+Given   Green Park has wings A and B
+When    the list is shown
+Then    - Sections "Green Park · Wing A", then Wing B, then rows with no wing.
+        - Each shows "{done} of {total} delivered" (not delivered counts in the total).
+        - A wing already named "Wing ..." is not written twice.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-011  Order inside a section
+Role:   Helper
+Screen: /s/:bid
+Given   a section has rows
+When    it is shown
+Then    pending rows first, then by house or flat number, then name. All rows are shown (no paging).
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-012  Skipped rows are hidden
+Role:   Helper
+Screen: /s/:bid
+Given   a row is skipped (holiday, pause or skip)
+When    the helper's list is shown
+Then    it is not listed and not in the load.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-013  Row of a removed wing
+Role:   Helper
+Screen: /s/:bid
+Given   a delivery has a wing that no longer exists in the area
+When    the list is shown
+Then    that row is not listed although it is counted in the load.
+Status: PARTLY BUILT
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-014  Delivery card
+Role:   Helper
+Screen: /s/:bid
+Given   a row is pending
+When    it is shown
+Then    - Flat or house, customer name, items, a change chip if any.
+        - A big round button (name "Mark {name} delivered") and a "Not delivered" button.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/StaffDeliveryCard.tsx
+
+AC-06-015  Mark delivered
+Role:   Helper
+Screen: /s/:bid
+Given   a row is pending
+When    the helper taps the round button
+Then    - The card turns green with a tick and "Delivered by {name} · {time}".
+        - "{customer} marked delivered" with "Undo" for 5 seconds. Works offline.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-016  Mark not delivered
+Role:   Helper
+Screen: /s/:bid
+Given   a row is pending
+When    the helper taps "Not delivered" and picks a reason
+Then    - The card turns red with "Not delivered: Door locked" (with "(note)" if a note was written) and "Marked by
+          {who} · {time}".
+        - Reasons and the Other-note rule are the same as for the owner.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx; app/src/components/app/ReasonSheet.tsx
+
+AC-06-017  Undo own mark
+Role:   Helper
+Screen: /s/:bid
+Given   the helper marked a row
+When    the helper taps "Undo" on the card
+Then    the row becomes pending again. Any time on the same day, not only for 5 seconds.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/StaffDeliveryCard.tsx; app/src/features/today/StaffRouteView.tsx
+
+AC-06-018  No Undo on others' marks
+Role:   Helper
+Screen: /s/:bid
+Given   a row was marked by the owner or another helper
+When    the helper looks at it
+Then    - No "Undo" button.
+        - The name shown is "the owner" or "a colleague", never another helper's name.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-019  Server: only own marks can be changed
+Role:   Helper
+Screen: none (server rule)
+Given   a row was marked by someone else
+When    the helper tries to change it
+Then    the server refuses.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-06-020  Server: only marking fields
+Role:   Helper
+Screen: none (server rule)
+Given   an active helper
+When    tries to change items, quantities, extras, create or delete a row
+Then    the server refuses. Only status, reason, note, who and time may change.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-06-021  No partial or extra for helpers
+Role:   Helper
+Screen: /s/:bid
+Given   a helper wants to change a quantity
+When    the helper looks for it
+Then    there is no swipe, long press, partial quantity or extra item on the helper screen.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/StaffDeliveryCard.tsx
+
+AC-06-022  Time limit: only the delivery's own day
+Role:   Helper
+Screen: none (server rule)
+Given   a delivery dated 24 Dec
+When    a helper mark is stamped 25 Dec 12:10 AM India time
+Then    the server refuses it. A mark stamped 24 Dec 11:50 PM is accepted.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-06-023  Time limit: late sync
+Role:   Helper
+Screen: none (server rule)
+Given   the helper marked offline on 24 Dec
+When    the phone sends it more than 3 days later
+Then    - The server refuses it and "A mark was not saved: it was already marked by someone else, or that day is
+          over." appears.
+        - Marks sent within 3 days are accepted. A time more than 10 minutes in the future is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts; app/src/features/today/data.ts
+
+AC-06-024  Credited day
+Role:   Helper
+Screen: none (server rule)
+Given   the day was credited from a complaint
+When    the helper tries to mark it
+Then    it is refused and the credited-day message is shown.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; app/src/features/today/data.ts
+
+AC-06-025  Empty: no route
+Role:   Helper
+Screen: /s/:bid
+Given   the helper has no area
+When    the screen opens
+Then    "No route yet" and "Your owner has not assigned you a route. Ask them to assign one."
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-026  Empty: sheet not ready
+Role:   Helper
+Screen: /s/:bid
+Given   the helper has areas but no rows exist today
+When    the screen opens
+Then    "Nothing to deliver yet" and "Today's sheet has not been prepared. Ask the owner to open Today once."
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-027  Load error
+Role:   Helper
+Screen: /s/:bid
+Given   the list cannot be read
+When    the screen opens
+Then    "Could not load your route" and "Check your connection. Marks you make are saved on this phone."
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-028  Changes appear live
+Role:   Helper
+Screen: /s/:bid
+Given   the helper screen is open
+When    the owner changes the route, takes it over or removes the helper
+Then    the screen follows without a reload (area names themselves are read once on opening).
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffTodayPage.tsx
+
+AC-06-029  History record for helper marks
+Role:   Helper
+Screen: none (server rule)
+Given   a helper marks or undoes a row
+When    it is saved
+Then    - A history record with the helper's name is saved together with the mark.
+        - A helper cannot read the history.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts; app/src/features/today/data.ts
+
+--- What helpers never see ---
+
+AC-06-030  No money on screen
+Role:   Helper
+Screen: /s/:bid
+Given   a helper uses the app
+When    any part of the route screen is shown
+Then    no price, rate, due, bill, payment, earnings, phone number or address is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-031  Server refuses money and customers
+Role:   Helper
+Screen: none (server rule)
+Given   an active helper
+When    tries to read customers, rates, purchase costs, ledger, bills, join requests, day summaries, offers or
+        history
+Then    the server refuses.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-06-032  No owner screens
+Role:   Helper
+Screen: /o/:bid
+Given   a helper is signed in
+When    they try to read the business record
+Then    the server refuses, so owner screens cannot open.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-06-033  Unverified email helper
+Role:   Helper
+Screen: none (server rule)
+Given   a helper with an unverified email and password account
+When    tries to see or mark the route
+Then    the server refuses.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+--- Helpers and routes page (owner) ---
+
+AC-06-034  Page and loading
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   the owner opens Settings > Helpers and routes
+When    the page loads
+Then    - Back button, business name, title "Helpers and routes".
+        - "Loading..." and on failure "Could not load your helpers", "Check your connection and try again.", "Try
+          again".
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx
+
+AC-06-035  Which helpers are listed
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   helpers joined and one was removed
+When    the page is shown
+Then    active helpers are listed by name (up to 100). Removed ones are not.
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/data.ts
+
+AC-06-036  No helpers
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   no helpers and no waiting invites
+When    the page is shown
+Then    "No helpers yet. Invite one below. You can also deliver every route yourself from Today."
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx
+
+AC-06-037  Helper card
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   a helper has 2 areas
+When    the card is shown
+Then    - First letter, name, "2 areas on the route" (1: "1 area on the route", none: "No route yet").
+        - Chip "You cover today" during a takeover.
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx
+
+AC-06-038  Warning for areas with no helper
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   there is at least one helper and some areas are on no route
+When    the page is shown
+Then    "Not on any helper's route: {areas}. You deliver these yourself."
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx
+
+AC-06-039  Add an area
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   an area is not on this helper's route
+When    the owner taps "+ {area}"
+Then    - It is added at the end of the route and saved.
+        - The same area may be given to more than one helper.
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/data.ts
+
+AC-06-040  Route order
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   a route has A, B, C
+When    the owner taps the up or down arrow
+Then    - The order changes and is saved. The first cannot move up and the last cannot move down.
+        - The helper's screen lists areas in this order.
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/today/StaffRouteView.tsx
+
+AC-06-041  Remove an area from a route
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   an area is on the route
+When    the owner taps X
+Then    - It is removed and saved. An empty list says "Add an area below."
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx
+
+AC-06-042  Deleted area on a route
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   a route holds an area that no longer exists
+When    the card is shown
+Then    it is named "Removed area".
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx
+
+AC-06-043  Owner's Today uses its own order
+Role:   Owner
+Screen: /o/:bid/today
+Given   a helper's route order differs from the business route order
+When    the owner opens Today
+Then    the owner's sections follow the business order.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx
+
+AC-06-044  Only the owner changes routes
+Role:   Helper
+Screen: none (server rule)
+Given   a helper
+When    tries to change their areas or lift a takeover
+Then    the server refuses.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-06-045  Save needs the server
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   the phone is offline
+When    the owner changes a route
+Then    - The list changes on screen, and the buttons stay disabled until the server answers.
+        - On a refusal: "Could not save. Check your connection and try again." (the list on screen is not turned
+          back).
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/data.ts
+
+--- Owner takeover ---
+
+AC-06-046  Take over today
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   a helper has at least one area
+When    the owner taps "Take over today"
+Then    - The takeover is saved for today (India/business date) with a history line, and the route screen opens.
+        - The button is disabled when the helper has no area.
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/data.ts
+
+AC-06-047  While covering
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   the owner took a route over
+When    the page is shown
+Then    the card has "Open the route" and "Give it back".
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx
+
+AC-06-048  Route screen for the owner
+Role:   Owner
+Screen: /o/:bid/route/:uid
+Given   the owner opens a helper's route
+When    the screen is shown
+Then    - The top line reads "Covering for you · {business}", title "{helper}'s route today", "Assigned to the
+          helper".
+        - Same cards and load as the helper, with no rates or dues.
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/RouteTakeoverPage.tsx; app/src/features/today/StaffRouteView.tsx
+
+AC-06-049  Route screen banner
+Role:   Owner
+Screen: /o/:bid/route/:uid
+Given   the route screen is open
+When    covering or not
+Then    - Covering: "You are covering {name}'s route today. Their marks are switched off." with "Give it back".
+        - Not covering: "{name} still marks this route. Take it over to stop their marks for today." with "Take over
+          today".
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/RouteTakeoverPage.tsx
+
+AC-06-050  Owner marks and undo
+Role:   Owner
+Screen: /o/:bid/route/:uid
+Given   the route screen is open
+When    the owner marks or undoes
+Then    - Marks are recorded as the owner's ("Delivered by You, the owner"). The owner can undo any row.
+        - This also works without taking over.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx
+
+AC-06-051  Helper sees takeover
+Role:   Helper
+Screen: /s/:bid
+Given   the owner covers the route today
+When    the helper's screen is open
+Then    - "The owner is covering your route today. You can see it, but marking is off until they give it back."
+        - Pending rows show an empty circle, no Not delivered button, and no Undo.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/StaffRouteView.tsx; app/src/components/app/StaffDeliveryCard.tsx
+
+AC-06-052  Server stops the helper
+Role:   Helper
+Screen: none (server rule)
+Given   a takeover for 24 Dec
+When    the helper's mark for that day reaches the server
+Then    it is refused, also if it was made offline before the takeover but sent after it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-06-053  Takeover lasts one day
+Role:   Helper
+Screen: none (server rule)
+Given   a takeover was made yesterday and not given back
+When    today starts
+Then    the helper marks today's rows normally.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts; app/src/features/today/StaffRouteView.tsx
+
+AC-06-054  Give it back
+Role:   Owner
+Screen: /o/:bid/settings/helpers and /o/:bid/route/:uid
+Given   the owner is covering
+When    "Give it back" is tapped
+Then    - The takeover ends, a history line is written, "{name}'s route is back with them" shows.
+        - From the route screen the Helpers page opens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/RouteTakeoverPage.tsx
+
+AC-06-055  Takeover failure
+Role:   Owner
+Screen: /o/:bid/settings/helpers and /o/:bid/route/:uid
+Given   the server refuses
+When    take over or give back is tapped
+Then    "Could not save. Check your connection and try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/RouteTakeoverPage.tsx
+
+AC-06-056  Helper not found
+Role:   Owner
+Screen: /o/:bid/route/:uid
+Given   the helper was removed or cannot be read
+When    the route screen opens
+Then    - "Helper not found", "They may have been removed, or you are offline.", "Back to helpers".
+        - "Loading..." is shown first.
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/RouteTakeoverPage.tsx
+
+--- Remove a helper ---
+
+AC-06-057  Confirm remove
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   the owner taps "Remove helper"
+When    the dialog opens
+Then    - "Remove {name}?" and "They lose access to the route at once. Their past marks stay in the history."
+        - Buttons "Cancel" and "Remove helper".
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx
+
+AC-06-058  Remove
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   the dialog is confirmed
+When    the helper is removed
+Then    - "{name} removed" and the card disappears.
+        - The helper's open screen goes to Switch role / business.
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/data.ts; app/src/features/today/StaffTodayPage.tsx
+
+AC-06-059  Removed helper has no access
+Role:   Helper
+Screen: none (server rule)
+Given   a removed helper
+When    tries to read or mark deliveries
+Then    the server refuses.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts

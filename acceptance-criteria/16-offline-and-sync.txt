@@ -1,0 +1,517 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 16: Offline and sync
+Covers: Offline marking, sync indicator, offline banner, customer writes that queue, saves that wait for the server,
+        cache across tabs, reload after an update, install as an app, update prompt, service worker caching.
+Code read: app/src/lib/{offline-write,cache,pwa,stale-chunk,firebase,once,auth}.ts(x); app/src/sw.ts;
+        app/vite.config.ts; app/index.html; firebase.json; features/today/{data,useDeliveries}.ts;
+        features/{customers,staff}/data.ts; components/app/{SyncIndicator,OfflineBanner}; customer
+        Order/Offer/NotReceived/Pause/Claim/Home offline parts
+============================================================
+
+--- Data on the device ---
+
+AC-16-001  Data is kept on the device
+Role:   Owner, Helper, Customer
+Screen: all signed-in screens
+Given   data was read once
+When    the same data is needed without network
+Then    - It is shown from the device's copy (Firestore offline cache).
+        - Data never read on this device cannot be shown offline.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/firebase.ts
+
+AC-16-002  Several tabs
+Role:   Owner, Helper, Customer
+Screen: all signed-in screens
+Given   the app is open in two tabs
+When    data changes in one
+Then    both tabs share one offline cache.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/firebase.ts (persistentMultipleTabManager)
+
+AC-16-003  Waiting writes survive a reload
+Role:   Owner, Helper, Customer
+Screen: all signed-in screens
+Given   changes were made offline
+When    the page is reloaded or the app closed and opened
+Then    the changes stay queued and are sent when the network is back.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/firebase.ts
+
+AC-16-004  Short memory cache
+Role:   Owner
+Screen: owner screens
+Given   a list was read less than 2 to 10 minutes ago
+When    the screen opens again
+Then    it may not be read again; this memory is lost on reload.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/cache.ts; features/customers/data.ts
+
+--- Offline marking ---
+
+AC-16-005  Mark while offline
+Role:   Owner, Helper
+Screen: /o/:bid/today and /s/:bid
+Given   there is no network
+When    a delivery is marked, undone or marked not delivered
+Then    the screen changes at once and nothing spins.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts
+
+AC-16-006  Owner offline actions
+Role:   Owner
+Screen: /o/:bid/today
+Given   there is no network
+When    the owner saves a partial quantity or extra, or uses Mark all
+Then    they are saved on the device and sent later.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts (saveException, markMany)
+
+AC-16-007  Mark and history together
+Role:   Owner, Helper
+Screen: /o/:bid/today and /s/:bid
+Given   a mark is queued
+When    it is sent
+Then    the mark and its history record are accepted or refused together.
+Status: BUILT, rules test written but never run
+Source: app/src/features/today/data.ts; firestore.rules; tests/rules/firestore.test.ts
+
+AC-16-008  Real time is kept
+Role:   Owner, Helper
+Screen: /o/:bid/today and /s/:bid
+Given   a mark is made at 6:41 AM offline
+When    it syncs at 9:00 AM
+Then    the row shows 6:41 AM.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts (markFields)
+
+AC-16-009  Refused after sync
+Role:   Owner, Helper
+Screen: /o/:bid/today and /s/:bid
+Given   someone else marked the row first, or it is too late
+When    the queued mark is sent
+Then    - "A mark was not saved: it was already marked by someone else, or that day is over."
+        - The server's row is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts (trackMark)
+
+AC-16-010  Sheet built offline
+Role:   Owner
+Screen: /o/:bid/today
+Given   the phone is offline and customers and plans are on the device
+When    the day's sheet is built
+Then    rows are made from the device copy and sent later.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts (buildSheet)
+
+AC-16-011  Two devices build the same day
+Role:   Owner
+Screen: /o/:bid/today
+Given   an offline device syncs rows another device already created
+When    they reach the server
+Then    the server copy with its marks wins; no error is shown.
+Status: BUILT, rules test written but never run
+Source: app/src/features/today/data.ts; firestore.rules (builtAt); tests/rules/firestore.test.ts
+
+AC-16-012  Customer and money entries offline
+Role:   Owner
+Screen: /o/:bid/customers
+Given   there is no network
+When    the owner adds or edits a customer, changes a plan, adds a due, or records a payment
+Then    the change is kept on the device and sent later.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts; features/billing/ledger.ts
+
+AC-16-013  Refused queued save
+Role:   Owner
+Screen: owner screens
+Given   a queued save is refused by the server
+When    it is sent
+Then    "Could not save. Check your connection and try again." appears.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/data.ts (track)
+
+--- Sync indicator ---
+
+AC-16-014  Where it is shown
+Role:   Owner, Helper
+Screen: /o/:bid/today and /s/:bid and /o/:bid/route/:uid
+Given   a delivery screen is open
+When    the user looks at the header
+Then    a sync text is shown. Other screens have none.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/SyncIndicator.tsx
+
+AC-16-015  All synced
+Role:   Owner, Helper
+Screen: /o/:bid/today and /s/:bid
+Given   there is network and no delivery row of today is waiting
+When    the screen is shown
+Then    "All synced" with a tick.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/useDeliveries.ts (useSyncState); app/src/components/app/SyncIndicator.tsx
+
+AC-16-016  Changes waiting
+Role:   Owner, Helper
+Screen: /o/:bid/today and /s/:bid
+Given   there is network and 3 rows are still waiting
+When    the screen is shown
+Then    - "3 changes waiting to sync" with a turning icon (1: "1 change waiting to sync").
+        - It counts waiting delivery rows of today: marking one row twice counts 1.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/useDeliveries.ts; app/src/components/app/SyncIndicator.tsx
+
+AC-16-017  Offline texts
+Role:   Owner, Helper
+Screen: /o/:bid/today and /s/:bid
+Given   there is no network
+When    the screen is shown
+Then    - No waiting rows: "Offline".
+        - With 2 waiting: "Offline · 2 changes waiting to sync".
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/SyncIndicator.tsx
+
+AC-16-018  Other waiting changes are not counted
+Role:   Owner
+Screen: /o/:bid/today
+Given   a customer or payment save is waiting
+When    the owner looks at the indicator
+Then    it can say "All synced"; only today's delivery rows are counted.
+Status: PARTLY BUILT
+Source: app/src/features/today/useDeliveries.ts
+
+--- Offline banner ---
+
+AC-16-019  Banner when offline
+Role:   Owner, Helper, Customer
+Screen: owner screens, helper route, customer app
+Given   the device has no network
+When    a screen is shown
+Then    "You are offline. What you save stays on this phone and syncs when you are back online."
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/OfflineBanner.tsx
+
+AC-16-020  Banner goes away
+Role:   Owner, Helper, Customer
+Screen: owner screens, helper route, customer app
+Given   the banner is shown
+When    the network returns
+Then    it disappears without reload.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/OfflineBanner.tsx
+
+--- Customer writes while offline ---
+
+AC-16-021  Online: wait for the answer
+Role:   Customer
+Screen: customer order, offer and Not received screens
+Given   there is network
+When    the customer saves
+Then    the app waits for the server; a refusal shows the screen's error at once.
+Status: BUILT, unit tested
+Source: app/src/lib/offline-write.ts; offline-write.test.ts
+
+AC-16-022  Offline: do not wait
+Role:   Customer
+Screen: customer order, offer and Not received screens
+Given   there is no network
+When    the customer saves
+Then    the screen continues at once and the write waits on the phone.
+Status: BUILT, unit tested
+Source: app/src/lib/offline-write.ts; offline-write.test.ts
+
+AC-16-023  Offline success message
+Role:   Customer
+Screen: order, offer and Not received screens
+Given   the write was queued
+When    the screen confirms
+Then    "Saved on your phone. It will reach the vendor when you are online."
+Status: BUILT, not tested with a real account
+Source: features/customer/{OrderPage,OfferPage,NotReceivedPage}.tsx; locales/en/customer.json
+
+AC-16-024  Queued order refused later
+Role:   Customer
+Screen: order and offer screens
+Given   an offline order or plan change is sent after the cutoff
+When    the server refuses
+Then    the closed or refused message appears, if the app is still open.
+Status: BUILT, unit tested (refusal callback)
+Source: app/src/lib/offline-write.ts; offline-write.test.ts
+
+AC-16-025  Queued Not received refused later
+Role:   Customer
+Screen: /c/not-received
+Given   an offline report is refused
+When    it is sent
+Then    "Could not send. You may have already sent one for this day." appears, if the app is still open.
+Status: BUILT, not tested with a real account
+Source: features/customer/NotReceivedPage.tsx
+
+AC-16-026  Refusal after the app was closed
+Role:   Customer
+Screen: customer screens
+Given   the app was closed or reloaded before the queued write was sent
+When    the server refuses it
+Then    no message is shown; the change just does not appear.
+Status: PARTLY BUILT
+Source: app/src/lib/offline-write.ts
+
+AC-16-027  Tomorrow card offline
+Role:   Customer
+Screen: /c/home
+Given   there is no network
+When    the customer changes tomorrow's order
+Then    the card note says "You are offline. This change is saved on your phone and will reach the vendor when you
+        are back online."
+Status: BUILT, not tested with a real account
+Source: features/customer/HomePage.tsx
+
+AC-16-028  Pause offline
+Role:   Customer
+Screen: /c/pause
+Given   there is no network
+When    the customer saves a pause
+Then    "Pause saved on your phone. It will reach the vendor when you are online."
+Status: BUILT, not tested with a real account
+Source: features/customer/PausePage.tsx
+
+AC-16-029  I have paid offline
+Role:   Customer
+Screen: customer pay screens
+Given   there is no network
+When    the customer sends "I have paid"
+Then    "Saved on your phone. It reaches {name} when you are back online."
+Status: BUILT, not tested with a real account
+Source: features/customer/ClaimSheet.tsx
+
+--- Actions that need the server ---
+
+AC-16-030  Holidays and stock
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   there is no network
+When    a holiday is added or removed
+Then    the button waits until the server answers (the write is queued).
+Status: PARTLY BUILT (no offline message)
+Source: app/src/features/settings/holidays.ts
+
+AC-16-031  Helper route, takeover, remove
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   there is no network
+When    one of these is tapped
+Then    buttons stay disabled until the server answers.
+Status: PARTLY BUILT (no offline message)
+Source: app/src/features/staff/{data.ts,HelpersPage.tsx}
+
+AC-16-032  Delete sample data
+Role:   Owner
+Screen: /o/:bid/*
+Given   there is no network
+When    sample data is deleted
+Then    it waits for the server; a failure says "Could not delete the sample data. Check your connection and try
+        again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/data.ts (deleteDemoBusiness)
+
+AC-16-033  New join or invite code
+Role:   Owner
+Screen: setup and /o/:bid/settings/helpers
+Given   there is no network
+When    a new code or link is made
+Then    it cannot be made; an error says to check the connection.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/join.ts; features/staff/data.ts
+
+AC-16-034  Month close, backup and restore
+Role:   Owner
+Screen: billing and backup screens
+Given   there is no network
+When    one is started
+Then    - Month close: "Closing a month needs a connection. Try again when you are online."
+        - Backup and restore refuse with a message that an internet connection is needed.
+Status: BUILT, not tested with a real account
+Source: features/billing/ledger.ts; features/backup/*; locales/en/{billing,backup}.json
+
+--- Not repeating work ---
+
+AC-16-035  Done once per day per device
+Role:   Owner
+Screen: /o/:bid/today
+Given   tomorrow's sheet or the same-day update already ran
+When    Today opens again
+Then    it does not run again that day unless a customer or plan was added or changed.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/once.ts; features/today/TodayPage.tsx
+
+--- Reload after an update ---
+
+AC-16-036  Old screen file is gone
+Role:   Owner, Helper, Customer
+Screen: any screen
+Given   a new version replaced files while the tab was open
+When    a screen file fails to load while online
+Then    the page reloads once into the new version.
+Status: BUILT, unit tested (reload rule)
+Source: app/src/lib/stale-chunk.ts; stale-chunk.test.ts; app/src/routes.tsx
+
+AC-16-037  No reload when offline
+Role:   Owner, Helper, Customer
+Screen: any screen
+Given   a screen file fails to load with no network
+When    the error happens
+Then    the page does not reload.
+Status: BUILT, unit tested
+Source: app/src/lib/stale-chunk.ts; stale-chunk.test.ts
+
+AC-16-038  No reload loop
+Role:   Owner, Helper, Customer
+Screen: any screen
+Given   the page reloaded for this less than 30 seconds ago
+When    it fails again
+Then    it does not reload again. After 30 seconds it may.
+Status: BUILT, unit tested
+Source: app/src/lib/stale-chunk.ts; stale-chunk.test.ts
+
+AC-16-039  Sign-in code retries
+Role:   Owner, Helper, Customer
+Screen: app start
+Given   the sign-in code cannot download and no reload is possible
+When    loading fails
+Then    it tries again after 2, 4, 8, 16 and then every 30 seconds.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/auth.tsx (loadThen)
+
+--- Install as an app ---
+
+AC-16-040  Installable app
+Role:   Owner, Helper, Customer
+Screen: browser
+Given   the site is opened in a browser that supports installing
+When    the user installs it from the browser menu
+Then    - App name "DoorDelee", own icons, opens in its own window in portrait, starting at "/".
+Status: BUILT, not tested with a real account
+Source: app/vite.config.ts; app/src/config/brand.ts
+
+AC-16-041  No install button
+Role:   Owner, Helper, Customer
+Screen: all screens
+Given   the user wants to install
+When    looks inside the app
+Then    there is no install button or iPhone instructions.
+Status: PARTLY BUILT
+Source: app/vite.config.ts
+
+AC-16-042  iPhone home-screen icon
+Role:   Owner, Helper, Customer
+Screen: browser
+Given   an iPhone user adds the site to the home screen
+When    the icon is created
+Then    the DoorDelee icon is used.
+Status: BUILT, not tested with a real account
+Source: app/index.html
+
+--- New version prompt ---
+
+AC-16-043  Update message
+Role:   Owner, Helper, Customer
+Screen: any screen (live build only)
+Given   a new version has downloaded
+When    it is waiting
+Then    - "A new version is ready" with "Reload" stays on screen until used.
+        - Nothing changes until the user taps Reload.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/pwa.ts
+
+AC-16-044  Reload button
+Role:   Owner, Helper, Customer
+Screen: any screen
+Given   the message is shown
+When    the user taps "Reload"
+Then    the new version takes over and the page reloads. Queued changes are kept.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/pwa.ts; app/src/sw.ts
+
+AC-16-045  Off in development
+Role:   Owner, Helper, Customer
+Screen: none (developer setup)
+Given   the app runs in development mode
+When    it starts
+Then    no service worker and no update message.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/pwa.ts
+
+--- Service worker caching ---
+
+AC-16-046  All screens saved after first visit
+Role:   Owner, Helper, Customer
+Screen: all screens
+Given   the app was opened online once and caching finished
+When    it is opened with no network
+Then    the app and every screen's code, English text and Latin fonts load.
+Status: BUILT, not tested with a real account
+Source: app/vite.config.ts; app/src/sw.ts
+
+AC-16-047  First visit needs internet
+Role:   Owner, Helper, Customer
+Screen: all screens
+Given   a device that never opened the app
+When    it opens it with no network
+Then    it cannot load.
+Status: BUILT, not tested with a real account
+Source: app/src/sw.ts
+
+AC-16-048  Any app address works offline
+Role:   Owner, Helper, Customer
+Screen: all screens
+Given   the app is saved
+When    any app link is opened offline
+Then    the app page is served (not for addresses starting "/__/").
+Status: BUILT, not tested with a real account
+Source: app/src/sw.ts
+
+AC-16-049  Hindi and Marathi offline
+Role:   Owner, Helper, Customer
+Screen: all screens
+Given   Hindi or Marathi was never used on this device
+When    it is chosen while offline
+Then    its text and font are not there yet. After one online use they work offline (up to 80 files).
+Status: BUILT, not tested with a real account
+Source: app/src/sw.ts; app/vite.config.ts
+
+AC-16-050  Excel code offline
+Role:   Owner
+Screen: import, export, backup
+Given   the Excel part was never loaded
+When    it is needed offline
+Then    it is not available; once loaded online it is kept (up to 40 files).
+Status: BUILT, not tested with a real account
+Source: app/src/sw.ts; app/vite.config.ts
+
+AC-16-051  Old caches are cleaned
+Role:   Owner, Helper, Customer
+Screen: none (background)
+Given   a new version is active
+When    it takes over
+Then    old saved app files are removed.
+Status: BUILT, not tested with a real account
+Source: app/src/sw.ts
+
+AC-16-052  Server data is not cached by the service worker
+Role:   Owner, Helper, Customer
+Screen: none (background)
+Given   data is read from the database
+When    the service worker is running
+Then    it does not touch it; the offline database cache handles data.
+Status: BUILT, not tested with a real account
+Source: app/src/sw.ts
+
+AC-16-053  Hosting cache headers
+Role:   Owner, Helper, Customer
+Screen: none (hosting)
+Given   the site is served by Firebase Hosting
+When    files are requested
+Then    - sw.js, index.html and the manifest are checked for a new copy every time.
+        - Files under /assets/ are kept for one year.
+Status: BUILT, not tested with a real account
+Source: firebase.json

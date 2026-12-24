@@ -1,0 +1,876 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 14: Import and export
+Covers: Adding many customers from a CSV or Excel file, and saving customers, deliveries, bills and payments as CSV or
+        Excel.
+Code read: app/src/features/customers/ImportPage.tsx, app/src/features/customers/import-file.ts,
+        app/src/features/customers/import-data.ts, shared/src/importer.ts, shared/src/importer.test.ts,
+        app/src/features/settings/ExportPage.tsx, app/src/features/settings/export-data.ts,
+        app/src/components/app/CountTile.tsx, app/src/features/customers/AddTabs.tsx,
+        app/src/features/customers/data.ts (plan and due writes), app/src/locales/en/customers.json, settings.json
+============================================================
+
+--- Import: opening the screen and choosing a file ---
+
+AC-14-001  Tabs to reach Import
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   I am adding a customer
+When    I tap the "Import" tab (next to "Add manually")
+Then    The Import customers screen opens. Tapping "Add manually" goes back to the single customer form.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/AddTabs.tsx
+
+AC-14-002  Start screen
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   I open Import
+When    the screen loads
+Then    - Title "Import customers" with a Back button to the customer list.
+        - Card "Choose your list" with buttons "Choose a file" and "Download a sample file".
+        - Card "What the file needs" with 4 points, including "up to 200 are added per run".
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+AC-14-003  Sample file
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   I am on the start screen
+When    I tap "Download a sample file"
+Then    - A file "DoorDelee customers sample.csv" is saved.
+        - Columns: Customer name, Phone, Society, Wing, Flat, Item, Pack size, Packs, Schedule, Opening due.
+        - One example row: Mr. Patil, 98765 43210, Green Valley, Wing A, 302, Milk - Cow, 1 L, 1, Daily, 1200.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx; shared/src/importer.ts
+
+AC-14-004  File types accepted
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   I tap "Choose a file"
+When    I choose a .csv, .tsv, .txt, .xlsx or .xls file
+Then    The file is read on my device. For Excel only the first sheet is read.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx; app/src/features/customers/import-file.ts
+
+AC-14-005  Wrong file type
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   I force a file of another type (for example .pdf) into the picker
+When    it is read
+Then    The message "Choose a CSV or Excel (.xlsx) file." is shown. A file whose type starts with text/ is read as
+        CSV.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/import-file.ts
+
+AC-14-006  File size limit 3 MB
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   my file is bigger than 3 MB
+When    I choose it
+Then    "This file is bigger than 3 MB. Split it into smaller files." Nothing is read.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/import-file.ts
+
+AC-14-007  Header row and one customer needed
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   my file has only a header row or is empty
+When    I choose it
+Then    "The file needs a header row and at least one customer."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/import-file.ts
+
+AC-14-008  Row limit 5,000 in one file
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   my file has more than 5,000 rows below the header
+When    I choose it
+Then    "The file has more than 5000 rows. Split it into smaller files."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/import-file.ts; shared/src/importer.ts
+
+AC-14-009  Excel workbook with no sheet
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the workbook has no sheet
+When    I choose it
+Then    "The workbook has no sheet."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/import-file.ts
+
+AC-14-010  Unreadable file
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   reading the file fails
+When    I choose it
+Then    An error banner is shown (the reader's own message, or "The file could not be read.") and I stay on the start
+        screen.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+AC-14-011  CSV format understood
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a CSV has quoted text, commas or line breaks inside quotes, doubled quotes, a BOM, or Windows line ends
+When    it is read
+Then    - Values are read correctly.
+        - The separator (comma, semicolon or tab) is picked from the first line.
+        - Blank lines are dropped. The file is read as UTF-8.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+--- Import: matching columns ---
+
+AC-14-012  Columns are guessed
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a file is read
+When    the "Match the columns" step opens
+Then    - Text shows the file name and row count: "<file>: 12 rows. We guessed the columns; change any that are
+          wrong."
+        - Headers such as Name, Mobile, Society, Block, Flat No, Qty, Due are matched to fields (some Hindi and
+          Marathi headers too).
+        - Each column is used for one field only.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; app/src/features/customers/ImportPage.tsx
+
+AC-14-013  Fields that can be matched
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   I am matching columns
+When    I look at the list
+Then    - 11 fields: Customer name, Phone number, Society or area, Wing or building, Flat number, House or plot
+          number, Item (plan), Pack size, Packs per delivery, Schedule, Opening due.
+        - Customer name and Society or area carry a * mark.
+        - Each chosen field shows "First row: <value>". "Not in my file" leaves it empty.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+AC-14-014  Changing a guess
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a guess is wrong
+When    I pick another column
+Then    The new choice is used. If another field used that column, that field is cleared.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+AC-14-015  Column without a header
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a header cell is empty
+When    I open the list
+Then    It is shown as "Column N".
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+AC-14-016  Required columns
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   name, society or area, or both Flat and House columns are not matched
+When    I look at the step
+Then    "Still needed: ..." is shown ("Flat or house number" for the last case) and "Check the file" is disabled.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+AC-14-017  Choose another file
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   I am matching columns
+When    I tap "Choose another file"
+Then    I return to the start screen.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+--- Import: check before adding (dry run) ---
+
+AC-14-018  Check needs internet
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   my device is offline
+When    I tap "Check the file"
+Then    "Checking for duplicates needs an internet connection." Nothing else happens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+AC-14-019  Checking state
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   I am online
+When    I tap "Check the file"
+Then    "Checking your file and your existing customers…" is shown while existing customers of the named societies are
+        read.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx; app/src/features/customers/import-data.ts
+
+AC-14-020  Check fails
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   reading existing customers fails
+When    the check runs
+Then    "Could not check existing customers. Check your connection and try again." I return to column matching.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+AC-14-021  Only named societies are read
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the file names 2 of my 5 societies
+When    the check runs
+Then    - Only customers of those 2 societies are read, 500 at a time.
+        - Removed customers do not count as existing.
+        - No other vendor's data is read.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/import-data.ts
+
+AC-14-022  Very large society cap
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   one society has more than 3,000 customers
+When    the check runs
+Then    Reading stops at 3,000 and the banner says "You have a very large society; duplicates were checked against its
+        first 3,000 customers only."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/import-data.ts
+
+AC-14-023  Nothing is written by the check
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the review step is shown
+When    I read it
+Then    Text says "Nothing has been added yet. This is what would happen." No customer has been created.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+AC-14-024  Five counts
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the check finished
+When    I look at the tiles
+Then    Tiles show: Will be added, Invalid, Already customers, Duplicates in file, Next run.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+AC-14-025  Cost note
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the review is shown
+When    I read the note
+Then    "Adding uses up to X writes (Y with an opening due). The duplicate check read Z existing customers. The free
+        plan allows 20,000 writes and 50,000 reads a day."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+AC-14-026  How writes are counted
+Role:   Owner
+Screen: none (calculation)
+Given   10 rows have only a customer, 10 also have a plan, and 10 have a plan and an opening due
+When    the writes are counted
+Then    10 x 1 + 10 x 2 + 10 x 4 = 70 writes (customer 1, plan 1, opening due 2).
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+--- Import: rules for each row ---
+
+AC-14-027  Text is cleaned
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a cell has extra spaces, control characters or zero-width spaces
+When    the row is checked
+Then    They are removed. Marathi and Hindi joining characters are kept.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-028  Customer name
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a row's name
+When    it is checked
+Then    Under 2 characters: "Name is missing or too short". Over 80: "Name is longer than 80 characters".
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-029  Phone is optional
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a row has no phone
+When    it is checked
+Then    The row is accepted with no phone.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-030  Phone formats
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a phone like +91 98765 43210, 0091..., 098765 43210 or 98765-43210
+When    it is checked
+Then    The 10 digits are saved. It must start with 6, 7, 8 or 9.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-031  Bad phone
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a phone has the wrong number of digits or letters
+When    it is checked
+Then    "Phone number is not a valid 10-digit Indian mobile number".
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-032  Society or area missing
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the cell is empty
+When    it is checked
+Then    "Society or area is missing".
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-033  Unknown society or area
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the name is not in setup
+When    it is checked
+Then    ""<name>" is not one of your societies or areas (add it in setup first)". The import never creates societies.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-034  Names match loosely
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the file says "green-valley" and setup says "Green Valley"
+When    it is checked
+Then    They match. Case, spaces and punctuation are ignored.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-035  Wing required when the society has wings
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the society has wings and the wing cell is empty or unknown
+When    it is checked
+Then    "Wing or building is missing" or "Wing "X" is not listed for <society>". "Wing A", "A" and "Block A" match
+        Wing A.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-036  Flat number
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a society row
+When    it is checked
+Then    No flat: "Flat number is missing". Over 20 characters: "Flat number is too long".
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-037  House areas
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the area is a house or plot area
+When    it is checked
+Then    The House column is used, or the Flat column if House is empty. Missing: "House or plot number is missing".
+        Over 20: "... is too long".
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-038  No item means customer only
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the Item cell is empty
+When    it is checked
+Then    The customer is added with no plan. Pack and Packs cells are ignored.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-039  Item must be active and have packs
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   an item name is unknown or inactive, or has no pack size
+When    it is checked
+Then    "Item "X" is not one of your active items" or "<item> has no pack size yet". One item per row.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-040  Pack size
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the pack cell is filled or empty
+When    it is checked
+Then    It matches a pack by label ("1 L") or by number. Empty means the item's first pack. Unknown: "Pack size "X" is
+        not set up for <item>".
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-041  Packs per delivery
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the packs cell
+When    it is checked
+Then    Empty means 1. It must be a whole number from 1 to 50, else "Packs per delivery must be a whole number from 1
+        to 50".
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-042  Schedule words
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the schedule cell
+When    it is checked
+Then    - Empty means daily.
+        - Accepted: daily, everyday, alternate days, every other day, weekdays, sundays (and close forms).
+        - Else: "Schedule "X" is not one of daily, alternate days, weekdays, sundays".
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-043  Opening due amount
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the opening due cell is "₹1,200", "Rs 1200.50" or "0"
+When    it is checked
+Then    ₹1,200 is stored as 120000 paise, 1200.50 as 120050 paise. Empty or 0 means no due.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-044  Bad opening due
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the amount is negative, text, has 3 decimals, or is over ₹1,00,00,000
+When    it is checked
+Then    "Opening due is not an amount like 1200 or 1,200.50".
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-045  All problems listed
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a row has several errors
+When    it is checked
+Then    The row is Invalid and every problem is listed, joined with "; ".
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+--- Import: duplicates and limits ---
+
+AC-14-046  Same address twice in the file
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   rows 2 and 5 have the same society, wing and flat
+When    they are checked
+Then    Row 2 is added. Row 5 is "Duplicate in file" with "Same address as row 2". Name and phone do not matter.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-047  Customer already at the address
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a customer already lives at that society + wing + flat (or area + house)
+When    the row is checked
+Then    Status "Already a customer": "A customer already lives at this address (left unchanged)". Import never edits a
+        customer.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-048  200 rows per run
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the file has 230 good rows
+When    it is checked
+Then    200 are "Will be added". 30 are "Next run" with "Over the 200-row limit for one run: import the file again
+        afterwards". A banner says 30 more rows are valid.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+--- Import: problem rows ---
+
+AC-14-049  Problem list
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   some rows will not be added
+When    the review is shown
+Then    "Rows that will not be added" lists up to 20 rows as "Row N · <status>" with the reasons. Over 20: "And N
+        more. Download the file to see all of them, fix it and import again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+AC-14-050  Download problem rows
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   there are problem rows
+When    I tap "Download"
+Then    "DoorDelee import problems.csv" is saved with my original columns plus Row in file, Status and Problem.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts; app/src/features/customers/ImportPage.tsx
+
+AC-14-051  Buttons on review
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the review is shown
+When    I look at the buttons
+Then    "Change columns" goes back. "Add N customers" ("Add 1 customer") is disabled when N is 0.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+--- Import: adding, batches, retry ---
+
+AC-14-052  What is created per row
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a good row with item and due
+When    it is added
+Then    - An active customer marked source "import", with no address text.
+        - A plan starting today (alternate days counts from today).
+        - One opening due money entry (period before using the app, note "Imported opening due") and the customer's
+          dues total, in the same save.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/import-data.ts; app/src/features/customers/data.ts
+
+AC-14-053  Money is never overwritten
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a customer with an opening due was imported
+When    the same file is run again
+Then    No second due is created (the entry id is fixed per customer and entries are create-only).
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts; app/src/features/customers/import-data.ts
+
+AC-14-054  Batches of 50
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   I add 120 customers
+When    the import runs
+Then    They are saved in 3 batches (50, 50, 20). Each batch is all-or-nothing.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; app/src/features/customers/import-data.ts; shared/src/importer.test.ts
+
+AC-14-055  Progress
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the import is running
+When    I watch the screen
+Then    "Adding customers…", a progress bar, "50 of 120 done. Keep this page open." and the add tabs are hidden.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+AC-14-056  Stop
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the import is running
+When    I tap "Stop after this batch"
+Then    The current batch finishes. Then "Import stopped" with "Stopped. Choose the file again to continue with the
+        rest."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/import-data.ts
+
+AC-14-057  Existing ids are skipped
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a row was added by an earlier run
+When    a batch is saved
+Then    It is skipped and counted under "Skipped (already there)".
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/import-data.ts
+
+AC-14-058  Another device added the same rows
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   another tab added some rows after the check
+When    the save is refused
+Then    The app looks again once and saves only the new rows.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/import-data.ts
+
+AC-14-059  Existing customers cannot be overwritten
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a save would replace an existing customer
+When    it reaches the database
+Then    The rules refuse it, because the created date and source can never change.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-14-060  Error messages while adding
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a batch fails
+When    the import stops
+Then    - Refused: "Firestore refused a write. Check that the latest security rules are published, then choose the
+          file again."
+        - Daily limit: "The free plan's daily write limit is used up. Choose the file again after 1:30 PM."
+        - Offline: "The connection dropped. Choose the file again to continue."
+        - Other: "Something went wrong. Choose the file again to continue; rows already added are skipped."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/import-data.ts
+
+AC-14-061  Result screen
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the import ends
+When    I look at the result
+Then    - "Import finished" (or "Import stopped") with "Customers added" and "Skipped (already there)".
+        - Success also shows a message "N customers added".
+        - If rows are waiting: "N more rows are waiting: choose the file again to add them."
+        - Buttons: "Import another file" or "Choose the file again", and "View customers".
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/ImportPage.tsx
+
+--- Export: choosing what to export ---
+
+AC-14-062  Open Export
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I am the owner
+When    I tap Settings > "Export data"
+Then    Title "Export data", subtitle "CSV or Excel, amounts in rupees", with a Back button to Settings.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx
+
+AC-14-063  Four choices
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I am on Export
+When    I look at "What to export"
+Then    - Customers (default): "Everyone with their address, phone and dues."
+        - Deliveries: "One row per customer per day in the range."
+        - Bills: "Closed-month bills, one row per customer per month."
+        - Payments: "Money received, by the day it came in."
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx
+
+AC-14-064  Date range
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I choose Deliveries, Bills or Payments
+When    the date fields show
+Then    "From" is 30 days before today and "To" is today. "To" cannot be after today. Customers has no date fields.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx
+
+AC-14-065  Bills use whole months
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I choose Bills from 2026-11-20 to 2026-12-05
+When    I read the note
+Then    "Months from 2026-11 to 2026-12 are included."
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx
+
+AC-14-066  Start after end
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   From is after To, or a date is empty
+When    the range is checked
+Then    "Choose a start date before the end date."
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx
+
+AC-14-067  Deliveries at most 93 days
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I choose 94 days of deliveries (both ends counted)
+When    the range is checked
+Then    "Choose at most 93 days of deliveries at a time."
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx
+
+--- Export: estimate and limits ---
+
+AC-14-068  Count before reading
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I change the choice or dates
+When    the card "Before you export" updates
+Then    "Counting…", then "N rows. Exporting reads about M documents. The free plan allows 50,000 reads a day."
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx; app/src/features/settings/export-data.ts
+
+AC-14-069  Names add reads
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I export Bills or Payments and names were not read in the last 5 minutes
+When    the estimate shows
+Then    M includes one read per customer, with "(N of them are customer names for the bill or payment rows)". Example:
+        40 payments and 200 customers = 240 reads.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/export-data.ts
+
+AC-14-070  Count fails or offline
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   the count cannot run
+When    the card updates
+Then    "Could not count. Exporting needs an internet connection." and "Read the data" is disabled.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx
+
+AC-14-071  Big export warning
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   the estimate is 1,000 reads or more
+When    the card updates
+Then    "This is a big export. Reads count against today's free limit; a smaller date range uses fewer."
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx
+
+AC-14-072  10,000 row cap
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   the count is more than 10,000 rows
+When    the card updates
+Then    "More than 10,000 rows. Choose a shorter date range and export in parts." and "Read the data" is disabled.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx; app/src/features/settings/export-data.ts
+
+AC-14-073  Nothing to export
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   the count is 0
+When    the card updates
+Then    "Nothing to export for this choice." and the button is disabled.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx
+
+AC-14-074  Reading and stop
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I tap "Read the data"
+When    the data is read
+Then    "Reading… N rows so far." (500 at a time) with a "Stop" button. Stop ends quietly with no file.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx; app/src/features/settings/export-data.ts
+
+AC-14-075  Read failure
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   reading fails
+When    it stops
+Then    A message "The export failed. Check your connection and try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx
+
+AC-14-076  Ready to save
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   reading finished
+When    I look at the card
+Then    "N rows ready." with buttons "CSV" and "Excel". Changing the choice or dates clears it.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx
+
+--- Export: what is in the files ---
+
+AC-14-077  Customers file
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I export customers
+When    I open the file
+Then    - Columns: Name, Phone, Society or area, Flat or house, Address, Status, Dues (₹), Oldest unpaid month, Added
+          by.
+        - Sorted by name. Removed customers are left out.
+        - Dues are rupees with 2 decimals (123450 paise is 1234.50). Old dues show "before the app".
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/export-data.ts
+
+AC-14-078  Deliveries file
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I export deliveries
+When    I open the file
+Then    Columns: Date, Customer, Society or area, Flat or house, Status, Items, Extras, Reason, Note. Sorted by date.
+        Items look like "Milk 1 L x 2".
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/export-data.ts
+
+AC-14-079  Bills file
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I export bills
+When    I open the file
+Then    Columns: Month, Customer, Flat or house, Charges (₹), Skipped days, Sent. The Sent time is shown in UTC, not
+        India time.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/export-data.ts
+
+AC-14-080  Payments file
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I export payments
+When    I open the file
+Then    Columns: Date, Customer, Flat or house, Amount (₹), Method, Note. Only payments, amounts shown as positive
+        numbers.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/export-data.ts
+
+AC-14-081  Removed or unknown customer name
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   a bill or payment belongs to a customer not in the list
+When    the file is built
+Then    The customer id is written instead of the name.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/export-data.ts
+
+AC-14-082  CSV format
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I tap "CSV"
+When    the file is saved
+Then    UTF-8 with a BOM (so Hindi and Marathi open correctly in Excel), Windows line ends, quotes around values with
+        commas or quotes.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-083  Excel format
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I tap "Excel"
+When    the file is saved
+Then    An .xlsx with one sheet named Customers, Deliveries, Bills or Payments. The Excel code is downloaded only at
+        this moment.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/export-data.ts
+
+AC-14-084  Formula safety
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   a name or note starts with = + - @ (or a tab)
+When    it is exported to CSV or Excel
+Then    A ' is put in front so a spreadsheet does not run it. Plain numbers such as -500.00 or +919800000001 are left
+        as they are.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-085  Formula safety note on screen
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I am on Export
+When    I read the bottom of the card
+Then    "Text that starts with = + - or @ is saved with a leading ' so spreadsheets never run it as a formula."
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx
+
+AC-14-086  Re-import of an exported cell
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   a cell has the leading ' added by export
+When    it is imported
+Then    The ' is removed again.
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; shared/src/importer.test.ts
+
+AC-14-087  File name
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   I save an export
+When    the file is named
+Then    "DoorDelee <shop> <kind> <from> to <to>.csv" (customers: today's date). Symbols other than letters, numbers,
+        space, . _ - are removed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ExportPage.tsx
+
+AC-14-088  Only the owner's own business
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   another vendor, a helper or a customer
+When    they try to read this business's records
+Then    The database refuses. Exports only ever contain this business's data.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts

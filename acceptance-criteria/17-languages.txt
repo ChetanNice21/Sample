@@ -1,0 +1,370 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 17: Languages
+Covers: English, Hindi and Marathi: choosing a screen language, the bill language of a business, fallbacks, fonts,
+        dates and numbers.
+Code read: app/src/i18n/ (all files), shared/src/lang.ts, shared/src/lang.test.ts,
+        app/src/components/app/LanguageSync.tsx, app/src/components/app/LanguageChips.tsx, app/src/lib/user-lang.ts,
+        app/src/main.tsx, app/src/styles/fonts-devanagari.css, app/src/config/brand.ts,
+        app/src/features/settings/SettingsPage.tsx, features/billing/message.ts, features/billing/PrintBill.tsx,
+        features/setup/share.ts, BusinessStep.tsx, app/src/components/app/status.ts
+============================================================
+
+--- Choosing the screen language ---
+
+AC-17-001  Three languages
+Role:   Visitor
+Screen: /welcome
+Given   I see the language chips
+When    I read them
+Then    "English", "हिन्दी" and "मराठी", with the current one selected.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/LanguageChips.tsx; app/src/i18n/index.ts
+
+AC-17-002  First visit default
+Role:   Visitor
+Screen: all screens
+Given   no choice is saved on the device
+When    the app starts
+Then    If the phone's first language is Hindi or Marathi, the app starts in it. Else English.
+Status: BUILT, not tested with a real account
+Source: app/src/i18n/index.ts
+
+AC-17-003  Choose on Welcome
+Role:   Visitor
+Screen: /welcome
+Given   I am on Welcome
+When    I tap a language chip
+Then    All text and dates switch at once, without reload, and the choice is saved on the device.
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/WelcomePage.tsx; app/src/i18n/index.ts
+
+AC-17-004  Saved choice is used next time
+Role:   Everyone
+Screen: all screens
+Given   I chose Marathi before
+When    I open the app again
+Then    It starts in Marathi.
+Status: BUILT, not tested with a real account
+Source: app/src/i18n/index.ts; app/src/main.tsx
+
+AC-17-005  Change in owner Settings
+Role:   Owner
+Screen: /o/:bid/settings
+Given   I am the owner
+When    I tap a chip under "Screen language"
+Then    - The app switches and the choice is saved on the device and on my profile.
+        - Hint: "Screens use this language. Your bills to customers use the language set in your business profile."
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/SettingsPage.tsx; app/src/lib/user-lang.ts
+
+AC-17-006  No language choice after sign-in for helpers and customers
+Role:   Helper, Customer
+Screen: /s/:bid, /c/profile
+Given   I am a helper or a customer
+When    I look in my screens
+Then    There are no language chips. The language comes from my profile, or the choice made on Welcome.
+Status: PARTLY BUILT (only Welcome, owner Settings and business setup have the chips)
+Source: app/src/components/app/LanguageChips.tsx; app/src/routes.tsx
+
+--- Choice is per user ---
+
+AC-17-007  Profile wins at sign-in
+Role:   Signed-in user
+Screen: all screens
+Given   my profile says Hindi and this device says English
+When    I sign in
+Then    The app switches to Hindi.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/LanguageSync.tsx
+
+AC-17-008  First sign-in saves my choice
+Role:   Signed-in user
+Screen: all screens
+Given   my profile has no language
+When    I sign in
+Then    The current language is saved to my profile (one write).
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/LanguageSync.tsx
+
+AC-17-009  Choice on Welcome may be replaced
+Role:   Signed-in user
+Screen: all screens
+Given   I pick Marathi on Welcome but my profile says English
+When    I sign in
+Then    The app changes to English.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/LanguageSync.tsx
+
+AC-17-010  Other users are not affected
+Role:   Signed-in user
+Screen: all screens
+Given   the owner changes language
+When    a helper opens the app
+Then    The helper keeps their own language.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/LanguageSync.tsx
+
+AC-17-011  Sign out keeps the device choice
+Role:   Signed-in user
+Screen: all screens
+Given   I sign out
+When    another person with no saved language signs in
+Then    They see the last language of this device, and it is saved to their profile.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/LanguageSync.tsx
+
+--- Loading, offline and fallback ---
+
+AC-17-012  English is built in
+Role:   Everyone
+Screen: all screens
+Given   the device is offline after the first install
+When    I open the app in English
+Then    All text shows.
+Status: BUILT, not tested with a real account
+Source: app/src/i18n/index.ts; app/src/i18n/en-rest.ts; app/src/sw.ts
+
+AC-17-013  Hindi and Marathi download when picked
+Role:   Everyone
+Screen: all screens
+Given   I never used Hindi
+When    I pick it while online
+Then    Its text and date words are downloaded then, and kept for offline use.
+Status: BUILT, not tested with a real account
+Source: app/src/i18n/index.ts; app/src/sw.ts
+
+AC-17-014  Language not available offline
+Role:   Everyone
+Screen: all screens
+Given   I never used Marathi and I am offline
+When    I pick Marathi
+Then    The app stays in (or goes to) English instead of showing codes. From a chip, English is then saved as my
+        device choice.
+Status: BUILT, not tested with a real account
+Source: app/src/i18n/index.ts
+
+AC-17-015  Missing text falls back to English
+Role:   Everyone
+Screen: all screens
+Given   a Hindi or Marathi text is missing
+When    the screen shows it
+Then    The English text is shown.
+Status: BUILT, unit tested
+Source: app/src/i18n/index.ts; app/src/i18n/i18n.test.ts
+
+AC-17-016  Every English text has Hindi and Marathi
+Role:   Developer
+Screen: all screens
+Given   a text exists in English
+When    the tests run
+Then    Hindi and Marathi have the same keys, none empty, with the same {{...}} placeholders and no extra files.
+Status: BUILT, unit tested
+Source: app/src/i18n/locales.test.ts
+
+AC-17-017  Plural forms
+Role:   Everyone
+Screen: all screens
+Given   a count is shown
+When    it is 1 or more than 1
+Then    English uses singular and plural. Hindi and Marathi use their own one/other texts, such as "29 दिन" and "1
+        दिवस".
+Status: BUILT, unit tested
+Source: app/src/i18n/locales.test.ts; shared/src/lang.ts; shared/src/lang.test.ts
+
+AC-17-018  Page language attribute
+Role:   Everyone
+Screen: all screens
+Given   the language changes
+When    the page is updated
+Then    The document language is set to en, hi or mr (the start page file says en-IN).
+Status: BUILT, not tested with a real account
+Source: app/src/i18n/index.ts; app/src/main.tsx; app/index.html
+
+--- Fonts, dates and numbers ---
+
+AC-17-019  Hindi and Marathi fonts
+Role:   Everyone
+Screen: all screens
+Given   Devanagari text is on screen
+When    it is drawn
+Then    Baloo 2 (headings) and Noto Sans Devanagari (text) are used. The phone's own Noto font is used first when it
+        has one.
+Status: BUILT, not tested with a real account
+Source: app/src/styles/fonts-devanagari.css; app/src/styles/theme.css
+
+AC-17-020  Fonts only when needed
+Role:   Everyone
+Screen: all screens
+Given   I use English only
+When    screens load
+Then    The Devanagari font files are not downloaded unless such characters or ₹ need them.
+Status: BUILT, not tested with a real account
+Source: app/src/styles/fonts-devanagari.css
+
+AC-17-021  Hindi dates
+Role:   Everyone
+Screen: all screens
+Given   the language is Hindi
+When    22 December 2026 is shown with a short month
+Then    It reads "22 दिस 2026".
+Status: BUILT, unit tested
+Source: app/src/i18n/date.ts; app/src/i18n/i18n.test.ts
+
+AC-17-022  Marathi dates
+Role:   Everyone
+Screen: all screens
+Given   the language is Marathi
+When    22 December 2026 is shown with a full month
+Then    It reads "22 डिसेंबर 2026". Marathi month and day names are used.
+Status: BUILT, unit tested (day names not covered by a test)
+Source: app/src/i18n/date.ts; app/src/i18n/i18n.test.ts
+
+AC-17-023  Digits stay 0-9
+Role:   Everyone
+Screen: all screens
+Given   any language
+When    a number or date is shown
+Then    Digits are 0 1 2 3 4 5 6 7 8 9, never Devanagari digits.
+Status: BUILT, unit tested
+Source: app/src/i18n/date.ts; shared/src/lang.ts; shared/src/lang.test.ts; app/src/i18n/i18n.test.ts
+
+AC-17-024  Money is the same everywhere
+Role:   Everyone
+Screen: all screens
+Given   any language
+When    ₹1,25,000 is shown
+Then    It uses ₹ and Indian grouping; paise show only when needed (₹78.5).
+Status: BUILT, unit tested
+Source: shared/src/lang.ts; shared/src/lang.test.ts
+
+AC-17-025  Not delivered reasons are translated
+Role:   Everyone
+Screen: all screens
+Given   a delivery has the reason "Door locked"
+When    it is shown in Hindi or Marathi
+Then    The reason is shown translated, while English is stored. Other free text shows as typed.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/status.ts
+
+--- Bill language of the business ---
+
+AC-17-026  Choose the bill language
+Role:   Owner
+Screen: business setup step
+Given   I set up my business
+When    I pick a language under the bill language chips
+Then    Only the business setting changes; my screen language does not.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/components/app/LanguageChips.tsx
+
+AC-17-027  Default bill language
+Role:   Owner
+Screen: business setup step
+Given   I start a new business while using Hindi
+When    the setup form opens
+Then    Hindi is preselected.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx
+
+AC-17-028  WhatsApp bill text
+Role:   Owner
+Screen: bill screens
+Given   my bill language is Marathi and my screen is English
+When    I send a bill
+Then    All labels and month names in the message are Marathi. Names, amounts and the link are unchanged.
+Status: BUILT, unit tested
+Source: shared/src/lang.ts; shared/src/lang.test.ts; app/src/features/billing/message.ts
+
+AC-17-029  PDF bill
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   the bill language is Hindi
+When    I print or save the PDF
+Then    Every word, the date, the tagline and the UPI note are in Hindi.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/PrintBill.tsx
+
+AC-17-030  Address words
+Role:   Owner
+Screen: bill screens
+Given   a bill has a wing or house address
+When    it is written
+Then    "Wing" and "House" follow the bill language (विंग, मकान in Hindi; विंग, घर in Marathi). Society names stay as
+        typed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/message.ts
+
+AC-17-031  Invite messages
+Role:   Owner
+Screen: setup and helper screens
+Given   I share a customer or helper invite
+When    the WhatsApp text is built
+Then    It uses the bill language of the business.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/share.ts
+
+AC-17-032  Unknown bill language
+Role:   Owner
+Screen: business setup step
+Given   the business has no language or an unknown one
+When    a bill is built
+Then    English is used.
+Status: BUILT, unit tested
+Source: shared/src/lang.ts; shared/src/lang.test.ts
+
+--- What stays in English ---
+
+AC-17-033  Import row problems and files
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the screen is in Hindi or Marathi
+When    I import customers
+Then    Row problem messages, the problem rows file headings and statuses, and the sample file are in English.
+Status: BUILT, not tested with a real account
+Source: shared/src/importer.ts
+
+AC-17-034  Export and backup files
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   any language
+When    I export or back up
+Then    Column names and sheet names are in English. Your own data stays as typed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/export-data.ts; app/src/features/backup/files.ts
+
+AC-17-035  Backup file error messages
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the screen is in Hindi
+When    a backup file is rejected or warned about
+Then    Messages from the file check and restore planner are in English.
+Status: BUILT, not tested with a real account
+Source: shared/src/backup.ts
+
+AC-17-036  Words kept as they are
+Role:   Everyone
+Screen: all screens
+Given   any language
+When    I look at the screens
+Then    The app name, the word RESTORE to type, UPI, WhatsApp, PDF, QR, CSV, Excel, the Drive folder "DoorDelee
+        backups" stay in Latin letters.
+Status: BUILT, not tested with a real account
+Source: app/src/config/brand.ts; app/src/features/backup/BackupPage.tsx; docs/TRANSLATION_REVIEW.md
+
+AC-17-037  Design system page and install details
+Role:   Everyone
+Screen: /design-system
+Given   any language
+When    I open the design-system page or install the app
+Then    They are in English.
+Status: BUILT, not tested with a real account
+Source: app/src/features/design-system/DesignSystemPage.tsx; app/vite.config.ts
+
+AC-17-038  Translations are not reviewed
+Role:   Everyone
+Screen: all screens
+Given   the app is used in Hindi or Marathi
+When    a native speaker reads it
+Then    The text was written by AI and still needs review (docs/TRANSLATION_REVIEW.md).
+Status: DOCUMENTED, not done yet
+Source: docs/TRANSLATION_REVIEW.md

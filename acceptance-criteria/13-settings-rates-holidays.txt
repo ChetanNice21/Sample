@@ -1,0 +1,527 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 13: Settings, rates and holidays
+Covers: Settings menu and language, business and delivery details, items, rates and weekday rates, holidays and out of
+        stock. "Rs" means the rupee sign on screen; "-" also stands for the dot and minus signs.
+Code read: app/src/features/settings/{SettingsPage,RatesPage,HolidaysPage}.tsx and {rates,holidays}.ts;
+        app/src/features/setup/{SetupPage,BusinessStep,ItemsStep,DeliveryStep}.tsx and {data,templates,days,share}.ts;
+        app/src/features/today/data.ts; app/src/features/backup/status.ts; app/src/components/app/LanguageChips.tsx;
+        shared/src/{rates,holidays,pack}.ts and tests; app/src/locales/en/{settings,common,setup}.json;
+        firestore.rules (rates, holidays, itemCosts)
+============================================================
+
+--- Settings menu ---
+
+AC-13-001  Open Settings
+Role:   Owner
+Screen: /o/:bid/settings
+Given   The owner.
+When    They tap the "Settings" tab.
+Then
+        - Business name and "Settings".
+        - Language box, then two groups of rows, then "The rest of settings arrive in later steps."
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/SettingsPage.tsx; app/src/features/owner/OwnerLayout.tsx
+
+AC-13-002  Settings rows
+Role:   Owner
+Screen: /o/:bid/settings
+Given   The Settings page.
+When    It shows.
+Then    Rows in this order:
+        - "Appearance" (Colour theme, light or dark)
+        - "Items and rates"
+        - "Purchase cost and profit"
+        - "Holidays and stock"
+        - "Helpers and routes"
+        - "Change history"
+        - "Export data"
+        - "Backup and restore"
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/SettingsPage.tsx
+
+AC-13-003  Where each row goes
+Role:   Owner
+Screen: /o/:bid/settings
+Given   The rows.
+When    One is tapped.
+Then    Appearance opens /appearance; the others open rates, profit, holidays, helpers, history, export and backup
+        pages.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/SettingsPage.tsx; app/src/routes.tsx
+
+AC-13-004  Backup row shows last backup
+Role:   Owner
+Screen: /o/:bid/settings
+Given   A business.
+When    Settings shows.
+Then
+        - "Last backup: {date, time}" or "No backup yet".
+        - Sample business: "Sample data is not backed up".
+        - A warning icon shows when not a sample and there is no backup or it is older than 2 days.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/SettingsPage.tsx; app/src/features/backup/status.ts
+
+AC-13-005  Screen language row
+Role:   Owner
+Screen: /o/:bid/settings
+Given   "Screen language" box.
+When    The owner picks English, Hindi or Marathi (chips in their own script).
+Then
+        - The app screens change at once and the choice is saved on the owner's profile.
+        - Text: "Screens use this language. Your bills to customers use the language set in your business profile."
+        - If the language cannot load while offline, English is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/SettingsPage.tsx; app/src/components/app/LanguageChips.tsx;
+        app/src/lib/user-lang.ts; app/src/i18n/index.ts
+
+--- Business and delivery details ---
+
+AC-13-006  No business or delivery edit in the Settings menu
+Role:   Owner
+Screen: /o/:bid/settings
+Given   Setup is finished.
+When    The owner wants to change business name, UPI ID, items, areas or delivery days.
+Then    There is no row for these in Settings. The setup wizard pages (/o/:bid/setup/1 to 7) still work if opened by
+        address. Items setup also opens from the rates empty screen.
+Status: PARTLY BUILT (no Settings entry for business, items or delivery)
+Source: app/src/features/settings/SettingsPage.tsx; app/src/routes.tsx; app/src/features/setup/SetupPage.tsx;
+        app/src/features/settings/RatesPage.tsx
+
+AC-13-007  Edit business details (setup step 1)
+Role:   Owner
+Screen: /o/:bid/setup/1
+Given   The business step.
+When    The owner edits and taps next.
+Then
+        - Fields: business name, your name, phone, "WhatsApp number is the same as phone" (and WhatsApp number), UPI
+          ID, "Language of customer bills", currency fixed "Rs Indian rupee".
+        - An empty business name is saved as "My business".
+        - The public profile that customers and helpers read is updated too.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/features/setup/data.ts
+
+AC-13-008  Business field checks
+Role:   Owner
+Screen: /o/:bid/setup/1
+Given   The business step.
+When    Wrong values are entered.
+Then
+        - Phone and WhatsApp: empty or 10 digits starting 6-9, else "Enter a 10-digit mobile number".
+        - Names up to 80 letters: "Keep it under 80 letters".
+        - UPI ID: empty, or name@bank with letters only after "@", else "Looks wrong. It should look like name@bank".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx
+
+AC-13-009  Bill language setting
+Role:   Owner
+Screen: /o/:bid/setup/1
+Given   "Language of customer bills".
+When    The owner picks one.
+Then    Bills, PDF and messages to customers use it. It does not change the owner's screen language.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/features/billing/message.ts
+
+AC-13-010  Delivery days
+Role:   Owner
+Screen: /o/:bid/setup/4
+Given   The delivery step. Default Monday to Saturday.
+When    The owner toggles days and saves.
+Then
+        - A line describes the choice (for example "Every day except Sunday").
+        - With no day: "Pick at least one delivery day".
+        - On a day that is not chosen, nobody gets a delivery row.
+Status: BUILT, unit tested (only the day rule in the sheet is tested; the screen is not)
+Source: app/src/features/setup/DeliveryStep.tsx; app/src/features/setup/data.ts; shared/src/holidays.ts;
+        shared/src/step5.test.ts
+
+AC-13-011  Time window and shifts
+Role:   Owner
+Screen: /o/:bid/setup/4
+Given   The delivery step. Default morning on, 5:30 to 8:00; evening off, 5 PM to 7 PM.
+When    The owner changes times.
+Then
+        - "Delivery time window" edits the morning From and Until.
+        - Morning and evening shifts can be switched on or off; evening times show when evening is on.
+        - An on shift with end not after start: "The end time must be after the start time".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/DeliveryStep.tsx; app/src/features/setup/data.ts
+
+AC-13-012  Cutoff setting
+Role:   Owner
+Screen: /o/:bid/setup/4
+Given   The delivery step. Default 9:00 PM, "The night before".
+When    The owner sets the time and "Applies to" ("The night before" or "The same morning").
+Then    It is saved on the business and on the public profile. Hint: "After this time the order is locked and shows
+        Contact vendor".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/DeliveryStep.tsx; app/src/features/setup/data.ts
+
+--- Items ---
+
+AC-13-013  Choose items
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   The items step.
+When    The owner taps a chip.
+Then
+        - Ready items: Milk - Cow, Milk - Buffalo (500 ml, 1 L), Curd (500 g), Ghee (500 g), Paneer (200 g),
+          Newspaper, Magazine (1 copy), Water Can (1 can).
+        - "Add item" makes an own item.
+        - Each item is "Recurring" or "On-demand"; Ghee, Paneer and Magazine start as On-demand.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-13-014  Own item and custom unit
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   An own item.
+When    The owner fills it.
+Then
+        - Units: L, ml, kg, g, piece, copy, plus custom units.
+        - "Add custom unit": name up to 20 letters, "Enter a unit name" / "That unit already exists", label on bills
+          up to 10 letters. The bill label is saved but bills do not use it today.
+Status: PARTLY BUILT (the "Label on bills" text is not printed anywhere)
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-13-015  Item and pack checks
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   Items on the step.
+When    Next is tapped with problems.
+Then
+        - "Give the item a name", "Pick a unit", "Start with a number, like 500 ml", "Enter a rate", "Add at least one
+          pack size with a rate".
+        - A fully empty pack row is ignored. Nothing is saved until all are fixed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx
+
+AC-13-016  Pack size reading
+Role:   Owner
+Screen: none (calculation)
+Given   A pack label such as "500 ml" for a litre item.
+When    It is saved.
+Then    It counts as 0.5 L. "250g" of a kg item is 0.25. A label not starting with a number is refused.
+Status: BUILT, unit tested
+Source: shared/src/pack.ts; shared/src/shared.test.ts
+
+AC-13-017  Changing a rate in the items step
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   An existing item.
+When    The owner types a new rate and saves.
+Then    A new rate starting today is added. The old rate is kept. The step edits only the normal rate, not weekday
+        rates.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/data.ts; app/src/features/setup/ItemsStep.tsx
+
+AC-13-018  Deleting an item
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   An item.
+When    The owner deletes it (or unticks its chip) and taps next.
+Then    The item is removed from the list. There is no confirm question. Old rates, deliveries and bills are kept.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/data.ts
+
+--- Rates page ---
+
+AC-13-019  Open Items and rates
+Role:   Owner
+Screen: /o/:bid/settings/rates
+Given   At least one item with pack sizes.
+When    The page opens.
+Then
+        - Title "Items and rates", item name; an item drop-down when more than one item.
+        - Cards: "Current rates", "Change a rate", "Different rate on certain days", "Rate history".
+        - "Loading rates..." while loading.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/RatesPage.tsx
+
+AC-13-020  No items or load error
+Role:   Owner
+Screen: /o/:bid/settings/rates
+Given   No item has a pack size, or rates cannot load.
+When    The page opens.
+Then
+        - "No items yet", "Add items and pack sizes in setup first.", button "Open setup".
+        - Or "Could not load rates" with "Try again".
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/RatesPage.tsx
+
+AC-13-021  Current rates
+Role:   Owner
+Screen: /o/:bid/settings/rates
+Given   Rates exist.
+When    The card shows.
+Then
+        - Each pack with the normal rate in force today, or "No rate".
+        - Weekday rates in force today are listed under it ("On Sun") with a "Stop" button.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/RatesPage.tsx; shared/src/rates.ts
+
+AC-13-022  Change a rate from a date
+Role:   Owner
+Screen: /o/:bid/settings/rates
+Given   "Change a rate": pack size, "New rate", "Effective from" (today).
+When    The owner taps "Save rate change".
+Then
+        - A new rate record is added. Nothing is overwritten.
+        - Toast "{pack} is Rs ... from {date}". Hint: "The new rate starts on the date you pick. Old deliveries keep
+          the old rate."
+        - A future date is allowed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/RatesPage.tsx; app/src/features/settings/rates.ts
+
+AC-13-023  Rate checks
+Role:   Owner
+Screen: /o/:bid/settings/rates
+Given   The form.
+When    Save is tapped with wrong values.
+Then
+        - "Enter a rate like 80" (empty, zero, more than 2 decimals).
+        - "Pick a date" when the date is empty.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/RatesPage.tsx; shared/src/pack.ts
+
+AC-13-024  No rate before a closed month ends
+Role:   Owner
+Screen: /o/:bid/settings/rates
+Given   Bills are closed up to November.
+When    The owner picks a start date in November or earlier.
+Then
+        - "Bills up to 1 Dec 2026 are closed; pick 1 Dec 2026 or later" (the date is the first open day).
+        - This is checked by the screen only, not by the database rules.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/RatesPage.tsx; app/src/features/settings/rates.ts; firestore.rules
+
+AC-13-025  Earlier start date in an open month
+Role:   Owner
+Screen: /o/:bid/settings/rates
+Given   No close blocks the date.
+When    A rate is saved with a past date.
+Then    Open-month bills use the new rate from that date. Daily summaries already saved for the dashboard are not
+        worked out again unless that day is opened on Today.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/RatesPage.tsx; shared/src/bill.ts; app/src/features/today/TodayPage.tsx
+
+AC-13-026  Rate effective dates
+Role:   Owner
+Screen: none (calculation)
+Given   Rates from 1 Jan Rs 6, 10 Dec Rs 7 and next 1 Jan Rs 9.
+When    A day is priced.
+Then    9 Dec uses Rs 6, 10 Dec uses Rs 7, and Rs 9 only from 1 January. A day before the first rate has no rate.
+Status: BUILT, unit tested
+Source: shared/src/rates.ts; shared/src/ledger.test.ts
+
+AC-13-027  Turn on weekday rates
+Role:   Owner
+Screen: /o/:bid/settings/rates
+Given   "Different rate on certain days" ("For example a higher Sunday rate").
+When    The owner switches "Use day-specific rates" on.
+Then
+        - Day chips Mon to Sun (Sun chosen at start), "Rate on these days", "Effective from", "Save day rate".
+        - It applies to the pack chosen in "Change a rate".
+        - The switch stays on, and cannot be turned off, while the item has a weekday rate that applies.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/RatesPage.tsx
+
+AC-13-028  Save a weekday rate
+Role:   Owner
+Screen: /o/:bid/settings/rates
+Given   Days, rate and date.
+When    "Save day rate" is tapped.
+Then
+        - "Pick at least one day", "Enter a rate like 10", or the date messages.
+        - Toast "{pack} is Rs ... on {days} from {date}".
+        - On those days it is used instead of the normal rate.
+Status: BUILT, unit tested (the pricing rule; screen not tested)
+Source: app/src/features/settings/RatesPage.tsx; shared/src/rates.ts; shared/src/ledger.test.ts
+
+AC-13-029  Stop a weekday rate
+Role:   Owner
+Screen: /o/:bid/settings/rates
+Given   A weekday rate listed under current rates.
+When    The owner taps "Stop".
+Then
+        - A "stopped" record is added from today (or the first open day). The normal rate applies again.
+        - Toast "{day} rate stopped from {date}". No confirm question.
+        - A weekday rate that starts in the future cannot be stopped until it starts.
+Status: BUILT, unit tested (pricing after stop; not the screen)
+Source: app/src/features/settings/RatesPage.tsx; shared/src/rates.ts; shared/src/ledger.test.ts
+
+AC-13-030  Rate history
+Role:   Owner
+Screen: /o/:bid/settings/rates
+Given   Rates of the item.
+When    The history card shows.
+Then
+        - All rates of all packs, newest start date first: "{pack} - Rs ..." or "Sun Rs ..." or "{days} rate stopped",
+          and "from {date}".
+        - Chips "Current" (normal rate in force) and "Upcoming" (starts later).
+        - Empty: "No rates yet." Note "If a rate changes mid-month, bills show both rates."
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/RatesPage.tsx
+
+AC-13-031  Rates cannot be edited or deleted
+Role:   Owner
+Screen: none (permission)
+Given   A saved rate.
+When    Someone tries to change or delete it.
+Then    It is refused (sample business deletion is the exception). Rates are whole paise, 0 or more; weekdays are 1 to
+        7. A linked customer can read rates.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+--- Holidays ---
+
+AC-13-032  Open Holidays and stock
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   Settings.
+When    The owner taps "Holidays and stock".
+Then
+        - Cards "Add a no-delivery day" ("Excluded from billing automatically"), "Upcoming", "Out of stock today".
+        - "Could not load holidays" with "Try again".
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/HolidaysPage.tsx
+
+AC-13-033  Add form
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   "From" and "To" (both tomorrow at start), "Applies to".
+When    The owner fills it.
+Then
+        - "All customers" (default) or "Only one item" with an item list.
+        - Days before today cannot be picked; picking a later From moves To.
+        - "Add holiday" is disabled when dates are wrong or while saving.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/HolidaysPage.tsx
+
+AC-13-034  Save holidays
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   A valid range.
+When    "Add holiday" is tapped.
+Then
+        - One record per day. Adding the same day twice changes nothing.
+        - Toast "No-delivery day added".
+        - Failure: "Could not save. Check your connection and try again." Offline the button waits until online.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/HolidaysPage.tsx; app/src/features/settings/holidays.ts
+
+AC-13-035  At most 31 days in one go
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   A range longer than 31 days.
+When    It is added.
+Then    Only the first 31 days are saved. No message says the rest were left out.
+Status: BUILT, unit tested (the 31 limit; the missing message is read from code)
+Source: shared/src/holidays.ts; app/src/features/settings/holidays.ts; shared/src/step5.test.ts
+
+AC-13-036  Upcoming holidays list
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   Holidays from today on.
+When    The list shows.
+Then
+        - One row per day: date and "All customers" or "{item} only".
+        - Empty: "No holidays coming up."; loading "Loading...".
+        - Out-of-stock marks are not listed here. At most 100 records are read.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/HolidaysPage.tsx; app/src/features/settings/holidays.ts
+
+AC-13-037  Remove a holiday
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   A row.
+When    The bin button is tapped.
+Then    It is removed at once, with no confirm question, and today's and tomorrow's unmarked rows get their delivery
+        back.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/HolidaysPage.tsx; app/src/features/settings/holidays.ts;
+        app/src/features/today/data.ts
+
+AC-13-038  Holiday for all customers
+Role:   Owner
+Screen: none (calculation)
+Given   A holiday for all on 25 Dec.
+When    The day sheet is built.
+Then    Rows show as skipped with note "Holiday" and are not billed. A holiday wins over a customer pause or skip.
+Status: BUILT, unit tested
+Source: shared/src/holidays.ts; app/src/features/today/data.ts; shared/src/step5.test.ts
+
+AC-13-039  Holiday for one item
+Role:   Owner
+Screen: none (calculation)
+Given   A holiday for curd only.
+When    The sheet is built for a customer with milk and curd.
+Then
+        - Curd is left out; milk is delivered.
+        - A customer with only curd gets a skipped row "Holiday".
+Status: BUILT, unit tested
+Source: shared/src/holidays.ts; shared/src/step5.test.ts
+
+AC-13-040  Out of stock today
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   Card "Out of stock today": "Takes the item off today's sheet. It is not billed."
+When    The owner switches an item on or off.
+Then
+        - On: today's unmarked rows lose that item (only that item: skipped row "Out of stock").
+        - Off: the item comes back.
+        - It is for today only.
+Status: BUILT, unit tested (the row rule; screen not tested)
+Source: app/src/features/settings/HolidaysPage.tsx; app/src/features/settings/holidays.ts; shared/src/holidays.ts;
+        shared/src/step5.test.ts
+
+AC-13-041  Marked rows are never changed
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   A row already marked, or with a part quantity or an added extra.
+When    A holiday or out of stock is added or removed.
+Then    That row stays as it is. Only today's and tomorrow's sheets are updated at once; later days read holidays when
+        their sheet is built.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/holidays.ts; app/src/features/today/data.ts
+
+AC-13-042  One-time order on a holiday
+Role:   Owner
+Screen: none (calculation)
+Given   A customer has a one-time order and a holiday for one item.
+When    The sheet is built.
+Then
+        - A holiday for all (or pause) removes the one-time order from that day.
+        - A one-item holiday or out of stock does not remove a one-time order of that item.
+Status: BUILT, not tested with a real account (read from code)
+Source: app/src/features/today/data.ts; shared/src/holidays.ts
+
+AC-13-043  Item holiday and out of stock on the same day
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   The same item and the same day.
+When    One is added after the other.
+Then    The second replaces the first (one record per day and item). Switching out of stock off then removes it, so an
+        earlier holiday for that day is also gone.
+Status: BUILT, not tested with a real account (read from code)
+Source: shared/src/holidays.ts; app/src/features/settings/holidays.ts
+
+AC-13-044  Share out-of-stock notice
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   At least one item is out of stock.
+When    The owner taps "Share out-of-stock notice on WhatsApp".
+Then
+        - WhatsApp opens with "{shop}: {items} is out of stock today. Sorry for the trouble. It will not be delivered
+          or billed today." The owner picks who to send to.
+        - The button is disabled when nothing is out of stock. No push message is sent.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/HolidaysPage.tsx; docs/PAID_FEATURES.md
+
+AC-13-045  Who can see and change holidays
+Role:   Owner, Customer
+Screen: none (permission)
+Given   Holiday records.
+When    Someone reads or writes them.
+Then    Only the owner writes them. A linked customer of that vendor can read them. Other vendors cannot.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts

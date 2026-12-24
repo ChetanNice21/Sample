@@ -1,0 +1,745 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 19: Security and privacy
+Covers: who may read and write what. These checks run on the Firebase server, so changing the app or the phone's
+clock cannot get around them.
+Code read: firestore.rules, storage.rules, tests/rules/firestore.test.ts, tests/rules/storage.test.ts
+Note: none of the rules tests has ever run. The GitHub workflow stops before the first test (it installs Java 21;
+firebase-tools needs Java 25). The latest firestore.rules must also be pasted into the Firebase console before any
+of this applies there.
+============================================================
+
+--- Who counts as signed in ---
+
+AC-19-001  Signed-out visitors get nothing
+Role:   Visitor
+Screen: none (security rule)
+Given   a person is not signed in
+When    they try to read or write any record
+Then    it is refused. The app opens only its public pages: Welcome, Join and the pay link.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (signedIn); tests/rules/firestore.test.ts "signed-out users read nothing"
+
+AC-19-002  Unverified email accounts get nothing
+Role:   Owner, Helper, Customer
+Screen: none (security rule)
+Given   a person signed up with email + password and has not opened the link in the email
+When    they try to read or write anything, even their own profile
+Then    it is refused, exactly as if they were signed out.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (trustedIdentity); tests/rules/firestore.test.ts "an unverified owner reads and writes
+        nothing, not even their own business or profile"
+
+AC-19-003  Verified email accounts work normally
+Role:   Owner, Helper, Customer
+Screen: none (security rule)
+Given   the same person opens the link in the email and their sign-in is refreshed
+When    they use the app
+Then    they get the normal rights of their role and nothing more.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (trustedIdentity); tests/rules/firestore.test.ts "the same owner, once the email is
+        verified, works as before"
+
+AC-19-004  Google and phone OTP are trusted
+Role:   Owner, Helper, Customer
+Screen: none (security rule)
+Given   a person signs in with Google (always a verified email) or by phone OTP (switched off in the app today)
+When    they use the app
+Then    they count as signed in. Any other sign-in without a verified email does not.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (trustedIdentity); tests/rules/firestore.test.ts "phone OTP users are trusted; other
+        unverified sign-ins are not"
+
+AC-19-005  People are never matched by email
+Role:   Any
+Screen: none (security rule)
+Given   two different accounts show the same email address
+When    the second account tries to read the first account's data
+Then    it is refused. Only the account id counts. Google and password linked on ONE account are one person.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (trustedIdentity); tests/rules/firestore.test.ts "linking: Google + password on one account
+        is one person; the same email on another uid gets nothing"
+
+--- Vendor isolation (every vendor is a separate business) ---
+
+AC-19-006  An owner reaches only their own business
+Role:   Owner
+Screen: none (security rule)
+Given   owner A and owner B each have a business
+When    owner A tries to read or write anything of owner B: customers, deliveries, bills, dues, offers, history
+Then    it is refused, even when both vendors serve the same flat.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (isOwner); tests/rules/firestore.test.ts "owner reads and writes only their own business"
+
+AC-19-007  Every record carries its business
+Role:   Owner
+Screen: none (security rule)
+Given   an owner saves a record in their business
+When    the record names no business, or another business
+Then    it is refused. An existing record can never be moved to another business.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (inBusiness); tests/rules/firestore.test.ts "every record must carry its own businessId"
+
+AC-19-008  Creating a business
+Role:   Any signed-in person
+Screen: none (security rule)
+Given   a signed-in person sets up a new business
+When    the business is saved
+Then    it is accepted only if they are its owner and their own owner membership is saved in the same step.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (businesses create); tests/rules/firestore.test.ts "creating a business needs the owner
+        member doc in the same batch"
+
+AC-19-009  Ownership cannot be moved
+Role:   Owner
+Screen: none (security rule)
+Given   a business exists
+When    anyone tries to change its owner, its id or its sample-data mark
+Then    it is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (businesses update); tests/rules/firestore.test.ts "ownership cannot be transferred from the
+        client"
+
+AC-19-010  A real business cannot be deleted
+Role:   Owner
+Screen: none (security rule)
+Given   an owner has a real (not sample) business
+When    they try to delete it from a client
+Then    it is refused. Only a business created as sample data can be deleted, and only by its own owner, with
+        everything under it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (isDemo); tests/rules/firestore.test.ts "deletes a sample business, including rates and
+        ledger, but never a real one"
+
+AC-19-011  A shared customer stays separate per vendor
+Role:   Owner, Customer
+Screen: none (security rule)
+Given   one customer is linked to vendor A and vendor B
+When    either vendor looks at that customer
+Then    each vendor sees only its own records. The customer sees their own records from both, but the records stay
+        separate.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (collection-group reads); tests/rules/firestore.test.ts "no vendor sees what another vendor
+        holds about the shared customer"
+
+--- What the owner may do ---
+
+AC-19-012  Owner reads the whole business
+Role:   Owner
+Screen: none (security rule)
+Given   an owner has a business
+When    they read anything in it
+Then    it is allowed, at every level.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (businesses/{document=**}); tests/rules/firestore.test.ts "owner reads and writes only their
+        own business"
+
+AC-19-013  Owner manages everyday lists
+Role:   Owner
+Screen: none (security rule)
+Given   an owner is signed in
+When    they add, change or delete items, societies, customers, plans, order changes, pauses, holidays or daily
+        summaries
+Then    it is allowed in their own business only.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (ownerManaged); tests/rules/firestore.test.ts "owner writes dailySummaries; staff and
+        customers cannot"
+
+AC-19-014  Customer source and created date are fixed
+Role:   Owner
+Screen: none (security rule)
+Given   a customer already exists
+When    an import or any whole-record save tries to change when or how the customer was created
+Then    it is refused, so an import can never overwrite an existing customer. Normal edits still work.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (customerKeysKept); tests/rules/firestore.test.ts "a second import of the same row (another
+        device or tab) cannot overwrite the customer or its due"
+
+AC-19-015  Purchase costs are private
+Role:   Owner
+Screen: none (security rule)
+Given   an owner saves a purchase cost for an item
+When    the cost is checked
+Then    - the amount must be a whole number of paise from 1 to 100,000,000 (Rs 10,00,000)
+        - it is per unit or per pack
+        - only the owner can read it; helpers, customers and other vendors never can
+Status: BUILT, rules test written but never run
+Source: firestore.rules (itemCosts); tests/rules/firestore.test.ts "purchase costs: owner only, checked shape, never
+        staff, customers or other vendors"
+
+AC-19-016  Rates are never edited
+Role:   Owner
+Screen: none (security rule)
+Given   a rate is saved with a start date
+When    the owner changes the price
+Then    a new rate record is added. Editing or deleting an old rate is refused, so old bills keep old prices.
+        Amounts are whole paise, 0 or more; day rates list weekdays 1 to 7 only.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (rates); tests/rules/firestore.test.ts "rates keep their history; day-specific rates are
+        lists of ISO weekdays"
+
+AC-19-017  A second day sheet never wipes marks
+Role:   Owner
+Screen: none (security rule)
+Given   today's deliveries exist and some are marked
+When    another device builds the same day again, even offline
+Then    that save is refused and the marks stay. The date, customer and build time of a delivery never change, and
+        deliveries cannot be deleted.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (deliveries); tests/rules/firestore.test.ts "a second sheet build never overwrites a doc;
+        normal marks still work"
+
+--- What helpers may and may not do ---
+
+AC-19-018  Helpers see only their own societies
+Role:   Helper
+Screen: none (security rule)
+Given   a helper is active and has assigned societies
+When    they read deliveries
+Then    only deliveries in those societies are readable.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (deliveries read); tests/rules/firestore.test.ts "reads deliveries in assigned areas only"
+
+AC-19-019  Helpers never see money or customers
+Role:   Helper
+Screen: none (security rule)
+Given   a helper is active
+When    they try to read customers, rates, costs, dues, bills, payments, join requests, summaries, offers or change
+        history
+Then    it is refused. They can read only their route's deliveries, item names, the society list and the vendor's
+        public profile.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (members, items, areas); tests/rules/firestore.test.ts "never sees customers, money, rates
+        or costs"
+
+AC-19-020  Helpers change only the delivery status
+Role:   Helper
+Screen: none (security rule)
+Given   a delivery is on the helper's route
+When    they mark it
+Then    only status, reason, note, who and when may change. Status can be delivered, not delivered or pending.
+        Quantities, items and prices cannot change.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (deliveries update); tests/rules/firestore.test.ts "marks delivered or not delivered, status
+        fields only"
+
+AC-19-021  Helpers mark only the delivery's own day
+Role:   Helper
+Screen: none (security rule)
+Given   a delivery is for 21 December
+When    the helper marks it with a time on any other India date
+Then    it is refused.
+        Example: a mark made at 6:40 AM on 21 December is accepted; one made on 22 December is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (deliveries sameIstDay); tests/rules/firestore.test.ts "marks only the delivery's own day"
+
+AC-19-022  Late offline marks
+Role:   Helper
+Screen: none (security rule)
+Given   a helper marked a delivery without network
+When    the phone sends it later
+Then    it is accepted if the mark is less than 3 days old. A time more than 10 minutes in the future is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (deliveries notFuture); tests/rules/firestore.test.ts "records who and when, and offline
+        marks may arrive late but not from the future"
+
+AC-19-023  Helpers undo only their own marks
+Role:   Helper
+Screen: none (security rule)
+Given   a delivery was marked by the owner or another helper
+When    the helper tries to change it
+Then    it is refused. They can change a pending delivery or one they marked themselves.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (deliveries update); tests/rules/firestore.test.ts "undoes only their own marks"
+
+AC-19-024  Not delivered reasons are a fixed list
+Role:   Owner, Helper
+Screen: none (security rule)
+Given   a delivery is marked not delivered
+When    the reason is saved
+Then    it must be Door locked, Customer said no, Out of stock or Other. A note can be at most 300 characters.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (deliveries markOk); tests/rules/firestore.test.ts "marks delivered or not delivered, status
+        fields only"
+
+AC-19-025  Route takeover stops the helper for that day
+Role:   Helper, Owner
+Screen: none (security rule)
+Given   the owner took over the helper's route for today
+When    the helper tries to mark a delivery of today
+Then    it is refused. Other days are not affected. When the owner gives the route back, the helper can mark again.
+        The helper cannot lift the takeover.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (deliveries takeoverDate); tests/rules/firestore.test.ts "route takeover: the helper is
+        stopped for that day only; the owner marks; giving back restores"
+
+AC-19-026  A removed helper loses access
+Role:   Helper
+Screen: none (security rule)
+Given   the owner removed the helper or made them inactive
+When    the helper opens the app or marks something
+Then    it is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (isStaff); tests/rules/firestore.test.ts "removed staff lose access"
+
+AC-19-027  Helpers cannot promote themselves
+Role:   Helper
+Screen: none (security rule)
+Given   a helper is active
+When    they try to change their own societies, role or status
+Then    it is refused. Only the owner can, and the owner can never turn a helper into an owner.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (members); tests/rules/firestore.test.ts "cannot change their own areas or role"
+
+--- What customers may and may not do ---
+
+AC-19-028  Customers see only their own records
+Role:   Customer
+Screen: none (security rule)
+Given   a customer is linked to a vendor
+When    they read deliveries, plans, changes, pauses, dues, bills, payment claims, complaints or one-time orders
+Then    only records that belong to them are readable. A search that is not limited to themselves is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (ownRecord); tests/rules/firestore.test.ts "reads own deliveries, ledger, bills and claims;
+        nobody else's"
+
+AC-19-029  What a linked customer can see of the vendor
+Role:   Customer
+Screen: none (security rule)
+Given   a customer is linked to a vendor
+When    they read vendor information
+Then    they can read the public profile, items, current rates, holidays and started offers. They can never read the
+        full business record or purchase costs. A person who is not linked reads none of it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (isLinked); tests/rules/firestore.test.ts "reads vendor public info, items and rates only
+        when linked; never costs or the business doc"
+
+AC-19-030  Customers cannot write deliveries or money
+Role:   Customer
+Screen: none (security rule)
+Given   a customer is linked
+When    they try to write a delivery, a bill, a ledger entry or a payment decision
+Then    it is refused, even for their own payment claim.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (ledger, deliveries); tests/rules/firestore.test.ts "customers never write the ledger, not
+        even for their own claim"
+
+AC-19-031  The cutoff is checked by the server
+Role:   Customer
+Screen: none (security rule)
+Given   the vendor's cutoff is 9:00 PM the night before (the default)
+When    the customer changes the order for 22 December
+Then    it is accepted before 9:00 PM India time on 21 December and refused from 9:00 PM on. The phone's own clock
+        does not matter.
+        The same check covers skips, going back to the regular order, pauses, plan changes and one-time orders.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (cutoffOpen); tests/rules/firestore.test.ts "accepts a change for a day whose cutoff is
+        still ahead, rejects one whose cutoff has passed"
+
+AC-19-032  Same-day cutoff
+Role:   Customer
+Screen: none (security rule)
+Given   the vendor chose a same-day cutoff, for example 5:00 AM
+When    the customer changes today's order
+Then    it is accepted before 5:00 AM today and refused from 5:00 AM on.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (cutoffOpen); tests/rules/firestore.test.ts "same-day cutoffs close on the day itself"
+
+AC-19-033  Order change limits
+Role:   Customer
+Screen: none (security rule)
+Given   a customer changes one day's order
+When    it is saved
+Then    it must be their own record, one per day, with at most 10 lines. The quantity on each line is limited by the
+        app only, not by the rules.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (orderChanges); tests/rules/firestore.test.ts "only the linked customer, for their own
+        record, with the right id and keys"
+
+AC-19-034  Pause limits
+Role:   Customer
+Screen: none (security rule)
+Given   a customer pauses deliveries
+When    the pause is saved
+Then    - the end date is on or after the start date
+        - it covers at most 90 days, first and last day included
+        - the cutoff of the first day has not passed
+        - it can be cancelled only before the first day's cutoff
+Status: BUILT, rules test written but never run
+Source: firestore.rules (pauses); tests/rules/firestore.test.ts "pauses: 90 days at most (from and to included),
+        cancelled only before they start"
+
+AC-19-035  Plan change limits
+Role:   Customer
+Screen: none (security rule)
+Given   a customer changes their regular plan from a date
+When    it is saved
+Then    it needs 1 to 10 items and a start date still before its cutoff. The customer can take it back before it
+        starts.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (plans); tests/rules/firestore.test.ts "a customer starts a new plan on an open day, not on
+        a closed one, and can take it back before it starts"
+
+AC-19-036  One-time order limits
+Role:   Customer
+Screen: none (security rule)
+Given   a customer orders an item for one day
+When    it is saved
+Then    it needs 1 to 20 packs and a day still before its cutoff. Ordering the same item and pack for the same day
+        again changes the same order; it never makes a second one.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (oneTimeOrders); tests/rules/firestore.test.ts "one-time orders: own record, deterministic
+        id, 1-20 packs, before the cutoff"
+
+AC-19-037  Holidays
+Role:   Customer, Owner
+Screen: none (security rule)
+Given   an owner adds a holiday
+When    a linked customer opens their calendar
+Then    they can read it. They cannot change it, and other vendors cannot read it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (holidays); tests/rules/firestore.test.ts "holidays: the owner manages them, a linked
+        customer reads them, other vendors cannot"
+
+AC-19-038  Notifications are private
+Role:   Customer
+Screen: none (security rule)
+Given   a notification record is addressed to a person
+When    anyone reads it
+Then    only that person (and that vendor's owner) can. The person may change only its read mark. No client can
+        create one.
+Status: BUILT, no rules test found
+Source: firestore.rules (notifications)
+
+--- Joining ---
+
+AC-19-039  Looking up a code
+Role:   Any signed-in person
+Screen: none (security rule)
+Given   a person has a 6-digit join code
+When    they enter it
+Then    they can look up that exact code. Nobody can list all codes. There is NO limit on how many codes a person
+        may try (open launch decision, LATER item 3).
+Status: BUILT, rules test written but never run
+Source: firestore.rules (joinCodes); tests/rules/firestore.test.ts "any signed-in user can get a code by exact id,
+        nobody can list"
+
+AC-19-040  Creating and changing codes
+Role:   Owner
+Screen: none (security rule)
+Given   an owner needs a join code
+When    the code is saved
+Then    it must be exactly 6 digits, for their own business, for a customer or a helper. Another owner cannot take
+        over or change it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (joinCodes); tests/rules/firestore.test.ts "only the owner creates codes for their business"
+
+AC-19-041  A join request needs a good code
+Role:   Any signed-in person
+Screen: none (security rule)
+Given   a person asks to join
+When    the request is saved
+Then    the code must be active, not expired, for that business and of the right kind. The name must be 2 to 80
+        characters. An owner cannot ask to join their own business.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (joinRequests); tests/rules/firestore.test.ts "rejects bad codes, wrong kinds, other
+        businesses and forged fields"
+
+AC-19-042  Only the owner approves, once
+Role:   Owner, Requester
+Screen: none (security rule)
+Given   a request is waiting
+When    someone decides it
+Then    only that vendor's owner can approve or reject it, one time. The person asking cannot edit or approve it.
+        They can withdraw it unless it is approved.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (joinRequests); tests/rules/firestore.test.ts "a join requester cannot approve, edit or re-
+        point their request; the owner decides once; an approved one stays"
+
+AC-19-043  A link needs an approved request
+Role:   Customer, Owner
+Screen: none (security rule)
+Given   a customer wants access to a vendor
+When    the link between them is made
+Then    only the vendor's owner can make it, in the same step that approves that person's request. Nobody can link
+        themselves. A link cannot be changed or removed later.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (links); tests/rules/firestore.test.ts "a link needs an approved request for that user,
+        customer and business"
+
+AC-19-044  Helper membership needs approval
+Role:   Helper, Owner
+Screen: none (security rule)
+Given   a person used a helper invite
+When    they become a helper
+Then    it happens only in the step where the owner approves a helper request. An approved customer request cannot
+        make a helper.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (members create); tests/rules/firestore.test.ts "owner approves staff: request + member doc
+        in one batch, never without approval"
+
+AC-19-045  Own profile only
+Role:   Any signed-in person
+Screen: none (security rule)
+Given   a person has a profile
+When    anyone reads or changes it
+Then    only that person can. They cannot mark their own phone as verified and cannot delete the profile.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (users); tests/rules/firestore.test.ts "users edit their own profile but cannot mark their
+        phone verified"
+
+--- Money safety ---
+
+AC-19-046  Ledger entries are permanent
+Role:   Owner
+Screen: none (security rule)
+Given   a bill, payment, previous due or correction is saved
+When    anyone tries to edit or delete it
+Then    it is refused. A mistake is fixed with a new entry. The only later change allowed is marking, once, which
+        app user the customer is.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (ledger); tests/rules/firestore.test.ts "owner creates ledger entries but never edits or
+        deletes them"
+
+AC-19-047  Signs and amounts are checked
+Role:   Owner
+Screen: none (security rule)
+Given   an entry is saved
+When    the rules check it
+Then    - the amount is in whole paise and never zero
+        - a payment is negative
+        - a bill or previous due is positive
+        - the month is "before" or a real month
+        - a note is at most 300 characters
+        Example: a Rs 500 payment is saved as -50000.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (ledger entryOk); tests/rules/firestore.test.ts "checks sign, period and amount of every
+        entry"
+
+AC-19-048  One bill per customer per month
+Role:   Owner
+Screen: none (security rule)
+Given   a month is closed
+When    the bill is saved
+Then    the bill and its ledger entry are saved together with the same amount. A second bill for the same customer
+        and month is refused, even from another device.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (bills); tests/rules/firestore.test.ts "month close writes a bill doc and its ledger entry
+        together, once"
+
+AC-19-049  A saved bill does not change
+Role:   Owner
+Screen: none (security rule)
+Given   a bill exists
+When    the owner sends it
+Then    only the "sent" time can be recorded afterwards. Bills cannot be deleted.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (bills update); tests/rules/firestore.test.ts "bills: the owner records only sentAt
+        afterwards"
+
+AC-19-050  Payment claims are checked
+Role:   Customer
+Screen: none (security rule)
+Given   a customer says they paid
+When    the claim is saved
+Then    - it is their own record
+        - the amount is above 0 and at most Rs 10,00,000
+        - the UTR, if given, is 6 to 35 capital letters or digits
+        - the same payment sent twice is one claim
+Status: BUILT, rules test written but never run
+Source: firestore.rules (paymentClaims); tests/rules/firestore.test.ts "claims a payment only for their own customer
+        record, with a deterministic id"
+
+AC-19-051  Confirming a claim moves money once
+Role:   Owner
+Screen: none (security rule)
+Given   a claim is waiting
+When    the owner confirms it
+Then    the decision and one ledger payment for the same confirmed amount are saved together. It cannot be confirmed
+        twice, even from two devices.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (paymentClaims confirm); tests/rules/firestore.test.ts "owner confirms a claim with its
+        ledger entry in one batch, once"
+
+AC-19-052  Rejecting a claim moves no money
+Role:   Owner, Customer
+Screen: none (security rule)
+Given   a claim is waiting
+When    the owner rejects it
+Then    no money entry is made. The customer may send the same claim again. A waiting or confirmed claim cannot be
+        sent again.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (paymentClaims reject); tests/rules/firestore.test.ts "owner rejects without touching money;
+        the customer may re-send a rejected claim"
+
+AC-19-053  Money that is not paired is refused
+Role:   Owner
+Screen: none (security rule)
+Given   an entry says it comes from a claim or a complaint
+When    that claim or complaint is not decided in the same step for the same amount
+Then    the entry is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (ledger claimEntryOk, creditEntryOk); tests/rules/firestore.test.ts "the owner cannot write
+        money that is not paired: a claim payment or a complaint credit on its own"
+
+--- Not received complaints ---
+
+AC-19-054  Sending a complaint
+Role:   Customer
+Screen: none (security rule)
+Given   a delivery record exists for the day
+When    the customer reports a problem
+Then    - one per day, for their own record
+        - the day has started and is not more than 31 days old
+        - the reason is Not delivered, Less quantity, Wrong item or Other
+        - a note is at most 200 characters
+Status: BUILT, rules test written but never run
+Source: firestore.rules (complaints); tests/rules/firestore.test.ts "a customer sends one per delivery day for their
+        own record, never for another day or the future"
+
+AC-19-055  Crediting a day once
+Role:   Owner
+Screen: none (security rule)
+Given   a complaint is open and the day is marked delivered
+When    the owner credits it
+Then    the complaint, the credit entry and a lock on the delivery are saved together for the same amount. The day
+        can never be credited again.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (complaints update); tests/rules/firestore.test.ts "the owner credits the day once:
+        complaint, ledger entry credit_{id} and amounts agree in one batch"
+
+AC-19-056  A day that was not billed cannot be credited
+Role:   Owner
+Screen: none (security rule)
+Given   the day is marked not delivered
+When    the owner tries to credit it
+Then    it is refused, because the customer was never charged for it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (complaints update); tests/rules/firestore.test.ts "a day that is not billed (not delivered)
+        cannot be credited"
+
+AC-19-057  A credited day is frozen
+Role:   Owner, Helper
+Screen: none (security rule)
+Given   a day was credited
+When    the owner or a helper tries to change its status, quantities or extras
+Then    it is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (creditFrozen); tests/rules/firestore.test.ts "cannot change a day the owner credited from a
+        Not received complaint"
+
+AC-19-058  Closing without credit
+Role:   Owner
+Screen: none (security rule)
+Given   a complaint is open
+When    the owner closes it without credit
+Then    it is closed with no money entry. Other vendors cannot touch it, and nobody can delete it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (complaints update); tests/rules/firestore.test.ts "the owner can close a complaint without
+        money; another vendor cannot touch it"
+
+--- Offers and history ---
+
+AC-19-059  Offer fields are checked
+Role:   Owner
+Screen: none (security rule)
+Given   an owner saves an offer
+When    the rules check it
+Then    - title 1 to 80 characters
+        - message up to 500, offer text up to 80
+        - one of 4 colours and 5 icons
+        - audience is all, societies or selected customers (at most 200)
+Status: BUILT, rules test written but never run
+Source: firestore.rules (offers); tests/rules/firestore.test.ts "only the owner writes offers, with valid fields and
+        only in their own business"
+
+AC-19-060  Scheduled offers stay hidden
+Role:   Customer
+Screen: none (security rule)
+Given   an offer starts tomorrow
+When    a linked customer tries to read it today, even with the phone's date changed
+Then    it is refused until the start time by the server's clock.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (offers read); tests/rules/firestore.test.ts "a linked customer reads started offers only;
+        scheduled ones stay hidden until startsAt"
+
+AC-19-061  The offer audience is not a security limit
+Role:   Customer
+Screen: none (security rule)
+Given   an offer is meant for one society
+When    a customer of the same vendor in another society uses the normal app
+Then    they do not see it, because the app hides it. The rules alone would let a linked customer of that vendor
+        read it, so an offer must not hold private data.
+Status: BUILT, not tested with a real account
+Source: firestore.rules (offers read); docs/LATER.md item 37
+
+AC-19-062  Seen and ordered are counted once
+Role:   Customer
+Screen: none (security rule)
+Given   a customer opens an offer
+When    the view is saved
+Then    there is one record per customer per offer. "Ordered" can change from no to yes once, never back.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (offers views); tests/rules/firestore.test.ts "views: one per customer per offer for
+        themselves; ordered flips once; the owner reads and counts"
+
+AC-19-063  Change history cannot be forged
+Role:   Owner, Helper
+Screen: none (security rule)
+Given   a delivery is marked
+When    the history record is saved
+Then    it carries the real person and time. A helper can record only their own marks on their own route. Nobody can
+        edit or delete it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (deliveryLog); tests/rules/firestore.test.ts "history cannot be forged, edited or deleted"
+
+AC-19-064  Only the owner reads the history
+Role:   Owner
+Screen: none (security rule)
+Given   history exists
+When    a helper, a customer or another vendor tries to read it
+Then    it is refused, even for the helper's own records.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (deliveryLog); tests/rules/firestore.test.ts "only the owner reads the history: not staff
+        (their own or anyone's), not customers, not another vendor"
+
+AC-19-065  Internal counters are closed
+Role:   Any
+Screen: none (security rule)
+Given   the app has a store for rate-limit counters
+When    any client tries to read or write it
+Then    it is refused.
+Status: BUILT, no rules test found
+Source: firestore.rules (rateLimits)
+
+--- File storage (not in use today) ---
+
+AC-19-066  Backups folder
+Role:   Owner
+Screen: none (security rule)
+Given   Cloud Storage is turned on one day
+When    someone opens the backups folder
+Then    only that vendor's owner can read it, and no client can write it. Today backups go to the owner's own Google
+        Drive.
+Status: BUILT, rules test written but never run (Storage is not turned on)
+Source: storage.rules (backups); tests/rules/storage.test.ts "backups are owner-read only and never client-written"
+
+AC-19-067  Offer images folder
+Role:   Owner, Helper, Customer
+Screen: none (security rule)
+Given   Cloud Storage is turned on one day
+When    an image is uploaded or opened
+Then    only the owner can upload, images only, under 2 MB. That vendor's members and linked customers can view.
+        Everything else is refused.
+Status: BUILT, rules test written but never run (Storage is not turned on)
+Source: storage.rules (public); tests/rules/storage.test.ts "offer images: owner writes images, linked customers
+        read"
+
+AC-19-068  Unverified accounts and files
+Role:   Any
+Screen: none (security rule)
+Given   a person has not verified their email
+When    they try to open or upload a file
+Then    it is refused.
+Status: BUILT, rules test written but never run (Storage is not turned on)
+Source: storage.rules (signedIn); tests/rules/storage.test.ts "an unverified email + password account reads and
+        writes nothing"

@@ -1,0 +1,385 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 20: Speed and the free plan
+Covers: Measured loading speed, what loads when, offline caching, and Firestore use limits. Each number says if it was
+        measured or estimated.
+Code read: docs/PERFORMANCE.md, docs/FREE_PLAN_BUDGET.md, shared/src/budget.ts, shared/src/budget.test.ts,
+        app/vite.config.ts, app/src/sw.ts, app/src/lib/pwa.ts, stale-chunk.ts, stale-chunk.test.ts, firebase.ts,
+        firebase-app.ts, auth.tsx, auth-hint.ts, app/src/routes.tsx, firebase.json
+============================================================
+
+--- Measured speed (Lighthouse, mid-range phone emulation, median of 3) ---
+
+AC-20-001  Target on typical 4G
+Role:   Visitor
+Screen: /welcome, /pay, /
+Given   a mid-range phone on typical 4G (60 ms, 9 Mbps)
+When    a public first screen opens
+Then    Largest paint is under 2 s: Welcome 0.99 s, pay link 1.15 s, / 1.39 s. Score 100 for all three.
+Status: BUILT, not tested with a real account (MEASURED 2026-12-22, local build, not the live site)
+Source: docs/PERFORMANCE.md
+
+AC-20-002  Slow 4G is above target
+Role:   Visitor
+Screen: /welcome, /pay, /
+Given   a slow 4G profile (150 ms, 1.6 Mbps)
+When    the screen opens
+Then    Largest paint: Welcome 3.31 s (score 88), pay link 3.93 s (82), / 4.16 s (77). The 2 s target is not met here.
+Status: PARTLY BUILT (MEASURED 2026-12-22, local build, not the live site)
+Source: docs/PERFORMANCE.md
+
+AC-20-003  Before and after
+Role:   Visitor
+Screen: /welcome, /pay, /
+Given   the speed work was done
+When    numbers are compared
+Then    Welcome on slow 4G went from 5.17 s and 742 KB to 3.31 s and 426 KB; pay link from 651 KB to 479 KB; / from
+        548 KB to 373 KB.
+Status: BUILT, not tested with a real account (MEASURED 2026-12-22, local build, not the live site)
+Source: docs/PERFORMANCE.md
+
+AC-20-004  Layout does not jump
+Role:   Visitor
+Screen: /welcome, /pay, /
+Given   a public screen loads
+When    it paints
+Then    Layout shift is 0.001 to 0.002 and blocking time 0 to 3 ms.
+Status: BUILT, not tested with a real account (MEASURED 2026-12-22, local build, not the live site)
+Source: docs/PERFORMANCE.md
+
+AC-20-005  Signed-in screens are not timed
+Role:   Owner
+Screen: /o/:bid/today
+Given   the owner opens Today
+When    speed is judged
+Then    Lighthouse could not sign in, so there is no timing. Code size for Today: 542 KB before, 561 KB after (gzip).
+        No real phone test yet.
+Status: PARTLY BUILT (size measured, time not measured)
+Source: docs/PERFORMANCE.md
+
+--- Code size and loading on demand ---
+
+AC-20-006  Bundle sizes
+Role:   Everyone
+Screen: all screens
+Given   the app is built
+When    gzip sizes are read
+Then    Entry 24 KB, React and router 117 KB, sign-in 47 KB, database 174 KB, English screen text 33 KB, CSS 10.7 KB,
+        Excel 159 KB.
+Status: BUILT, not tested with a real account (MEASURED 2026-12-22, local build, not the live site)
+Source: docs/PERFORMANCE.md; app/vite.config.ts
+
+AC-20-007  Database code only when signed in
+Role:   Everyone
+Screen: all screens
+Given   I am signed out
+When    I open Welcome or the pay link
+Then    The Firestore code is not downloaded.
+Status: BUILT, not tested with a real account
+Source: docs/PERFORMANCE.md; app/src/lib/auth.tsx; firebase.ts
+
+AC-20-008  Sign-in code after first paint
+Role:   Everyone
+Screen: all screens
+Given   this device was not signed in last time
+When    /, /welcome or /pay opens
+Then    Sign-in code starts after the first paint. On a device signed in before, it starts at once.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/auth.tsx; auth-hint.ts
+
+AC-20-009  Screens load one by one
+Role:   Everyone
+Screen: all screens
+Given   I open a screen
+When    its code is needed
+Then    Each screen is its own download, with the English text fetched alongside.
+Status: BUILT, not tested with a real account
+Source: app/src/routes.tsx
+
+AC-20-010  Excel code only when used
+Role:   Everyone
+Screen: all screens
+Given   I never import, export or back up
+When    I use the app
+Then    The Excel code is not downloaded.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/import-file.ts; settings/export-data.ts; backup/files.ts
+
+AC-20-011  Hindi and Marathi only when used
+Role:   Everyone
+Screen: all screens
+Given   I use English
+When    I use the app
+Then    Hindi and Marathi text and fonts are not downloaded.
+Status: BUILT, not tested with a real account
+Source: app/src/i18n/index.ts; app/src/sw.ts
+
+--- Offline and updates ---
+
+AC-20-012  Works offline after install
+Role:   Everyone
+Screen: all screens
+Given   the app was opened once online and finished installing
+When    I open Today, the helper route or the customer app offline
+Then    The screens open (about 0.9 MB is stored in the background once).
+Status: BUILT, not tested with a real account
+Source: app/src/sw.ts; docs/PERFORMANCE.md
+
+AC-20-013  Data works offline
+Role:   Everyone
+Screen: all screens
+Given   I was online before
+When    I open data screens offline
+Then    Cached records show and changes are queued on the device, also across several tabs.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/firebase.ts
+
+AC-20-014  Some features are not stored ahead
+Role:   Everyone
+Screen: all screens
+Given   I never used Excel or Hindi
+When    I try them offline
+Then    They cannot load. Once used online, they are kept.
+Status: PARTLY BUILT (by design)
+Source: app/src/sw.ts
+
+AC-20-015  Run-time cache limits
+Role:   Everyone
+Screen: all screens
+Given   many releases pass
+When    files pile up
+Then    At most 80 language and font files and 40 other files are kept.
+Status: BUILT, not tested with a real account
+Source: app/src/sw.ts
+
+AC-20-016  New version message
+Role:   Everyone
+Screen: all screens
+Given   a new release is ready
+When    the app notices
+Then    "A new version is ready" stays with a "Reload" button. Nothing reloads until I tap.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/pwa.ts
+
+AC-20-017  Old tab after an update
+Role:   Everyone
+Screen: all screens
+Given   an old tab asks for a screen file that no longer exists
+When    the load fails
+Then    The page reloads once into the new version. Saved offline marks are kept.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/stale-chunk.ts; app/src/routes.tsx
+
+AC-20-018  No reload loop
+Role:   Everyone
+Screen: all screens
+Given   the device is offline, or it reloaded under 30 seconds ago
+When    a screen file fails
+Then    It does not reload.
+Status: BUILT, unit tested
+Source: app/src/lib/stale-chunk.ts; stale-chunk.test.ts
+
+AC-20-019  Server cache headers
+Role:   Everyone
+Screen: all screens
+Given   the app is hosted
+When    files are served
+Then    sw.js, index.html and the manifest are never cached long; /assets files are cached for one year.
+Status: DOCUMENTED, not done yet (nothing deployed)
+Source: firebase.json
+
+--- Free plan limits ---
+
+AC-20-020  Daily limits shared by everyone
+Role:   All users of the project
+Screen: none (limits)
+Given   the project is on the free Spark plan
+When    use is counted
+Then    50,000 reads, 20,000 writes and 20,000 deletes a day, 1 GiB stored, for all vendors together. Cloud Storage
+        and Functions are not available.
+Status: BUILT, not tested with a real account (Google's published limits as checked 2026-12-21)
+Source: docs/FREE_PLAN_BUDGET.md
+
+AC-20-021  Reset time
+Role:   All users of the project
+Screen: none (limits)
+Given   a limit is used up
+When    the day resets
+Then    About 13:30 IST in winter or 12:30 IST in summer. Until then syncing stops; offline work continues.
+Status: BUILT, not tested with a real account (from Google's documents, not tested)
+Source: docs/FREE_PLAN_BUDGET.md
+
+AC-20-022  One vendor a day
+Role:   All users of the project
+Screen: none (limits)
+Given   a vendor has 200 customers
+When    a normal day passes
+Then    About 7,250 to 8,550 reads and 670 writes without backup; a daily backup adds about 2,100 reads.
+Status: BUILT, not tested with a real account (ESTIMATE, not measured)
+Source: docs/FREE_PLAN_BUDGET.md
+
+AC-20-023  Month close day
+Role:   All users of the project
+Screen: none (limits)
+Given   the vendor closes a month
+When    that day passes
+Then    About 16,350 to 17,650 reads and 1,270 writes.
+Status: BUILT, not tested with a real account (ESTIMATE, not measured)
+Source: docs/FREE_PLAN_BUDGET.md
+
+AC-20-024  How many vendors fit
+Role:   All users of the project
+Screen: none (limits)
+Given   vendors have 200 customers each
+When    daily use is added up
+Then    - Up to 3 vendors are comfortable (about 28,000 to 32,000 reads a day with daily backups).
+        - 4 fit if month closes are spread over days.
+        - 5 are at the 50,000 limit (about 46,750 to 53,250).
+Status: BUILT, not tested with a real account (ESTIMATE, not measured)
+Source: docs/FREE_PLAN_BUDGET.md
+
+AC-20-025  Writes are safe
+Role:   All users of the project
+Screen: none (limits)
+Given   5 vendors
+When    a day passes
+Then    About 3,350 writes, under 20 percent of the limit.
+Status: BUILT, not tested with a real account (ESTIMATE, not measured)
+Source: docs/FREE_PLAN_BUDGET.md
+
+AC-20-026  Storage fills up
+Role:   All users of the project
+Screen: none (limits)
+Given   5 vendors keep all data
+When    months pass
+Then    About 0.65 to 0.9 GiB a year; the 1 GiB limit in about 13 to 18 months. There is no archive or pruning yet.
+Status: PARTLY BUILT (ESTIMATE, not measured)
+Source: docs/FREE_PLAN_BUDGET.md
+
+AC-20-027  Hosting transfer
+Role:   All users of the project
+Screen: none (limits)
+Given   new devices visit
+When    files are sent
+Then    About 1 MB per new device (about 300 new devices a day fit 360 MB); a release costs about 0.1 to 0.3 MB per
+        device.
+Status: BUILT, not tested with a real account (ESTIMATE, not measured)
+Source: docs/FREE_PLAN_BUDGET.md
+
+AC-20-028  What to watch
+Role:   Owner of the Firebase project
+Screen: none (limits)
+Given   the project runs
+When    usage is checked
+Then    Act at about 35,000 reads a day or 0.7 GiB stored (Firebase console > Firestore > Usage).
+Status: DOCUMENTED, not done yet
+Source: docs/FREE_PLAN_BUDGET.md
+
+--- Guardrails in the app ---
+
+AC-20-029  Lookups in groups of 30
+Role:   Everyone
+Screen: all data screens
+Given   many ids must be looked up
+When    the query is built
+Then    They are split into groups of at most 30.
+Status: BUILT, unit tested
+Source: shared/src/budget.ts; shared/src/budget.test.ts
+
+AC-20-030  Short-term memory cache
+Role:   Everyone
+Screen: all data screens
+Given   I switch tabs and come back
+When    the same data is needed
+Then    It is not read again within its time limit; a write that changes it drops it; a failed load is not kept.
+Status: BUILT, unit tested
+Source: shared/src/budget.ts; shared/src/budget.test.ts
+
+AC-20-031  Cache times
+Role:   Owner
+Screen: all data screens
+Given   lists are reopened
+When    time passes
+Then    Customer list 2 minutes, rates and names 10, dashboard 10, export names 5.
+Status: BUILT, not tested with a real account (not tested with a real account)
+Source: docs/FREE_PLAN_BUDGET.md; shared/src/budget.ts
+
+AC-20-032  Pages of 50
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a long customer list is opened
+When    it loads
+Then    50 at a time, with dues and plans only for those shown.
+Status: BUILT, not tested with a real account
+Source: docs/FREE_PLAN_BUDGET.md; shared/src/budget.ts
+
+AC-20-033  Live updates only on what is shown
+Role:   Everyone
+Screen: all data screens
+Given   I move between screens
+When    listeners run
+Then    Live listeners are only on visible data (the day, my areas, my own records).
+Status: BUILT, not tested with a real account
+Source: docs/FREE_PLAN_BUDGET.md; shared/src/budget.ts
+
+AC-20-034  Dues are not recounted from history
+Role:   Owner
+Screen: customers, billing, dashboard
+Given   lists and dashboard show dues
+When    they load
+Then    They use the stored dues total per customer; the ledger stays the truth.
+Status: BUILT, not tested with a real account
+Source: docs/FREE_PLAN_BUDGET.md; shared/src/budget.ts
+
+AC-20-035  Tomorrow's sheet once a day
+Role:   Owner
+Screen: /o/:bid/today
+Given   the owner opens the app often after the cutoff
+When    the sheet is prepared
+Then    It is built once a day per device, and again after a customer or plan change.
+Status: BUILT, not tested with a real account
+Source: docs/FREE_PLAN_BUDGET.md; shared/src/budget.ts
+
+AC-20-036  Daily summary written rarely
+Role:   Owner
+Screen: /o/:bid/today
+Given   marks are made
+When    time passes
+Then    The summary is saved 30 seconds after changes stop, and skipped if nothing changed.
+Status: BUILT, not tested with a real account
+Source: docs/FREE_PLAN_BUDGET.md; shared/src/budget.ts
+
+AC-20-037  Import cap
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a big file
+When    it is imported
+Then    200 customers per run, at most 4 writes each (800 writes).
+Status: BUILT, unit tested
+Source: shared/src/importer.ts; importer.test.ts
+
+AC-20-038  Export cap
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   a big export
+When    it is asked
+Then    Refused over 10,000 documents or 93 days of deliveries; an estimate is shown first.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/export-data.ts
+
+AC-20-039  Backup and restore caps
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   backup or restore runs
+When    limits apply
+Then    No automatic full backup over 5,000 reads; restore writes at most 15,000 a day.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/run.ts; shared/src/backup.ts
+
+AC-20-040  No file uploads
+Role:   Everyone
+Screen: all screens
+Given   offers or profiles are made
+When    they are saved
+Then    No images are uploaded; Cloud Storage is not used.
+Status: BUILT, not tested with a real account
+Source: docs/FREE_PLAN_BUDGET.md; shared/src/budget.ts

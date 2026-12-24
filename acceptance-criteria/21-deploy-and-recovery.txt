@@ -1,0 +1,417 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 21: Tests in CI, deploy and recovery
+Covers: Rules tests, manual production deploy, production setup, pasting rules and indexes, rollback, recovery and
+        secret files. Nothing has been deployed yet.
+Code read: .github/workflows/rules-tests.yml, .github/workflows/deploy.yml, firebase.json, .firebaserc, .gitignore,
+        .env.example, package.json, .nvmrc, docs/DEPLOY.md, docs/RECOVERY.md, docs/RULES_TO_PASTE.md (first part),
+        app/vite.config.ts, app/src/lib/firebase-app.ts, app/src/features/backup/BackupPage.tsx, drive.ts
+============================================================
+
+--- Security rules tests ---
+
+AC-21-001  When they run
+Role:   Developer
+Screen: GitHub Actions
+Given   the workflow file exists
+When    rules, rule tests, the package lock or the workflow is pushed, a pull request is made, or it is started by
+        hand
+Then    The "Security rules tests" workflow starts.
+Status: DOCUMENTED, not done yet (workflow written)
+Source: .github/workflows/rules-tests.yml
+
+AC-21-002  Safe test project
+Role:   Developer
+Screen: GitHub Actions
+Given   the tests run
+When    the emulators start
+Then    They use the demo project demo-doordelee, with no credentials; nothing leaves the runner. Limit 15 minutes.
+Status: DOCUMENTED, not done yet (never reached)
+Source: .github/workflows/rules-tests.yml; package.json
+
+AC-21-003  Tests must run and pass
+Role:   Developer
+Screen: GitHub Actions
+Given   the workflow was started twice
+When    the results are read
+Then    - Both runs FAILED before any test began.
+        - Cause: firebase-tools 16.0.1 now needs Java 25, and the workflow installs Java 21.
+        - So no security rule has ever been tested. This blocks real users.
+Status: DOCUMENTED, not done yet
+Source: .github/workflows/rules-tests.yml; package.json
+
+AC-21-004  Green before release
+Role:   Developer
+Screen: GitHub Actions
+Given   a release is planned
+When    the checklist is followed
+Then    The latest rules test run on the released commit must be green.
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+--- Manual production deploy ---
+
+AC-21-005  Never by itself
+Role:   Developer
+Screen: GitHub Actions
+Given   code is pushed
+When    nothing else is done
+Then    No deploy happens. It runs only when started by hand.
+Status: DOCUMENTED, not done yet
+Source: .github/workflows/deploy.yml
+
+AC-21-006  Type DEPLOY
+Role:   Developer
+Screen: GitHub Actions
+Given   I run "Deploy to production"
+When    I type the confirm word
+Then    Only the exact word DEPLOY lets the job run.
+Status: DOCUMENTED, not done yet
+Source: .github/workflows/deploy.yml
+
+AC-21-007  Production environment and one at a time
+Role:   Developer
+Screen: GitHub Actions
+Given   the job starts
+When    it is scheduled
+Then    It uses the GitHub environment "production" (a reviewer can be required) and only one production deploy runs
+        at a time. Limit 20 minutes.
+Status: DOCUMENTED, not done yet
+Source: .github/workflows/deploy.yml
+
+AC-21-008  Checks before deploy
+Role:   Developer
+Screen: GitHub Actions
+Given   the job runs
+When    before building
+Then    Lint, type check and unit tests must pass.
+Status: DOCUMENTED, not done yet
+Source: .github/workflows/deploy.yml
+
+AC-21-009  Rules tests are not checked by deploy
+Role:   Developer
+Screen: GitHub Actions
+Given   the rules tests are red
+When    a deploy is started
+Then    The workflow does not stop; a person must check.
+Status: DOCUMENTED, not done yet (gap in the workflow)
+Source: .github/workflows/deploy.yml
+
+AC-21-010  Production build
+Role:   Developer
+Screen: GitHub Actions
+Given   the checks pass
+When    the app is built
+Then    The six VITE_FIREBASE_* secrets are used; Cloud Functions and phone sign-in are off.
+Status: DOCUMENTED, not done yet
+Source: .github/workflows/deploy.yml
+
+AC-21-011  Missing secrets are not detected
+Role:   Developer
+Screen: GitHub Actions
+Given   a secret is empty
+When    the app is built
+Then    The build can still succeed with demo settings, so a broken site could be published.
+Status: DOCUMENTED, not done yet (gap in the workflow)
+Source: .github/workflows/deploy.yml; app/src/lib/firebase-app.ts
+
+AC-21-012  Hosting only
+Role:   Developer
+Screen: GitHub Actions
+Given   the build is ready
+When    it deploys
+Then    Only Hosting is deployed, with the service account key kept in a temporary file. Rules and indexes are not
+        deployed.
+Status: DOCUMENTED, not done yet
+Source: .github/workflows/deploy.yml
+
+AC-21-013  Nothing deployed yet
+Role:   Developer
+Screen: GitHub Actions
+Given   someone looks for the live app
+When    they check
+Then    There is no production release.
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+AC-21-014  Cloud Shell alternative
+Role:   Developer
+Screen: GitHub Actions
+Given   GitHub Actions cannot be used
+When    the steps are followed
+Then    Build and deploy Hosting from Google Cloud Shell, then delete .env.
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+AC-21-015  Hosting behaviour
+Role:   Developer
+Screen: GitHub Actions
+Given   the site is live
+When    any path is opened or files are requested
+Then    Every path serves index.html; sw.js, index.html and the manifest are not cached; assets are cached one year.
+Status: DOCUMENTED, not done yet
+Source: firebase.json
+
+--- Production setup ---
+
+AC-21-016  Separate project
+Role:   Owner of the Firebase project
+Screen: Firebase and Google Cloud consoles
+Given   real users are coming
+When    the project is made
+Then    A new Spark project, not the dev project "doordelee", database in asia-south1, production mode, no dev data
+        copied.
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+AC-21-017  Web app config and Hosting
+Role:   Owner of the Firebase project
+Screen: Firebase and Google Cloud consoles
+Given   the project exists
+When    it is set up
+Then    The six config values are noted and Hosting is started.
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+AC-21-018  Sign-in methods
+Role:   Owner of the Firebase project
+Screen: Firebase and Google Cloud consoles
+Given   production sign-in is set up
+When    the providers are enabled
+Then    Google AND Email/Password must be enabled (the app offers both). docs/DEPLOY.md and docs/RECOVERY.md still say
+        Google only.
+Status: DOCUMENTED, not done yet (document is out of date)
+Source: docs/DEPLOY.md; docs/RECOVERY.md; app/src/lib/email-auth.ts
+
+AC-21-019  Email enumeration protection
+Role:   Owner of the Firebase project
+Screen: Firebase and Google Cloud consoles
+Given   email sign-in is on
+When    it is configured
+Then    Email enumeration protection is turned on in Authentication settings.
+Status: DOCUMENTED, not done yet
+Source: docs/PROGRESS.md
+
+AC-21-020  Authorized domains
+Role:   Owner of the Firebase project
+Screen: Firebase and Google Cloud consoles
+Given   the real domain is used
+When    it is added
+Then    The domain is listed in Authentication, or sign-in fails with "unauthorized domain".
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+AC-21-021  Drive for backups
+Role:   Owner of the Firebase project
+Screen: Firebase and Google Cloud consoles
+Given   backups must work
+When    Google Cloud is set
+Then    Drive API enabled, only the drive.file scope added, consent screen published ("In production").
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+AC-21-022  Deploy key
+Role:   Owner of the Firebase project
+Screen: Firebase and Google Cloud consoles
+Given   GitHub deploys
+When    a key is made
+Then    A service account with only Firebase Hosting Admin; its JSON saved as a secret, deleted from the computer,
+        rotated every 90 days.
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+AC-21-023  No production alias yet
+Role:   Owner of the Firebase project
+Screen: Firebase and Google Cloud consoles
+Given   .firebaserc is read
+When    aliases are listed
+Then    Only demo and dev exist.
+Status: DOCUMENTED, not done yet
+Source: .firebaserc; docs/LATER.md
+
+--- Rules and indexes by hand ---
+
+AC-21-024  Publish rules
+Role:   Owner of the Firebase project
+Screen: Firebase console > Firestore
+Given   firestore.rules changed
+When    it is pasted
+Then    The whole file is pasted under Rules and published. No Firebase command line login is used.
+Status: DOCUMENTED, not done yet
+Source: docs/RULES_TO_PASTE.md; docs/DEPLOY.md
+
+AC-21-025  Latest rules change must be pasted
+Role:   Owner of the Firebase project
+Screen: Firebase console > Firestore
+Given   the email sign-in security change was made
+When    the console still has older rules
+Then    The full rules must be pasted again.
+Status: DOCUMENTED, not done yet
+Source: docs/RULES_TO_PASTE.md
+
+AC-21-026  Required indexes
+Role:   Owner of the Firebase project
+Screen: Firebase console > Firestore
+Given   the app needs them
+When    they are created
+Then    - deliveries (collection group): customerUid ascending, date descending.
+        - paymentClaims: customerUid ascending, createdAt descending.
+        - members.uid: collection group, ascending enabled.
+        - Wait until each shows Enabled.
+Status: DOCUMENTED, not done yet
+Source: docs/RULES_TO_PASTE.md; docs/DEPLOY.md
+
+AC-21-027  Optional indexes
+Role:   Owner of the Firebase project
+Screen: Firebase console > Firestore
+Given   the console asks for them
+When    they are added
+Then    deliveries (date, areaId, routeOrder), ledger (customerId, createdAt), and customers.phone only if phone
+        sign-in is turned on.
+Status: DOCUMENTED, not done yet
+Source: docs/RULES_TO_PASTE.md; docs/DEPLOY.md
+
+AC-21-028  Order of a release
+Role:   Owner of the Firebase project
+Screen: Firebase console > Firestore
+Given   rules changed
+When    a release is made
+Then    Indexes first, then rules, then Hosting.
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+AC-21-029  Release checklist
+Role:   Owner of the Firebase project
+Screen: Firebase console > Firestore
+Given   a release is planned
+When    the list is used
+Then    Tests green, lint and unit tests, rules and indexes, real-account smoke test (owner, customer, helper), real
+        phone speed, translations, backup and restore on a throwaway business, usage check, note the release.
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+--- Rollback ---
+
+AC-21-030  Bad web release
+Role:   Owner of the Firebase project
+Screen: Firebase console
+Given   a release is wrong
+When    it is rolled back
+Then    Hosting > Release history > previous release > Rollback.
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+AC-21-031  Bad rules
+Role:   Owner of the Firebase project
+Screen: Firebase console
+Given   rules are wrong
+When    they are restored
+Then    Use the console rules history, or paste the last good file from git.
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+AC-21-032  Bad index
+Role:   Owner of the Firebase project
+Screen: Firebase console
+Given   an index is wrong
+When    it is fixed
+Then    Delete it and create the right one; a missing one shows a create link in the app console.
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+AC-21-033  Bad data
+Role:   Owner of the Firebase project
+Screen: Firebase console
+Given   wrong data was written
+When    the owner restores
+Then    Restore a backup from before the problem; a safety backup is made first. Money is fixed with new entries.
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+AC-21-034  Leaked key
+Role:   Owner of the Firebase project
+Screen: Firebase console
+Given   the deploy key may be leaked
+When    action is taken
+Then    Delete the key, make a new one, update the secret.
+Status: DOCUMENTED, not done yet
+Source: docs/DEPLOY.md
+
+--- Recovery from scratch ---
+
+AC-21-035  What to keep
+Role:   Owner of the Firebase project
+Screen: none (guide)
+Given   normal times
+When    copies are kept
+Then    Code and a second copy, the env values in a password manager, project ids and a second project owner, domain
+        login, brand files, Google settings notes.
+Status: DOCUMENTED, not done yet
+Source: docs/RECOVERY.md
+
+AC-21-036  Rebuild order
+Role:   Owner of the Firebase project
+Screen: none (guide)
+Given   the project is lost
+When    the guide is followed
+Then    Get code (Node 26), new project, config, rules and indexes, Google Cloud, deploy, restore data, check, tell
+        users.
+Status: DOCUMENTED, not done yet
+Source: docs/RECOVERY.md
+
+AC-21-037  Restoring into a new project
+Role:   Owner of the Firebase project
+Screen: none (guide)
+Given   data was lost and a new project is used
+When    the owner restores
+Then    - The guide says "Restore from Drive", but the app lists only Drive backups of the current business, so a new
+          business sees none.
+        - Download the .json.gz from Google Drive by hand and use "Restore from a backup file".
+Status: DOCUMENTED, not done yet (guide differs from the app)
+Source: docs/RECOVERY.md; app/src/features/backup/BackupPage.tsx; drive.ts
+
+AC-21-038  People must join again
+Role:   Owner of the Firebase project
+Screen: none (guide)
+Given   a restore went into a new business
+When    customers and helpers return
+Then    They join again with a new code and the owner approves them.
+Status: DOCUMENTED, not done yet
+Source: docs/RECOVERY.md
+
+--- Secret files ---
+
+AC-21-039  .env is not committed
+Role:   Developer
+Screen: repository
+Given   config is in .env
+When    git is used
+Then    .env and .env.* are ignored; only .env.example (empty values) is in git.
+Status: DOCUMENTED, not done yet (in place)
+Source: .gitignore; .env.example
+
+AC-21-040  Where .env lives
+Role:   Developer
+Screen: repository
+Given   the app is built locally
+When    config is read
+Then    From .env in the repository root.
+Status: BUILT, not tested with a real account
+Source: app/vite.config.ts; .env.example
+
+AC-21-041  No .env means demo mode
+Role:   Developer
+Screen: repository
+Given   no project id is set
+When    the app starts
+Then    It points at local emulators under demo-doordelee, not a real project.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/firebase-app.ts
+
+AC-21-042  Key files are not ignored
+Role:   Developer
+Screen: repository
+Given   a service account .json is put in the folder
+When    git status is checked
+Then    .gitignore has no rule for key files, although DEPLOY.md says it should. Never save keys in the project.
+Status: DOCUMENTED, not done yet (gap)
+Source: .gitignore; docs/DEPLOY.md

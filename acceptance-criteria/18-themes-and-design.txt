@@ -1,0 +1,457 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 18: Themes and design
+Covers: Colour themes, light and dark, how the choice is kept, colour contrast, logo, layouts, accessibility and the
+        design-system page.
+Code read: app/src/features/appearance/AppearancePage.tsx, app/src/lib/theme.ts, app/src/lib/user-appearance.ts,
+        app/src/components/app/AppearanceSync.tsx, app/src/styles/theme.css, app/src/styles/theme-contrast.test.ts,
+        app/index.html, app/vite.config.ts, app/src/config/, app/src/features/design-system/DesignSystemPage.tsx,
+        app/src/components/app/BrandLockup.tsx, SegmentedControl.tsx, Toggle.tsx, BottomSheet.tsx, StatusChip.tsx,
+        status.ts, NoticeBanner.tsx, app/src/components/ui/button.tsx, app/src/hooks/useMediaQuery.ts,
+        app/src/index.css, docs/TOKENS.md
+============================================================
+
+--- Appearance screen ---
+
+AC-18-001  Ways to open it
+Role:   Owner, Helper, Customer
+Screen: /appearance
+Given   I am signed in
+When    I open owner Settings > Appearance, the customer Profile row, or the palette icon on the helper screen
+Then    The Appearance screen opens with a Back button.
+Status: BUILT, not tested with a real account
+Source: app/src/features/appearance/AppearancePage.tsx; app/src/features/settings/SettingsPage.tsx;
+        features/customer/ProfilePage.tsx; features/today/StaffRouteView.tsx
+
+AC-18-002  Sign-in needed
+Role:   Visitor
+Screen: /appearance
+Given   I am signed out
+When    I open /appearance
+Then    I cannot see it; sign-in is asked first.
+Status: BUILT, not tested with a real account
+Source: app/src/routes.tsx
+
+AC-18-003  Seven themes
+Role:   Owner, Helper, Customer
+Screen: /appearance
+Given   I am on Appearance
+When    I look at "Colour theme"
+Then    Indigo, Ocean, Violet, Rose, Amber, Slate and Green, each with a small colour sample. The current one has a
+        thicker border and a check mark.
+Status: BUILT, not tested with a real account
+Source: app/src/features/appearance/AppearancePage.tsx
+
+AC-18-004  Pick a theme
+Role:   Owner, Helper, Customer
+Screen: /appearance
+Given   I am on Appearance
+When    I tap a theme
+Then    The whole app changes colour at once. No Save button.
+Status: BUILT, not tested with a real account
+Source: app/src/features/appearance/AppearancePage.tsx
+
+AC-18-005  Light, Dark, System
+Role:   Owner, Helper, Customer
+Screen: /appearance
+Given   I am on "Light or dark"
+When    I pick one
+Then    The app changes at once. The choice is Light, Dark or System.
+Status: BUILT, not tested with a real account
+Source: app/src/features/appearance/AppearancePage.tsx; app/src/components/app/SegmentedControl.tsx
+
+AC-18-006  Defaults
+Role:   Owner, Helper, Customer
+Screen: all screens
+Given   I never chose
+When    the app opens
+Then    Theme Indigo, mode System.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/theme.ts
+
+AC-18-007  System mode follows the phone
+Role:   Owner, Helper, Customer
+Screen: all screens
+Given   mode is System
+When    the phone switches to dark
+Then    The app switches to dark without reload.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/theme.ts; app/src/components/app/AppearanceSync.tsx
+
+AC-18-008  Preview card
+Role:   Owner, Helper, Customer
+Screen: /appearance
+Given   I am on Appearance
+When    I look at "Preview"
+Then    Sample buttons, a Delivered chip, a Due chip and a progress bar. Note: "Delivered, paid and due colours stay
+        the same in every theme." The sample buttons do nothing.
+Status: BUILT, not tested with a real account
+Source: app/src/features/appearance/AppearancePage.tsx
+
+AC-18-009  Hint text
+Role:   Owner, Helper, Customer
+Screen: /appearance
+Given   I am on Appearance
+When    I read the bottom
+Then    "Saved on this phone and on your profile, so it follows you to other devices. Only you see this choice."
+Status: BUILT, not tested with a real account
+Source: app/src/features/appearance/AppearancePage.tsx
+
+--- Storage and sync ---
+
+AC-18-010  Saved on the device
+Role:   Signed-in user
+Screen: all screens
+Given   I pick a theme or mode
+When    it is applied
+Then    It is stored on this device and used next time.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/theme.ts; app/src/components/app/AppearanceSync.tsx; app/src/lib/user-appearance.ts
+
+AC-18-011  Saved on my profile
+Role:   Signed-in user
+Screen: all screens
+Given   I am signed in
+When    I change theme or mode
+Then    Theme and mode are saved to my user profile (one small write). A save failure shows nothing and the device
+        keeps the choice.
+Status: BUILT, not tested with a real account
+Source: app/src/features/appearance/AppearancePage.tsx; app/src/lib/user-appearance.ts
+
+AC-18-012  Profile wins at sign-in
+Role:   Signed-in user
+Screen: all screens
+Given   my profile has Rose and Dark, this device has Indigo
+When    I sign in
+Then    Rose and Dark are applied.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/theme.ts; app/src/components/app/AppearanceSync.tsx; app/src/lib/user-appearance.ts
+
+AC-18-013  First sign-in saves device choice
+Role:   Signed-in user
+Screen: all screens
+Given   my profile has no theme
+When    I sign in
+Then    The device's theme and mode are saved to my profile.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/theme.ts; app/src/components/app/AppearanceSync.tsx; app/src/lib/user-appearance.ts
+
+AC-18-014  Only at sign-in
+Role:   Signed-in user
+Screen: all screens
+Given   I change the theme on phone A while phone B is open
+When    I look at phone B
+Then    Phone B changes the next time the app is loaded, not live.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/theme.ts; app/src/components/app/AppearanceSync.tsx; app/src/lib/user-appearance.ts
+
+AC-18-015  Sign out keeps the look
+Role:   Signed-in user
+Screen: all screens
+Given   I sign out
+When    the device is used again
+Then    The last theme stays. A next user with no saved theme gets it saved to their profile.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/theme.ts; app/src/components/app/AppearanceSync.tsx; app/src/lib/user-appearance.ts
+
+AC-18-016  No flash on load
+Role:   Signed-in user
+Screen: all screens
+Given   I chose Dark and Violet
+When    I open or reload the app
+Then    The first frame already has those colours; there is no flash of light or Indigo.
+Status: BUILT, not tested with a real account
+Source: app/index.html; app/src/lib/theme.ts
+
+AC-18-017  Bad or blocked storage
+Role:   Signed-in user
+Screen: all screens
+Given   the stored value is unknown or storage cannot be read
+When    the app opens
+Then    It falls back to Indigo and System.
+Status: BUILT, not tested with a real account
+Source: app/index.html; app/src/lib/theme.ts
+
+AC-18-018  Browser bar colour
+Role:   Signed-in user
+Screen: all screens
+Given   a theme and mode are active
+When    the page shows
+Then    The browser bar colour (theme-color) equals that theme's page colour.
+Status: BUILT, not tested with a real account
+Source: app/index.html; app/src/lib/theme.ts
+
+AC-18-019  Installed app colour
+Role:   Signed-in user
+Screen: all screens
+Given   I install the app
+When    the splash screen shows
+Then    It uses the fixed light Indigo page colour #F6F7FB, not the chosen theme.
+Status: BUILT, not tested with a real account
+Source: app/vite.config.ts; app/src/config/brand.ts
+
+--- Colour rules ---
+
+AC-18-020  One place for colours
+Role:   Developer
+Screen: all screens
+Given   a screen uses colour
+When    the code is read
+Then    Colours come from tokens in theme.css; each theme has a light and a dark set.
+Status: BUILT, not tested with a real account
+Source: app/src/styles/theme.css; docs/TOKENS.md
+
+AC-18-021  Text contrast
+Role:   Developer
+Screen: all screens
+Given   any of the 7 themes in light or dark
+When    the tests run
+Then    Listed text and background pairs are at least 4.5:1.
+Status: BUILT, unit tested
+Source: app/src/styles/theme.css; app/src/styles/theme-contrast.test.ts
+
+AC-18-022  Edge and mark contrast
+Role:   Developer
+Screen: all screens
+Given   any theme and mode
+When    the tests run
+Then    Field edges, focus ring, primary and chart colours are at least 3:1 against their backgrounds.
+Status: BUILT, unit tested
+Source: app/src/styles/theme.css; app/src/styles/theme-contrast.test.ts
+
+AC-18-023  Status colours never change
+Role:   Developer
+Screen: all screens
+Given   I switch theme
+When    I look at delivered, paid, due, changed and pending
+Then    Their colours are the same in every theme.
+Status: BUILT, unit tested
+Source: app/src/styles/theme.css; app/src/styles/theme-contrast.test.ts
+
+AC-18-024  Status always has an icon
+Role:   Everyone
+Screen: all screens
+Given   a status is shown with colour
+When    I look at the chip
+Then    It has an icon and text: check (delivered, paid), minus circle (changed, skipped), cross circle (not
+        delivered, dues), clock (pending).
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/StatusChip.tsx; status.ts
+
+AC-18-025  Warnings have an icon
+Role:   Everyone
+Screen: all screens
+Given   a warning or info banner is shown
+When    I look
+Then    A triangle (warning) or i (info) icon is beside the text.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/NoticeBanner.tsx
+
+AC-18-026  QR code stays dark on light
+Role:   Everyone
+Screen: all screens
+Given   dark mode
+When    a UPI QR is shown
+Then    It is dark ink on white so it scans.
+Status: BUILT, not tested with a real account
+Source: app/src/styles/theme.css
+
+--- Name and logo ---
+
+AC-18-027  Brand in one place
+Role:   Developer
+Screen: all screens
+Given   the name, tagline or brand colour must change
+When    a developer edits config/brand.ts and assets/brand/logo-mark.svg
+Then    The logo lockup, page title, install name and PDF tagline follow.
+Status: BUILT, not tested with a real account
+Source: app/src/config/brand.ts; app/src/assets/brand; app/vite.config.ts
+
+AC-18-028  Some places still hold the name
+Role:   Developer
+Screen: all screens
+Given   the name must change
+When    a developer searches
+Then    "DoorDelee" is also typed in export and import file names, the Drive folder, some screen texts, the
+        design-system title and index.html description.
+Status: PARTLY BUILT
+Source: app/index.html; app/src/features/backup/drive.ts, files.ts; ImportPage.tsx; ExportPage.tsx;
+        locales/en/backup.json
+
+AC-18-029  Logo lockup
+Role:   Everyone
+Screen: all screens
+Given   a screen shows the brand
+When    I look
+Then    The logo mark and a two-colour word (Door, Delee), and where asked the tagline in the screen language.
+Status: BUILT, not tested with a real account
+Source: app/src/config/brand.ts; app/src/components/app/BrandLockup.tsx
+
+AC-18-030  App icons
+Role:   Everyone
+Screen: all screens
+Given   I install the app
+When    I look at the home screen
+Then    DoorDelee icons (192, 512, maskable) and favicon are used.
+Status: BUILT, not tested with a real account
+Source: app/public/brand; app/vite.config.ts
+
+--- Layouts ---
+
+AC-18-031  Phone layout
+Role:   Owner
+Screen: /o/:bid/*
+Given   the width is 390 px
+When    I use the owner screens
+Then    One column with bottom tabs.
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx
+
+AC-18-032  Desktop layout
+Role:   Owner
+Screen: /o/:bid/*
+Given   the width is 1440 px (1200 or more)
+When    I use the owner screens
+Then    A 260 px left sidebar with the logo and navigation.
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx
+
+AC-18-033  Sheets and dialogs
+Role:   Everyone
+Screen: all screens
+Given   a panel opens
+When    the width is under 768 px, or 768 and more
+Then    A bottom sheet on phones, a centred dialog on wider screens.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/BottomSheet.tsx
+
+AC-18-034  Appearance layout
+Role:   Everyone
+Screen: /appearance
+Given   any width
+When    I open Appearance
+Then    One centred column, at most 560 px wide; 2 theme columns on small screens, 3 from 640 px.
+Status: BUILT, not tested with a real account
+Source: app/src/features/appearance/AppearancePage.tsx
+
+--- Accessibility ---
+
+AC-18-035  Focus ring
+Role:   Everyone
+Screen: all screens
+Given   I move with the keyboard
+When    a control has focus
+Then    A 3 px ring in the theme's ring colour, 2 px away from the control.
+Status: BUILT, not tested with a real account
+Source: app/src/styles/theme.css; app/src/components/ui/button.tsx
+
+AC-18-036  44 px touch targets
+Role:   Everyone
+Screen: all screens
+Given   I tap controls
+When    I look at sizes
+Then    Buttons are 48 px high (small ones and small icon buttons 44), choice options 44, and the switch has a 44 px
+        tap area.
+Status: BUILT, not tested with a real account
+Source: app/src/components/ui/button.tsx; SegmentedControl.tsx; Toggle.tsx
+
+AC-18-037  Reduced motion
+Role:   Everyone
+Screen: all screens
+Given   my phone has reduce motion on
+When    the app animates
+Then    Animations and transitions finish at once, including the delivery swipe.
+Status: BUILT, not tested with a real account
+Source: app/src/styles/theme.css; app/src/components/app/DeliveryCard.tsx
+
+AC-18-038  Choice controls are named
+Role:   Everyone
+Screen: all screens
+Given   I use a screen reader
+When    I reach theme, mode or a switch
+Then    Each says its name and whether it is selected or on.
+Status: BUILT, not tested with a real account
+Source: app/src/features/appearance/AppearancePage.tsx; SegmentedControl.tsx; Toggle.tsx
+
+AC-18-039  Numbers line up
+Role:   Everyone
+Screen: all screens
+Given   amounts and counts are listed
+When    I look
+Then    Digits have equal width.
+Status: BUILT, not tested with a real account
+Source: app/src/styles/theme.css
+
+AC-18-040  Fonts work offline
+Role:   Everyone
+Screen: all screens
+Given   the device is offline
+When    screens show
+Then    Headings use Baloo 2 and text uses Noto Sans, served by the app itself.
+Status: BUILT, not tested with a real account
+Source: app/src/index.css; app/src/sw.ts
+
+--- Design-system page ---
+
+AC-18-041  Open it
+Role:   Visitor
+Screen: /design-system
+Given   anyone, signed in or not
+When    they open /design-system
+Then    "DoorDelee design system" shows. No menu links to it and it shows only made-up sample data.
+Status: BUILT, not tested with a real account
+Source: app/src/features/design-system/DesignSystemPage.tsx; app/src/routes.tsx
+
+AC-18-042  Light and dark side by side
+Role:   Developer
+Screen: /design-system
+Given   I am on the page
+When    I look
+Then    A Light panel and a Dark panel (stacked under 1024 px).
+Status: BUILT, not tested with a real account
+Source: app/src/features/design-system/DesignSystemPage.tsx
+
+AC-18-043  What is shown
+Role:   Developer
+Screen: /design-system
+Given   I am on the page
+When    I scroll
+Then    Colour tokens, type scale, buttons, inputs with an error, status chips and amounts, delivery cards in all
+        states, sheet and confirm, toast, sync states, empty state.
+Status: BUILT, not tested with a real account
+Source: app/src/features/design-system/DesignSystemPage.tsx
+
+AC-18-044  Toggle button
+Role:   Developer
+Screen: /design-system
+Given   I am on the page
+When    I tap the sun or moon button
+Then    My light or dark choice on this device changes.
+Status: BUILT, not tested with a real account
+Source: app/src/features/design-system/DesignSystemPage.tsx
+
+AC-18-045  Sample actions change nothing
+Role:   Developer
+Screen: /design-system
+Given   I tap cards or dialog buttons
+When    they react
+Then    Only sample messages show; no data is read or written.
+Status: BUILT, not tested with a real account
+Source: app/src/features/design-system/DesignSystemPage.tsx
+
+AC-18-046  Not downloaded until opened
+Role:   Developer
+Screen: /design-system
+Given   I never open it
+When    the app installs
+Then    Its code is left out of the offline bundle.
+Status: BUILT, not tested with a real account
+Source: app/vite.config.ts; app/src/sw.ts
+
+AC-18-047  Default colours differ from the design pictures
+Role:   Everyone
+Screen: all screens
+Given   I compare with design/png
+When    I look
+Then    The pictures show green. The app's default is Indigo (a deliberate change); Green is one of the 7 themes.
+Status: BUILT, not tested with a real account
+Source: docs/TOKENS.md; app/src/lib/theme.ts

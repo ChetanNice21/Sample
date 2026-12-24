@@ -1,0 +1,738 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 04: Joining and invites
+Covers: Join codes and links, share texts, enter-code page, join link page, join request form, pending / rejected /
+        approved, owner approval and matching, helper invites and expiry, security rules, Cloud Function callables
+        behind the flag.
+Code read: app/src/features/join/JoinPage.tsx, app/src/features/customers/JoinRequests.tsx,
+        app/src/features/staff/HelpersPage.tsx (invite part), app/src/features/staff/data.ts,
+        app/src/features/setup/share.ts, app/src/lib/{join,functions,once}.ts, app/src/components/app/CodeCard.tsx,
+        functions/src/, shared/src/join.ts, app/src/locales/en/{join,staff,setup}.json, firestore.rules (joinCodes,
+        joinRequests, users/links, members)
+============================================================
+
+--- Join codes and sharing ---
+
+AC-04-001  A join code is 6 digits
+Role:   Owner
+Screen: none (data)
+Given   a new code is made
+When    it is saved
+Then    It is 6 random digits (leading zeros allowed) and the link is {app address}/join/{code}.
+Status: BUILT, unit tested
+Source: shared/src/join.ts; shared/src/shared.test.ts
+
+AC-04-002  A code that is already used is not reused
+Role:   Owner
+Screen: none (data)
+Given   the random code already exists
+When    the owner makes a code
+Then    Another one is tried, up to 8 times. If all fail: "Could not create a code. Try again."
+Status: BUILT, not tested with a real account
+Source: app/src/lib/join.ts; shared/src/join.ts
+
+AC-04-003  Customer code has no end date
+Role:   Owner
+Screen: none (data)
+Given   the business customer code
+When    it is made
+Then    It never expires. It carries the business name and the list of areas and wings.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/join.ts; shared/src/join.ts
+
+AC-04-004  Helper code lasts 7 days
+Role:   Owner
+Screen: none (data)
+Given   a helper invite code made today
+When    7 days have passed
+Then    It no longer works. Example: made 1 December 10 AM, stops 8 December 10 AM.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/join.ts; shared/src/join.ts
+
+AC-04-005  Creating a code needs internet
+Role:   Owner
+Screen: /o/:bid/setup/5, /o/:bid/settings/helpers
+Given   no internet
+When    the owner needs a new code
+Then    It fails with the message of that screen.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/join.ts; shared/src/join.ts
+
+AC-04-006  Customer share text and link
+Role:   Owner
+Screen: /o/:bid/setup/5 and /7
+Given   a customer code
+When    the owner taps "Share on WhatsApp"
+Then    WhatsApp opens with "Join {business} on {app} to see your deliveries and bills: {link} (code {code})" in the
+        bill language.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/share.ts; app/src/features/setup/CustomerCodeCard.tsx
+
+AC-04-007  Where the customer code can be seen
+Role:   Owner
+Screen: /o/:bid/setup/5 and /7
+Given   the owner wants the customer code again
+When    they look for it
+Then    It is shown only on wizard steps 5 and 7. Settings and Customers do not show it.
+Status: PARTLY BUILT (no join code screen after setup)
+Source: app/src/features/setup/CustomerCodeCard.tsx
+
+AC-04-008  No QR code for joining
+Role:   Owner
+Screen: /o/:bid/setup/5
+Given   a join code
+When    it is shared
+Then    Only the digits, the WhatsApp message and the link are offered. There is no QR code.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/CustomerCodeCard.tsx
+
+AC-04-009  Shop name in the code is not refreshed
+Role:   Owner
+Screen: none (data)
+Given   a code was made and the owner then renames the business
+When    a new person opens the code
+Then    They still see the old name. Area changes on wizard step 3 are refreshed; the name is not.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/join.ts; app/src/features/setup/data.ts
+
+AC-04-010  Personal customer invite
+Role:   Owner
+Screen: none (no screen)
+Given   the code supports a code for one existing customer record
+When    the owner looks for a button to make one
+Then    There is none. Only the business-wide customer code can be made from the app.
+Status: PARTLY BUILT (personal customer invite has no screen)
+Source: app/src/lib/join.ts
+
+--- Enter a code (/join) ---
+
+AC-04-011  Enter code page
+Role:   Anyone
+Screen: /join
+Given   someone opens /join
+When    it shows
+Then    "Join your vendor", "Enter the code or paste the invite link your vendor sent you.", a box "Join code or
+        link" (placeholder "482 913") and "Continue".
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx; app/src/locales/en/join.json
+
+AC-04-012  Code or link accepted
+Role:   Anyone
+Screen: /join
+Given   the box
+When    the person types "482 913", or pastes a link ending /join/482913, and taps Continue or Enter
+Then    The page /join/482913 opens.
+Status: BUILT, unit tested (reading the text only)
+Source: shared/src/join.ts; shared/src/shared.test.ts
+
+AC-04-013  Wrong input
+Role:   Anyone
+Screen: /join
+Given   the box
+When    it does not contain exactly 6 digits, for example 12345
+Then    "Enter the 6-digit code from your vendor".
+Status: BUILT, unit tested (reading the text only)
+Source: shared/src/join.ts; shared/src/shared.test.ts
+
+--- Join link page ---
+
+AC-04-014  Signed out view
+Role:   Anyone
+Screen: /join/:code
+Given   a signed-out person opens a join link
+When    the page shows
+Then    "You are invited", "Join your vendor", the customer intro "See tomorrow's order, skip a day, and pay your
+        bill. Your account with this vendor stays separate from any other.", the code as 3 + 3, "Sign in to see who
+        invited you and send your request." and "Continue with Google". The business name is not shown yet.
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-015  Only Google on the join link page
+Role:   Anyone
+Screen: /join/:code
+Given   a signed-out person who uses email + password
+When    they look at the join link page
+Then    There is no email form and no link to Welcome.
+Status: PARTLY BUILT (email sign-in missing on the join link page)
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-016  Google errors on the join page
+Role:   Anyone
+Screen: /join/:code
+Given   the Google sign-in fails
+When    the error returns
+Then    If the email already has a password account, the linking message shows for 10 seconds. Any other error shows
+        nothing.
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-017  Checking the code
+Role:   Anyone
+Screen: /join/:code
+Given   a signed-in person opens a join link
+When    the code is being looked up
+Then    "Checking code..." shows.
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-018  Bad, stopped or expired code
+Role:   Anyone
+Screen: /join/:code
+Given   the code does not exist, is switched off, is past its date, or cannot be read (for example offline)
+When    the lookup ends
+Then    "Code not valid", "This code is wrong or has expired. Ask your vendor for a new one." and "Enter another
+        code" (goes to /join).
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-019  A signed-in person can look up one code but never list codes
+Role:   Anyone
+Screen: none (security rule)
+Given   a trusted signed-in user
+When    they read a code by its exact number
+Then    It is allowed. Listing codes is refused, also for the owner. Signed-out and unverified users are refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (joinCodes); tests/rules/firestore.test.ts
+
+--- Join request form ---
+
+AC-04-020  Heading
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   a good code
+When    the form shows
+Then    "Join {business}", the code card and the intro. Helper codes show "You will see your delivery route each
+        morning and mark deliveries. Nothing else."
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-021  Your name
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   the form
+When    it opens
+Then    "Your name" (placeholder "e.g. Mrs. Nair") is filled from the account name. Under 2 letters shows "Enter
+        your name". At most 80 characters.
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-022  Customer address fields
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   a customer code
+When    the form shows
+Then    A "Society" list ("Choose") of the vendor's areas, and "Flat" (placeholder "C-3", max 20). If a houses area
+        is picked the labels become "Area" and "House no." (placeholder "12", max 40).
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-023  Wing list
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   the chosen area has wings
+When    the form shows
+Then    A "Wing / building" list appears. Areas without wings have none.
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-024  Address checks
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   a customer request
+When    the button is tapped with something missing
+Then    "Choose your society or area", "Choose your wing", "Enter your flat" or "Enter your house or plot number".
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-025  Vendor with no areas cannot be joined
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   a vendor who added no areas
+When    a customer fills the form and taps the button
+Then    The list is empty, "Choose your society or area" shows and the request cannot be sent.
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-026  Helpers give only a name
+Role:   Helper
+Screen: /join/:code
+Given   a helper code
+When    the form shows
+Then    Only "Your name" and "Ask to join the team".
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-027  Send the request
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   a valid form
+When    the person taps "Ask to join {business}"
+Then    The button is disabled while sending, a request with status pending is saved and "Request sent" shows. On
+        failure: "Could not send. Check your internet and try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx; app/src/lib/join.ts
+
+AC-04-028  One request per person per business
+Role:   Customer, Helper (person joining)
+Screen: none (data)
+Given   the person already has a pending request at this business
+When    they send again or open another code of the same business
+Then    No second request is made; the waiting screen shows.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/join.ts
+
+AC-04-029  Request rules
+Role:   Customer, Helper (person joining)
+Screen: none (security rule)
+Given   a request is written
+When    the server checks it
+Then    It is accepted only if: it is the person's own, status is pending, name is 2 to 80 characters, the code is
+        active, not expired, belongs to this business and matches the kind, no extra fields, and the person is not
+        the owner.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (joinRequests); tests/rules/firestore.test.ts
+
+AC-04-030  Requests are private
+Role:   Customer, Helper (person joining)
+Screen: none (security rule)
+Given   a join request
+When    another joiner, a helper or another vendor tries to read it
+Then    Refused. Only the requester and that owner can read it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-04-031  Requester cannot approve themselves
+Role:   Customer, Helper (person joining)
+Screen: none (security rule)
+Given   a pending request
+When    the requester tries to change it or link themselves to the vendor
+Then    Refused. They may only delete a request that is not approved.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-04-032  No cancel button
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   a pending request
+When    the person wants to take it back
+Then    There is no button for it.
+Status: PARTLY BUILT (withdraw is allowed by the rules but has no button)
+Source: app/src/features/join/JoinPage.tsx
+
+--- Waiting, rejected and approved ---
+
+AC-04-033  Waiting screen
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   a pending request
+When    the page shows
+Then    "Request sent", "{business} will approve it soon. This page moves on by itself once they do." and "Switch
+        role / business".
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-034  Moves on by itself when approved
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   the waiting screen is open
+When    the owner approves
+Then    A customer goes to /c/home for that vendor; a helper goes to the route screen. The role is saved.
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-035  Rejected request
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   the owner declined
+When    the person sees the page
+Then    The form shows with "Your last request was not approved. Check your details and ask again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-036  Ask again after rejection
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   a rejected request
+When    the person sends the form again
+Then    The old request is deleted and a new pending one is saved.
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-037  Already joined
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   the person is already a customer (customer code) or in the team (helper code)
+When    they open the code
+Then    They go straight to that home page.
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx
+
+AC-04-038  Removed helper cannot ask again
+Role:   Helper
+Screen: /join/:code
+Given   a helper who was approved and later removed
+When    they open a new invite and tap "Ask to join the team"
+Then    "Request sent" pops up but no new request is made, because the old approved request still exists. The owner
+        sees nothing.
+Status: PARTLY BUILT (rejoining after removal does not work)
+Source: app/src/lib/join.ts; firestore.rules (joinRequests)
+
+AC-04-039  Customer of a vendor who is then invited as helper
+Role:   Customer, Helper (person joining)
+Screen: /join/:code
+Given   a person whose customer request at this business was approved
+When    they use a helper code of the same business
+Then    No new request is made, for the same reason.
+Status: PARTLY BUILT (one approved request blocks a second role)
+Source: app/src/lib/join.ts
+
+AC-04-040  Owner opens their own codes
+Role:   Owner
+Screen: /join/:code
+Given   the owner opens their own code
+When    the page shows
+Then    A helper code sends them to the helper route screen. A customer code shows the form, and sending fails with
+        "Could not send...".
+Status: BUILT, not tested with a real account
+Source: app/src/features/join/JoinPage.tsx; firestore.rules
+
+--- Owner approval ---
+
+AC-04-041  List of requests
+Role:   Owner
+Screen: /o/:bid/customers
+Given   pending requests exist
+When    the owner opens Customers
+Then    A box "Join requests" with a count shows up to 50. With none, nothing shows. It does not update live; it
+        reloads on opening and after each action.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/JoinRequests.tsx; app/src/lib/join.ts
+
+AC-04-042  Request details
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a request in the list
+When    it shows
+Then    The name and, for customers, "Area · Wing A · flat C-3" or "house 12" ("Existing customer" if no address);
+        for helpers "Delivery helper", plus "Routes from your invite will be assigned." when the invite has areas.
+        No phone is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/JoinRequests.tsx; app/src/lib/join.ts
+
+AC-04-043  Someone already at that address
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a customer (not removed) has the same area, wing and flat, or the same area and house number
+When    the request shows
+Then    "{name} already lives here." with "Link to {first name}" and "Add as new". The match is exact, so "c-3" does
+        not match "C-3".
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/JoinRequests.tsx; app/src/features/customers/data.ts
+
+AC-04-044  Approve a new customer
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a request with no match
+When    the owner taps "Approve" (or "Add as new")
+Then    A customer is created (active, source join request, no phone, no default order), the request is approved,
+        the person is linked to this vendor and "{name} approved" shows.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/JoinRequests.tsx; app/src/lib/join.ts
+
+AC-04-045  Link to an existing customer
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a match is shown
+When    the owner taps "Link to {first name}"
+Then    That customer is linked to the account and their old orders, deliveries, dues and bills become visible to
+        them. "Linked to {name}" shows. No new customer is made.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/JoinRequests.tsx; app/src/lib/join.ts
+
+AC-04-046  Linking replaces an earlier account
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the matched customer is already linked to another account
+When    the owner taps "Link to"
+Then    The new account takes the link with no warning. Records already stamped for the old account stay with the
+        old account.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/join.ts
+
+AC-04-047  History stamp can be left incomplete
+Role:   Owner
+Screen: none (data)
+Given   the link is approved but the connection drops while old records are stamped
+When    the app is reopened
+Then    The request stays approved and the stamping is not tried again.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/join.ts
+
+AC-04-048  Approve a helper
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a helper request made from a personal invite
+When    the owner taps "Approve"
+Then    The helper becomes an active team member with the invite's areas, the invite is removed, its code is
+        switched off and "{name} approved" shows.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/JoinRequests.tsx; app/src/lib/join.ts
+
+AC-04-049  Old shared-code invites
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a helper request and an old invite with no code of its own
+When    the owner approves
+Then    The invite is matched by name (capital letters and extra spaces ignored) to give its areas.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/JoinRequests.tsx; app/src/lib/join.ts
+
+AC-04-050  Used or revoked invite
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the invite is still in the list but its code is off
+When    the owner taps "Approve"
+Then    "This invite was already used or revoked. Decline the request and invite the helper again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/JoinRequests.tsx; app/src/lib/join.ts
+
+AC-04-051  Single use is not fully enforced
+Role:   Owner
+Screen: /o/:bid/customers
+Given   two people sent requests with one helper link, or the invite was revoked after a request
+When    the owner approves after reopening the app
+Then    The request can still be approved, with no areas, because the invite is no longer in the list.
+Status: PARTLY BUILT (the server rules do not check the code at approval)
+Source: app/src/features/customers/JoinRequests.tsx; firestore.rules
+
+AC-04-052  Expired after sending
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a request sent while the code was valid
+When    the owner approves after the code date has passed
+Then    It can still be approved.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/join.ts
+
+AC-04-053  Decline
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a pending request
+When    the owner taps "Decline"
+Then    The request is marked rejected, "Declined" shows and nothing else is created.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/JoinRequests.tsx; app/src/lib/join.ts
+
+AC-04-054  Buttons while saving and errors
+Role:   Owner
+Screen: /o/:bid/customers
+Given   an action is running
+When    the owner looks at that row
+Then    Its buttons are disabled. A failure shows "Could not save. Check your connection and try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/JoinRequests.tsx; app/src/lib/join.ts
+
+AC-04-055  Owner decides once
+Role:   Owner
+Screen: none (security rule)
+Given   a request
+When    anyone tries to change it
+Then    Only the owner can, only while pending, only to approved or rejected. An approved request stays.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-04-056  Links and helper records need an approval
+Role:   Owner
+Screen: none (security rule)
+Given   a vendor link or a helper record
+When    it is written without an approved request of that kind for that person
+Then    Refused. A customer approval cannot make a helper, and another vendor cannot link the person.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+--- Helper invites in Settings ---
+
+AC-04-057  Invite form
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   Settings > Helpers and routes
+When    the owner fills "Helper name" (hint "e.g. Ramesh") and "Phone number" ("10-digit mobile") and taps "Share
+        invite link on WhatsApp"
+Then    A single-use 7 day code is made and WhatsApp opens to that number with the helper invite text, in the
+        owner's screen language (the wizard uses the bill language).
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/data.ts
+
+AC-04-058  Invite checks
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   the form
+When    the name is under 2 characters or the phone is not 10 digits starting 6 to 9
+Then    "Enter the helper's name" / "Enter a 10-digit mobile number".
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/data.ts
+
+AC-04-059  Invite explanation
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   the invite card
+When    it shows
+Then    "Each helper gets their own link. It works once and runs out after 7 days. The phone number only addresses
+        the WhatsApp message; it never links anyone."
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/data.ts
+
+AC-04-060  Waiting invites
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   invites not yet approved
+When    the list "Invites waiting to join" shows
+Then    Each shows "Own link, works once, 7 days", or "Link expired. Share again for a new one." after 7 days, or
+        "Older shared link".
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/data.ts
+
+AC-04-061  Share again
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   a valid invite
+When    the owner taps "Share link"
+Then    WhatsApp opens with the same code.
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/data.ts
+
+AC-04-062  New link
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   an expired or old invite
+When    the owner taps "New link"
+Then    The old code is switched off, a new 7 day code is made and WhatsApp opens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/data.ts
+
+AC-04-063  Revoke
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   a waiting invite
+When    the owner taps the bin ("Revoke {name}'s invite")
+Then    The code stops at once, the invite goes and "{name}'s link is revoked" shows. There is no confirm question.
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/data.ts
+
+AC-04-064  Route on the invite
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   a waiting invite
+When    the owner taps area buttons
+Then    The areas are saved on the invite and applied on approval. Note: "When a helper opens their link and sends a
+        request, approve it on the Customers screen. Their route is the one set here."
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/data.ts
+
+AC-04-065  Errors
+Role:   Owner
+Screen: /o/:bid/settings/helpers
+Given   an invite action
+When    it fails
+Then    "Could not save. Check your connection and try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/staff/HelpersPage.tsx; app/src/features/staff/data.ts
+
+AC-04-066  Owner can switch off only their own codes
+Role:   Owner
+Screen: none (security rule)
+Given   a code
+When    someone changes it
+Then    Only the owner of that business can (switch off, areas, name, date) or delete it. A helper cannot switch it
+        on again. Codes are always 6 digits of kind customer or staff.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (joinCodes); tests/rules/firestore.test.ts
+
+--- Cloud Function callables (switched off) ---
+
+AC-04-067  Callables are not used
+Role:   Anyone
+Screen: none (server)
+Given   the flag VITE_ENABLE_FUNCTIONS is not "true"
+When    people sign in and join
+Then    No Cloud Function is called. Joining works on the database and rules only.
+Status: SWITCHED OFF (VITE_ENABLE_FUNCTIONS)
+Source: app/src/lib/auth-data.ts; app/src/config/features.ts
+
+AC-04-068  Only syncProfile is called when the flag is on
+Role:   Anyone
+Screen: none (server)
+Given   the flag is on
+When    a person signs in
+Then    The app calls syncProfile (errors are ignored). The app never calls the three join callables; joining still
+        uses the request flow.
+Status: SWITCHED OFF (VITE_ENABLE_FUNCTIONS)
+Source: app/src/lib/auth-data.ts; app/src/lib/functions.ts
+
+AC-04-069  Callables need a trusted account
+Role:   Anyone
+Screen: none (server)
+Given   createJoinCode, redeemJoinCode or syncProfile is called
+When    the caller is signed out or unverified
+Then    "Please sign in first." or "Please verify your email first." A verified email or phone sign-in passes.
+Status: SWITCHED OFF (VITE_ENABLE_FUNCTIONS)
+Source: functions/src/identity.ts
+
+AC-04-070  syncProfile links by verified phone only
+Role:   Anyone
+Screen: none (server)
+Given   a person signed in by phone OTP
+When    syncProfile runs
+Then    The phone is marked verified and up to 50 unlinked customer records with that exact phone are linked, one
+        per vendor. Email never links anything.
+Status: SWITCHED OFF (VITE_ENABLE_FUNCTIONS)
+Source: functions/src/profile.ts; functions/src/link.ts
+
+AC-04-071  createJoinCode callable
+Role:   Anyone
+Screen: none (server)
+Given   the owner calls it
+When    it runs
+Then    Only the owner may ("Only the owner can invite."), at most 30 per 60 minutes; old business-wide codes of the
+        same kind are switched off; helper codes last 7 days.
+Status: SWITCHED OFF (VITE_ENABLE_FUNCTIONS)
+Source: functions/src/join.ts; app/src/config/features.ts
+
+AC-04-072  checkJoinCode callable
+Role:   Anyone
+Screen: none (server)
+Given   anyone, also signed out
+When    they check a code
+Then    It returns the business name, kind and areas, at most 20 tries per 15 minutes per user or address. A bad
+        code: "This code is not valid. Ask your vendor for a new one."
+Status: SWITCHED OFF (VITE_ENABLE_FUNCTIONS)
+Source: functions/src/join.ts; app/src/config/features.ts
+
+AC-04-073  redeemJoinCode callable
+Role:   Anyone
+Screen: none (server)
+Given   a trusted user with a good code
+When    they redeem it
+Then    At most 10 tries per 15 minutes. It joins them at once with no owner approval: a helper becomes a team
+        member; a customer is created with status new (or the invited record is used) and linked. The owner cannot
+        join their own team.
+Status: SWITCHED OFF (VITE_ENABLE_FUNCTIONS)
+Source: functions/src/join.ts; app/src/config/features.ts
+
+AC-04-074  Invite already used by another account
+Role:   Anyone
+Screen: none (server)
+Given   a customer record already linked to someone else
+When    redeemJoinCode tries to link it
+Then    "This invite was already used by another account. Ask your vendor."
+Status: SWITCHED OFF (VITE_ENABLE_FUNCTIONS)
+Source: functions/src/join.ts; functions/src/link.ts
+
+AC-04-075  Rate limit message and place
+Role:   Anyone
+Screen: none (server)
+Given   too many calls
+When    a limit is passed
+Then    "Too many attempts. Please wait a few minutes and try again." Functions are set for region asia-south1, at
+        most 10 instances. Nobody can read the rate limit records from the app.
+Status: SWITCHED OFF (VITE_ENABLE_FUNCTIONS)
+Source: functions/src/rateLimit.ts; functions/src/admin.ts; firestore.rules (rateLimits)

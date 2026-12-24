@@ -1,0 +1,491 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 10: Complaints and credits
+Covers: Customer 'Not received?', limits and dates, the owner's Not received page, credit or close, the ledger
+        credit and the frozen delivery day.
+Code read: app/src/features/customer/{NotReceivedPage,CalendarPage,data},
+        app/src/features/billing/{ComplaintsPage.tsx,ledger.ts}, app/src/features/dashboard/{DashboardPage,data},
+        shared/src/complaints.ts, firestore.rules
+============================================================
+
+--- Customer: opening Not received ---
+
+AC-10-001  Link on the calendar day
+Role:   Customer
+Screen: /c/calendar
+Given   The selected day has a delivery record that is not skipped, is today or earlier, and at most 30 days old
+When    I look at the day panel
+Then    A 'Not received?' button is shown. It also shows for a day still marked pending.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CalendarPage.tsx; brief section 6
+
+AC-10-002  No link for skipped or old days
+Role:   Customer
+Screen: /c/calendar
+Given   The day is skipped, has no record, is in the future, or is 31 or more days old
+When    I look at the day panel
+Then    There is no 'Not received?' button.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CalendarPage.tsx
+
+AC-10-003  Date window
+Role:   Customer
+Screen: none (calculation)
+Given   Today is 21 Dec
+When    I check which days can be complained about
+Then    21 Dec and 21 Nov are allowed. 20 Nov and 22 Dec are not.
+Status: BUILT, unit tested
+Source: shared/src/complaints.ts (canComplain); shared/src/step5.test.ts
+
+AC-10-004  Page opened for a bad date
+Role:   Customer
+Screen: /c/not-received
+Given   The address has no date or a date outside the window
+When    The page opens
+Then    It says 'Pick a recent delivery day in your calendar to tell {vendor} it did not arrive.' with no form.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotReceivedPage.tsx
+
+AC-10-005  Page header
+Role:   Customer
+Screen: /c/not-received
+Given   The date is valid
+When    The page opens
+Then    Title 'Not received?' with '{weekday d MMM} · {vendor}'. The back arrow goes to the calendar.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotReceivedPage.tsx
+
+--- Customer: sending ---
+
+AC-10-006  Reasons
+Role:   Customer
+Screen: /c/not-received
+Given   The form is shown
+When    I look at 'What happened?'
+Then    Choices: 'Not delivered' (default), 'Less quantity', 'Wrong item', 'Other'. One is picked at a time.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotReceivedPage.tsx; shared/src/complaints.ts
+
+AC-10-007  Optional note
+Role:   Customer
+Screen: /c/not-received
+Given   The form is shown
+When    I type a note
+Then    - The field 'Note (optional)' with hint 'Tell the vendor more' takes at most 200 characters.
+        - Spaces at the ends are removed; an empty note is saved as none.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotReceivedPage.tsx; app/src/features/customer/data.ts (sendComplaint)
+
+AC-10-008  What I am complaining about
+Role:   Customer
+Screen: /c/not-received
+Given   The day has a delivery record
+When    I read the page
+Then    It lists the items and quantities (or 'Delivery') and 'Sent only to {vendor}. They can credit the day or
+        call you.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotReceivedPage.tsx
+
+AC-10-009  Send button waits for the check
+Role:   Customer
+Screen: /c/not-received
+Given   The app is still checking for an earlier complaint
+When    I look at 'Send to {vendor}'
+Then    The button is disabled until the check is done, and while sending.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotReceivedPage.tsx
+
+AC-10-010  Send a complaint
+Role:   Customer
+Screen: /c/not-received
+Given   I am online and have not sent one for this day
+When    I tap 'Send to {vendor}'
+Then    I see 'Sent to {vendor}' and go back to the calendar. The complaint is saved as open.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotReceivedPage.tsx
+
+AC-10-011  Send while offline
+Role:   Customer
+Screen: /c/not-received
+Given   I have no network
+When    I tap Send
+Then    - I see 'Saved on your phone. It will reach the vendor when you are online.'
+        - If the server later refuses it, I see the 'Could not send' message.
+Status: BUILT, unit tested
+Source: app/src/features/customer/NotReceivedPage.tsx; app/src/lib/offline-write.test.ts
+
+AC-10-012  Send is refused
+Role:   Customer
+Screen: /c/not-received
+Given   The server refuses it (already sent, too old, or no delivery record)
+When    I tap Send
+Then    'Could not send. You may have already sent one for this day.' and I stay on the page.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotReceivedPage.tsx
+
+AC-10-013  One complaint per day per vendor
+Role:   Customer
+Screen: /c/not-received
+Given   I sent one for 21 Dec
+When    A second one is sent for 21 Dec
+Then    The server refuses it. A complaint cannot be edited or deleted by me.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (complaints); tests/rules/firestore.test.ts
+
+AC-10-014  Server checks who, when and what
+Role:   Customer
+Screen: /c/not-received
+Given   A changed app sends another customer's id, a future day, a day 40 days old, a day with no delivery, an
+        unknown reason, a note over 200 characters or status resolved
+When    The server receives it
+Then    It is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (complaints); tests/rules/firestore.test.ts
+
+AC-10-015  Only that vendor gets it
+Role:   Customer
+Screen: /c/not-received
+Given   I am linked to two vendors
+When    I complain to vendor A
+Then    It is saved only under vendor A. Vendor B cannot see it.
+Status: BUILT, rules test written but never run
+Source: app/src/features/customer/data.ts; firestore.rules; tests/rules/firestore.test.ts
+
+--- Customer: after sending ---
+
+AC-10-016  Open complaint
+Role:   Customer
+Screen: /c/not-received
+Given   My complaint is open
+When    I open the page for that day
+Then    It shows the reason, a chip 'Sent to vendor' and '{vendor} has your message. They can credit the day or
+        call you.' No form.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotReceivedPage.tsx
+
+AC-10-017  Credited complaint
+Role:   Customer
+Screen: /c/not-received
+Given   The vendor credited ₹60
+When    I open the page for that day
+Then    Chip 'Credited' and '{vendor} credited ₹60 to your account. It reduces what you owe.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotReceivedPage.tsx
+
+AC-10-018  Closed without credit
+Role:   Customer
+Screen: /c/not-received
+Given   The vendor closed it without credit
+When    I open the page for that day
+Then    Chip 'Closed' and '{vendor} closed this without a credit. Please call them if you still have a problem.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotReceivedPage.tsx
+
+AC-10-019  No automatic update or alert
+Role:   Customer
+Screen: /c/not-received
+Given   The vendor decides after I left the page
+When    I want to know the result
+Then    I see it only by opening that day's page again. No notification is sent and the notifications list does not
+        include it.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotReceivedPage.tsx; app/src/features/customer/NotificationsPage.tsx
+
+--- Owner: list ---
+
+AC-10-020  Dashboard alert
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   2 complaints are open
+When    I open the dashboard
+Then    An attention row says '2 "Not received" complaints' and opens the complaints page.
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx; app/src/features/dashboard/data.ts; brief section 10
+
+AC-10-021  Page header and back
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   I open the page
+When    It loads
+Then    Title 'Not received', text 'Customers who say a delivery did not arrive'. Back goes to the dashboard.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ComplaintsPage.tsx
+
+AC-10-022  Loading and load error
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   The list is loading or cannot be read
+When    I open the page
+Then    - While loading: 'Loading…'.
+        - On error: 'Could not load complaints', 'Check your connection and try again.' and 'Try again' (reloads
+          the page).
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ComplaintsPage.tsx
+
+AC-10-023  Empty list
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   Nothing is open
+When    I open the page
+Then    'No complaints' and 'Nothing is waiting. New ones appear here and on the dashboard.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ComplaintsPage.tsx
+
+AC-10-024  Open complaints only, live
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   Complaints are open and decided
+When    I watch the page
+Then    - Only open ones are listed, updating by itself, at most 50.
+        - Oldest delivery date is first. Decided ones are not listed anywhere on this page.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ComplaintsPage.tsx
+
+AC-10-025  Row content
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   A complaint is open
+When    I read its row
+Then    '{customer name} · {weekday d MMM}', below it '{reason}: {note}' (only the reason if no note), and 'Open'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ComplaintsPage.tsx
+
+AC-10-026  Only the owner decides
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   A helper, another vendor or a customer tries to decide a complaint
+When    The write reaches the server
+Then    It is refused. Another vendor also cannot read it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (complaints); tests/rules/firestore.test.ts
+
+--- Owner: the complaint sheet ---
+
+AC-10-027  Sheet content
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   Milk 1 L was marked delivered and billed ₹60
+When    I tap the complaint
+Then    - The sheet shows the name and date, the reason and note.
+        - It shows 'Milk 1 L · marked delivered, billed ₹60' and a 'Credit amount' field.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ComplaintsPage.tsx
+
+AC-10-028  Amount is filled in
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   The day was worth ₹60 at that day's rate
+When    The sheet loads
+Then    The amount field shows 60. I can change it (for example 30 for a short delivery). With no rate it is empty.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ComplaintsPage.tsx
+
+AC-10-029  Loading and error in the sheet
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   The delivery is loading or cannot be read
+When    I open the sheet
+Then    'Loading…', or 'Could not load the delivery. Check your connection.' 'Credit the day' stays disabled.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ComplaintsPage.tsx
+
+AC-10-030  No delivery record
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   There is no record for that day
+When    I open the sheet
+Then    'No delivery record for that day.' plus 'There is no delivery record for that day, so nothing was billed.
+        Close the complaint without credit.' Credit is disabled.
+Status: BUILT, unit tested
+Source: app/src/features/billing/ComplaintsPage.tsx; shared/src/complaints.ts; shared/src/step8.test.ts
+
+AC-10-031  Day not marked delivered
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   The day is pending, skipped or not delivered
+When    I open the sheet
+Then    'That day is not billed (it is not marked delivered), so a credit would count twice. Close the complaint
+        without credit.' Credit is disabled.
+Status: BUILT, unit tested
+Source: shared/src/complaints.ts (creditProblem); shared/src/step8.test.ts
+
+AC-10-032  Day already credited
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   The day already has a credit
+When    I open the sheet
+Then    'This day was already credited.' Credit is disabled.
+Status: BUILT, unit tested
+Source: shared/src/complaints.ts; shared/src/step8.test.ts
+
+AC-10-033  Removed customer
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   The customer record no longer exists
+When    I open the sheet
+Then    'This customer was removed, so a credit cannot be added. Close the complaint.' Credit is disabled.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ComplaintsPage.tsx
+
+AC-10-034  Amount must be a valid number
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   The day can be credited
+When    I enter nothing, 0 or text and tap 'Credit the day'
+Then    The field shows 'Enter the amount to credit, like 60'. Nothing is saved.
+Status: BUILT, unit tested
+Source: shared/src/complaints.ts; shared/src/step8.test.ts
+
+AC-10-035  Credit cannot be more than the day was billed
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   The day was billed ₹60
+When    I enter 60.01
+Then    The field shows 'At most ₹60, what that day was billed'. 60 and 30 are accepted.
+Status: BUILT, unit tested
+Source: shared/src/complaints.ts; shared/src/step8.test.ts
+
+AC-10-036  Delivered day with no rate has no cap
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   The delivered day has no rate, so it is worth 0
+When    I enter 99.99
+Then    It is accepted (the only limit is ₹10,00,000).
+Status: BUILT, unit tested
+Source: shared/src/complaints.ts; shared/src/step8.test.ts
+
+AC-10-037  Ledger note on the sheet
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   The sheet is open
+When    I read the bottom
+Then    'Written to the ledger as a credit for {month}. It lowers what the customer owes. The day stays marked
+        delivered and can no longer be changed on Today.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ComplaintsPage.tsx
+
+--- Credit the day and close ---
+
+AC-10-038  Credit the day
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   Valid amount ₹60 for 9 Dec
+When    I tap 'Credit the day'
+Then    - One batch saves: a ledger adjustment of minus ₹60 for December, the customer's dues update,
+        - the complaint as resolved and credited, and a lock mark on the delivery.
+        - I see '₹60 credited to {name}' and the row leaves the list.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ComplaintsPage.tsx; app/src/features/billing/ledger.ts (creditComplaint)
+
+AC-10-039  Effect on what the customer owes
+Role:   Owner
+Screen: none (calculation)
+Given   November bill ₹1,500 is unpaid and a December day gets a ₹60 credit
+When    Dues are worked out
+Then    The credit comes off the oldest unpaid month first: previous dues become ₹1,440.
+Status: BUILT, unit tested
+Source: shared/src/complaints.ts; shared/src/step5.test.ts
+
+AC-10-040  The ledger entry is a new entry
+Role:   Owner
+Screen: none (calculation)
+Given   A day is credited
+When    The ledger is read
+Then    - A new entry 'credit_{date}_{customer}' is added. The bill entry is not changed.
+        - Its note says 'Credit for {date}: {items} ({reason}, {amount})'.
+Status: BUILT, unit tested
+Source: shared/src/complaints.ts (creditEntry); shared/src/step5.test.ts
+
+AC-10-041  Charged once, credited once
+Role:   Owner
+Screen: none (calculation)
+Given   3 days at ₹60 are delivered and one of them is fully credited
+When    The month is totalled
+Then    Charges are ₹180 and the customer owes ₹120.
+Status: BUILT, unit tested
+Source: shared/src/step8.test.ts; shared/src/complaints.ts
+
+AC-10-042  A complaint is credited only once
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   A complaint was already decided
+When    A second tap, offline replay or second device sends the credit again
+Then    The server refuses it, so there is only one credit.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-10-043  Server checks the credit batch
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   A credit is sent with a wrong amount, without its ledger entry, without the delivery lock, or for a day not
+        delivered
+When    The server receives it
+Then    The whole batch is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (complaints, ledger); tests/rules/firestore.test.ts
+
+AC-10-044  Credit while offline
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   I have no network and the sheet data is on my device
+When    I tap 'Credit the day'
+Then    The success message shows at once and the batch is sent when I am back online.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ledger.ts; app/src/features/billing/ComplaintsPage.tsx
+
+AC-10-045  Close without credit
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   A complaint is open
+When    I tap 'Close without credit'
+Then    - It is saved as resolved and dismissed, no money changes, and I see 'Complaint closed'.
+        - There is no confirm question. The button works even if the delivery could not be loaded.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ComplaintsPage.tsx; app/src/features/billing/ledger.ts (dismissComplaint)
+
+AC-10-046  Server allows closing only once
+Role:   Owner
+Screen: /o/:bid/complaints
+Given   The owner closes a complaint
+When    A decided complaint is changed again or deleted
+Then    The server refuses it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (complaints); tests/rules/firestore.test.ts
+
+--- Frozen delivery day after a credit ---
+
+AC-10-047  Status, items and extras are locked
+Role:   Owner, Helper
+Screen: /o/:bid/today
+Given   A day was credited
+When    Someone tries to mark it not delivered, change quantities or extras, or remove the lock
+Then    The server refuses the change, so the day cannot be taken off the bill a second time.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (creditFrozen); shared/src/complaints.ts; tests/rules/firestore.test.ts;
+        shared/src/step8.test.ts
+
+AC-10-048  Other fields can still change
+Role:   Owner
+Screen: /o/:bid/today
+Given   A day was credited
+When    Only a note is changed
+Then    The change is allowed.
+Status: BUILT, unit tested
+Source: shared/src/complaints.ts (breaksCreditLock); shared/src/step8.test.ts; tests/rules/firestore.test.ts
+
+AC-10-049  Restore keeps a credited day
+Role:   Owner
+Screen: none (calculation)
+Given   A day was credited after a backup was made
+When    The backup is restored
+Then    That delivery is left as it is now.
+Status: BUILT, unit tested
+Source: shared/src/step8.test.ts; shared/src/backup.ts
+
+AC-10-050  Fixing a wrong credit
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   The owner credited by mistake
+When    The owner wants to undo it
+Then    There is no undo button. The owner adds an extra charge on the customer instead.
+Status: BUILT, not tested with a real account
+Source: shared/src/complaints.ts; docs/LATER.md item 36

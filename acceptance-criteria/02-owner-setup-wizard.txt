@@ -1,0 +1,1036 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 02: Owner setup wizard
+Covers: Setup wizard steps 1 to 7, item templates, units, packs, rates and day rates, areas/wings/route order,
+        delivery settings, customer code, helper invites, review, skip, resume, sample data and removing it.
+Code read: app/src/features/setup/, app/src/features/owner/OwnerLayout.tsx (banners, sample delete),
+        shared/src/{rates,pack,model}.ts, app/src/components/app/{WizardProgress,DemoBanner,CodeCard}.tsx,
+        app/src/lib/join.ts, app/src/locales/en/{setup,owner,shared}.json
+============================================================
+
+--- Wizard frame (all steps) ---
+
+AC-02-001  Seven steps in order
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/:step
+Given   a person in the setup wizard
+When    they move through it
+Then    The steps are Business, Items and rates, Areas, Delivery, Customers, Staff, Review.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/SetupPage.tsx; app/src/features/setup/WizardLayout.tsx
+
+AC-02-002  Headings for each step
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/:step
+Given   the wizard
+When    a step opens
+Then    The heading and help text are:
+        - 1 "Your business" / "This appears on every bill you send. Skip anything and fill it in later."
+        - 2 "What do you deliver?" / "Pick items and set a rate for each pack size. You can change these anytime
+          in Settings."
+        - 3 "Where do you deliver?" / "Add your societies and areas. Wings and flats come later, one at a time."
+        - 4 "How do you deliver?" / "Set your days, time and the cutoff after which customers cannot change
+          tomorrow's order."
+        - 5 "Your customers" / "Invite customers with your join code. You approve each one before they see
+          anything."
+        - 6 "Delivery staff" / "Optional. Helpers see only their own route and can mark deliveries. They never see
+          earnings or rates."
+        - 7 "Ready to go" / "Here is what you set up. Tap Edit on anything to change it."
+Status: BUILT, not tested with a real account
+Source: app/src/locales/en/setup.json
+
+AC-02-003  Progress bar
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/:step
+Given   any step, for example step 2
+When    it shows
+Then    "Step 2 of 7" and a bar filled 2/7 are shown.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/WizardProgress.tsx
+
+AC-02-004  Next button
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/:step
+Given   steps 1 to 6
+When    the person reads the main button
+Then    It reads "Next: Items", "Next: Areas", "Next: Delivery", "Next: Customers", "Next: Staff", "Next: Review".
+        Step 7 reads "Open my dashboard". The button is disabled while the step is saving.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/SetupPage.tsx; app/src/features/setup/WizardLayout.tsx
+
+AC-02-005  Next saves then moves on
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/:step
+Given   a step with valid values
+When    the person taps Next
+Then    The step is saved and the next step opens. If a value is wrong, errors show and the wizard stays.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/SetupPage.tsx; app/src/features/setup/WizardLayout.tsx
+
+AC-02-006  Back button
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/:step
+Given   steps 1 to 6
+When    the person taps "Back"
+Then    Step 1 goes to "Switch role / business". Other steps go one step back. Unsaved changes on the step are lost.
+        Step 7 has no Back button.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/SetupPage.tsx; app/src/features/setup/WizardLayout.tsx
+
+AC-02-007  Skip for now on a phone
+Role:   Owner
+Screen: /o/:bid/setup/:step (narrower than 1200 px)
+Given   any step
+When    the person taps "Skip for now"
+Then    The next step opens and what was typed on this step is not saved. On step 7 it does the same as "Open my
+        dashboard".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/SetupPage.tsx; app/src/features/setup/WizardLayout.tsx
+
+AC-02-008  Skip step 1 before a business exists
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/:step
+Given   step 1 with no business
+When    the person skips
+Then    A business named "My business" is made with the account name as owner name and empty contact details, then
+        step 2 opens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/SetupPage.tsx; app/src/features/setup/WizardLayout.tsx
+
+AC-02-009  Desktop layout and step list
+Role:   Owner
+Screen: /o/:bid/setup/:step (1200 px or wider)
+Given   the wizard on desktop
+When    it shows
+Then    A left list of the 7 steps: finished steps have a tick, the current one is highlighted. There is no "Skip
+        for now" at the top.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/SetupPage.tsx; app/src/features/setup/WizardLayout.tsx
+
+AC-02-010  Jump between steps on desktop
+Role:   Owner
+Screen: /o/:bid/setup/:step (1200 px or wider)
+Given   a business already exists
+When    the person clicks any step in the list
+Then    That step opens without saving the current one. Before the business exists the other steps cannot be
+        clicked.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/SetupPage.tsx; app/src/features/setup/WizardLayout.tsx
+
+AC-02-011  Skip the whole setup
+Role:   Owner
+Screen: /o/setup (1200 px or wider)
+Given   the desktop wizard
+When    the person clicks "Skip setup for now"
+Then    The Today screen opens. If there was no business, "My business" is made first. There is no such link on
+        phones.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/WizardLayout.tsx; app/src/features/setup/SetupPage.tsx
+
+AC-02-012  Step number in the address is kept in range
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/:step
+Given   an address with step 0, 9 or letters
+When    it opens
+Then    The step is forced into 1 to 7 (letters and 0 open step 1, 9 opens step 7).
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/SetupPage.tsx; app/src/features/setup/WizardLayout.tsx
+
+AC-02-013  Existing owner does not get a second business
+Role:   Owner
+Screen: /o/setup
+Given   a person who already owns a real (not sample) business
+When    they open /o/setup
+Then    They are sent to step 1 of that business.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/SetupPage.tsx; app/src/features/setup/WizardLayout.tsx
+
+AC-02-014  Loading, not found and failed states
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/:step
+Given   /o/:bid/setup
+When    the business is loading, missing or cannot be read
+Then    Loading shows grey placeholders. Missing sends to /o/setup. A failure shows "Could not load your setup",
+        "Check your connection and try again." and a "Try again" button.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/SetupPage.tsx; app/src/features/setup/WizardLayout.tsx
+
+AC-02-015  Saving works offline
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/:step
+Given   no internet
+When    the person taps Next on steps 1 to 4
+Then    The change is kept on the device and sent later; the wizard moves on. If the server later refuses, a message
+        shows "Could not save. Check your connection and try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/data.ts
+
+AC-02-016  Only the owner can write setup data
+Role:   Owner
+Screen: none (security rule)
+Given   someone who does not own the business
+When    they try to read or change its setup
+Then    It is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (businesses); tests/rules/firestore.test.ts
+
+--- Resume ---
+
+AC-02-017  Unfinished setup banner
+Role:   Owner
+Screen: all /o/:bid screens
+Given   a real business whose setup is not finished
+When    the owner opens an owner screen
+Then    A banner shows "Your setup is not finished." with "Continue setup". It is not shown for a sample business.
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx; app/src/features/setup/data.ts
+
+AC-02-018  Continue setup opens the saved step
+Role:   Owner
+Screen: all /o/:bid screens
+Given   a business saved at step 4
+When    the owner taps "Continue setup"
+Then    Step 4 opens with the saved values.
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx; app/src/features/setup/data.ts
+
+AC-02-019  How the saved step is recorded
+Role:   Owner
+Screen: none (data)
+Given   the owner taps Next or Skip on a step
+When    the step changes
+Then    The saved step becomes the bigger of the step loaded with the page and the new step. Creating the business
+        on step 1 with Next leaves it at 1. Going back after a long session can lower it.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/SetupPage.tsx
+
+AC-02-020  Finished setup
+Role:   Owner
+Screen: all /o/:bid screens
+Given   step 7
+When    the owner taps "Open my dashboard"
+Then    Setup is marked done (step 7), the banner disappears and the Today screen opens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx; app/src/features/setup/data.ts
+
+AC-02-021  No menu link back into the wizard after finishing
+Role:   Owner
+Screen: all /o/:bid screens
+Given   setup is finished
+When    the owner looks for the wizard or the customer join code
+Then    There is no menu entry. Only empty states link to step 2 (no items) and step 3 (no areas).
+Status: PARTLY BUILT (no way back to the join code from the menu)
+Source: app/src/features/settings/SettingsPage.tsx; app/src/features/settings/RatesPage.tsx;
+        app/src/features/customers/CustomerFormPage.tsx
+
+--- Step 1: Business ---
+
+AC-02-022  Fields
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/1
+Given   step 1
+When    it shows
+Then    Fields: "Business name" (placeholder "e.g. Sharma Dairy"), "Your name" (filled from the account name,
+        placeholder "e.g. Ramesh Sharma"), "Phone number" ("10-digit mobile"), a switch "WhatsApp number is the same
+        as phone" (on by default), "UPI ID" ("name@bank"), "Language of customer bills", and Currency fixed as "₹
+        Indian rupee".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/features/setup/data.ts
+
+AC-02-023  All fields may be left empty
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/1
+Given   step 1 with nothing filled
+When    the person taps Next
+Then    It is accepted. The business name becomes "My business" (the box still looks empty next time).
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/features/setup/data.ts
+
+AC-02-024  Name length
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/1
+Given   step 1
+When    Business name or Your name is over 80 characters
+Then    "Keep it under 80 letters". Spaces at the ends are removed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/features/setup/data.ts
+
+AC-02-025  Phone number check
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/1
+Given   a phone or WhatsApp number that is not empty
+When    it is not 10 digits starting with 6, 7, 8 or 9
+Then    "Enter a 10-digit mobile number". Example: 98xxxxxx10 style numbers pass, 12345 fails.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/features/setup/data.ts
+
+AC-02-026  Separate WhatsApp number
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/1
+Given   the "same as phone" switch is turned off
+When    it shows
+Then    A "WhatsApp number" box appears. When the switch is on, the phone number is saved as the WhatsApp number.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/features/setup/data.ts
+
+AC-02-027  Hidden wrong WhatsApp number still blocks Next
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/1
+Given   a wrong WhatsApp number was typed and then the switch was turned on again
+When    the person taps Next
+Then    The step does not move on, and no error is visible because the box is hidden.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/features/setup/data.ts
+
+AC-02-028  UPI ID check
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/1
+Given   a UPI ID that is not empty
+When    it does not look like name@bank (at least 2 letters, numbers, dot, dash or underscore, then @, then at least
+        2 letters)
+Then    "Looks wrong. It should look like name@bank".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/features/setup/data.ts
+
+AC-02-029  UPI advice
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/1
+Given   step 1
+When    the UPI field has no error
+Then    The hint says: "Use a free business UPI ID or merchant QR (PhonePe Business, Paytm for Business, BharatPe).
+        Personal UPI IDs can have daily limits and may be flagged for frequent collections."
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/features/setup/data.ts
+
+AC-02-030  Bill language
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/1
+Given   step 1
+When    the person picks English, Hindi or Marathi under "Language of customer bills"
+Then    It sets the language of bills and messages sent to customers, not the screen language. It starts as the
+        screen language. Help text: "Bills and messages you send to customers use this language. The app screens use
+        the language chosen on the Welcome screen or in Settings."
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/features/setup/data.ts
+
+AC-02-031  First Next creates the business
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/1
+Given   step 1 with no business
+When    the person taps Next with valid values
+Then    - the business is made with India time, rupees, default delivery settings, no items and no areas
+        - the person is made its owner
+        - a public profile is saved (name, owner name, UPI, phone, WhatsApp, delivery days, cutoff) for helpers
+          and linked customers
+        - "owner" and this business are saved as last used, and step 2 opens
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/features/setup/data.ts
+
+AC-02-032  Business and owner record are created together
+Role:   Owner
+Screen: none (security rule)
+Given   a new business
+When    it is written
+Then    It is accepted only when the business and the owner member record come in one batch, and the owner is the
+        signed-in user.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-02-033  Editing step 1 later
+Role:   Owner
+Screen: /o/setup, /o/:bid/setup/1
+Given   a business exists
+When    the owner changes the fields and taps Next
+Then    The business, the owner's member record and the public profile are updated together.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx; app/src/features/setup/data.ts
+
+AC-02-034  Public profile is for staff and linked customers only
+Role:   Owner
+Screen: none (security rule)
+Given   the business public profile
+When    someone reads it
+Then    Only the owner, its active helpers and linked customers can. Only the owner can change it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (public); tests/rules/firestore.test.ts
+
+--- Step 2: Items, units, pack sizes and rates ---
+
+AC-02-035  Item templates
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   step 2
+When    it shows
+Then    Chips show: Milk - Cow, Milk - Buffalo, Curd, Ghee, Paneer, Newspaper, Magazine, Water Can, and "Add item".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-036  Picking a template
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   a template chip is not selected
+When    the owner taps it
+Then    A card is added with suggested unit, kind and pack sizes; rates are empty:
+        - Milk (Cow or Buffalo): L, Recurring, 500 ml and 1 L
+        - Curd: kg, Recurring, 500 g. Ghee: kg, On-demand, 500 g. Paneer: kg, On-demand, 200 g
+        - Newspaper: copy, Recurring, 1 copy. Magazine: copy, On-demand, 1 copy. Water Can: can, Recurring, 1 can
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-037  Template name uses the screen language
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   the screen language is Hindi or Marathi
+When    a template is picked
+Then    The new item gets the translated name.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-038  Removing a template item
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   a selected template
+When    the owner taps the chip again or "Delete" on the card
+Then    The card goes. On Next a saved item is deleted, without a confirm question and without checking if customers
+        take it.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-039  Recurring or On-demand
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   any item card
+When    the owner switches "Recurring" / "On-demand"
+Then    The choice is saved with the item. A new own item starts as Recurring.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-040  Template card shows unit
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   a template card
+When    it shows
+Then    "Unit: L · rate per pack size" (with that item's unit). The name and unit of a template item cannot be
+        changed here.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-041  Add your own item
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   step 2
+When    the owner taps "Add item"
+Then    A dashed card "Your own item" appears with "Item name" (placeholder "e.g. Paneer, Eggs, Magazine"), kind,
+        unit chips, one empty pack size, "Add pack size" and a delete button.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-042  Built-in units
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   an own item
+When    the unit chips show
+Then    L, ml, kg, g, piece, copy, then any custom units marked "custom", then "Add custom unit". Note: "Custom
+        units work for any item and any pack size."
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-043  Add a custom unit
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   the sheet "Add custom unit" ("Works for any item and any pack size.")
+When    the owner enters a name (max 20), an optional "Label on bills" (max 10) and taps "Add unit"
+Then    The unit is saved at once (not waiting for Next) and selected on that item. An empty bill label uses the
+        unit name.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-044  Quick picks
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   the custom unit sheet
+When    the owner taps packet, bottle, bundle, dozen or can
+Then    The name box is filled with it.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-045  Custom unit checks
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   the custom unit sheet
+When    the name is empty or matches a built-in or custom unit (capital letters ignored)
+Then    "Enter a unit name" or "That unit already exists". "Cancel" closes the sheet.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-046  No delete or edit of a custom unit
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   a saved custom unit
+When    the owner looks for a way to remove it
+Then    There is none.
+Status: PARTLY BUILT (custom units cannot be edited or removed)
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-047  Pack size rows
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   an item card
+When    the owner taps "Add pack size"
+Then    A new row with a pack size box and a rupee rate box is added. There is no button to remove one row; clear
+        both boxes to leave it out.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-048  How a pack size is read
+Role:   Owner
+Screen: none (calculation)
+Given   a pack label and the item's unit
+When    it is saved
+Then    It becomes a quantity in the item's unit: "500 ml" of a litre item = 0.5; "250g" of a kg item = 0.25; "1 L"
+        = 1; "1 packet" = 1; "2" = 2.
+Status: BUILT, unit tested
+Source: shared/src/pack.ts; shared/src/shared.test.ts
+
+AC-02-049  Unit words that do not match are not checked
+Role:   Owner
+Screen: none (calculation)
+Given   a litre item
+When    the owner types a pack "500 g"
+Then    It is accepted and read as 500 litres.
+Status: BUILT, not tested with a real account
+Source: shared/src/pack.ts
+
+AC-02-050  Rate entry
+Role:   Owner
+Screen: none (calculation)
+Given   a rate box
+When    the owner types 40, ₹40 or 1,250.5
+Then    It is stored in paise: 4000, 4000, 125050. Zero, empty, letters or more than 2 decimals are not accepted.
+Status: BUILT, unit tested
+Source: shared/src/pack.ts; shared/src/shared.test.ts
+
+AC-02-051  Item checks on Next
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   an item with a problem
+When    the owner taps Next
+Then    Nothing on the step is saved and errors show:
+        - "Give the item a name"
+        - "Pick a unit"
+        - "Start with a number, like 500 ml"
+        - "Enter a rate"
+        - "Add at least one pack size with a rate"
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-052  Suggested pack without a rate blocks Next
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   a Milk card where only the 1 L rate is filled
+When    the owner taps Next
+Then    The 500 ml row shows "Enter a rate". The owner must give a rate or clear the 500 ml text.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-053  No items at all
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   no chips picked
+When    the step shows and the owner taps Next
+Then    The hint "Pick the items you sell. You can skip this and add them later in Settings." shows, and Next is
+        allowed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ItemsStep.tsx; app/src/features/setup/templates.ts
+
+AC-02-054  Saving a changed rate keeps history
+Role:   Owner
+Screen: none (data)
+Given   an item with a saved rate of Rs 78
+When    the owner changes it to Rs 80 and saves on 24 December
+Then    A new rate record is added from that day (India date). The old record stays. Days before 24 December still
+        cost Rs 78. An unchanged rate adds nothing.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/data.ts
+
+AC-02-055  Rates cannot be edited or deleted
+Role:   Owner
+Screen: none (security rule)
+Given   a saved rate of a real business
+When    anyone tries to change or delete it
+Then    It is refused. The amount must be a whole number of paise, 0 or more.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (rates); tests/rules/firestore.test.ts
+
+AC-02-056  Wizard shows the normal rate only
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   an item that also has a Sunday rate set in Settings
+When    step 2 opens
+Then    The newest normal rate is shown and edited. Day rates are not shown and cannot be set in the wizard.
+Status: BUILT, unit tested
+Source: app/src/features/setup/data.ts; shared/src/rates.ts; shared/src/ledger.test.ts
+
+AC-02-057  Day rate wins over the normal rate
+Role:   Owner
+Screen: none (calculation)
+Given   normal rate Rs 78 and a Sunday rate Rs 80
+When    a delivery is priced
+Then    Sunday costs Rs 80, other days Rs 78. If the Sunday rate is cleared, Sunday goes back to Rs 78.
+Status: BUILT, unit tested
+Source: shared/src/rates.ts; shared/src/ledger.test.ts
+
+AC-02-058  Two rates from the same day
+Role:   Owner
+Screen: none (calculation)
+Given   two normal rates with the same start date
+When    the price is picked
+Then    The one created later is used.
+Status: BUILT, unit tested
+Source: shared/src/rates.ts; shared/src/ledger.test.ts
+
+--- Step 3: Areas, wings and route order ---
+
+AC-02-059  Add an area
+Role:   Owner
+Screen: /o/:bid/setup/3
+Given   step 3 ("Add an area", "Choose what kind of place it is")
+When    the owner picks "Society or apartments" or "Houses, row houses, plots", types a name and taps "Add area" or
+        Enter
+Then    The area is added to the list. The box label is "Name of the society or area" or "Name of the area". No
+        areas are pre-filled.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/AreasStep.tsx
+
+AC-02-060  Area name checks
+Role:   Owner
+Screen: /o/:bid/setup/3
+Given   the add box
+When    the name is empty or already used (capital letters ignored, both kinds)
+Then    "Enter a name" or "You already added this area".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/AreasStep.tsx
+
+AC-02-061  Edit an area name
+Role:   Owner
+Screen: /o/:bid/setup/3
+Given   an area card
+When    the owner taps "Edit", types and leaves the box or presses Enter
+Then    The new name is kept. An empty or duplicate name is silently ignored. The kind cannot be changed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/AreasStep.tsx
+
+AC-02-062  Remove an area
+Role:   Owner
+Screen: /o/:bid/setup/3
+Given   an area card
+When    the owner taps the X
+Then    It is removed at once. On Next it is deleted, without a confirm question and without checking for customers
+        in it.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/AreasStep.tsx
+
+AC-02-063  Societies start with no wings
+Role:   Owner
+Screen: /o/:bid/setup/3
+Given   a new society
+When    its card shows
+Then    "No wings or buildings yet. Skip this if the society has none." and only "Add wing / building". Note: "You
+        add wings one by one. Flats are not created here. You enter the flat number when you add each customer."
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/AreasStep.tsx
+
+AC-02-064  Add a wing
+Role:   Owner
+Screen: /o/:bid/setup/3
+Given   a society card
+When    the owner taps "Add wing / building", types "Wing or building name" (e.g. A, Tower 1, Rose Building) and
+        taps "Add" or Enter
+Then    The wing shows as a chip. "Cancel" closes the box without adding.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/AreasStep.tsx
+
+AC-02-065  Wing checks
+Role:   Owner
+Screen: /o/:bid/setup/3
+Given   the wing box
+When    it is empty or already used in this society
+Then    "Enter a name" or "This wing is already added".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/AreasStep.tsx
+
+AC-02-066  Remove a wing
+Role:   Owner
+Screen: /o/:bid/setup/3
+Given   a wing chip
+When    the owner taps its X
+Then    The wing is removed (saved on Next).
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/AreasStep.tsx
+
+AC-02-067  Houses need no wing
+Role:   Owner
+Screen: /o/:bid/setup/3
+Given   a houses area
+When    its card shows
+Then    "Houses, row houses, plots · no wing needed" and "After you add an area of this type, you enter the house or
+        plot number and a landmark with each customer."
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/AreasStep.tsx
+
+AC-02-068  No areas yet
+Role:   Owner
+Screen: /o/:bid/setup/3
+Given   no areas
+When    the step shows
+Then    A card "Houses, row houses and plots" / "No wing needed" explains. Next is allowed with no areas.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/AreasStep.tsx
+
+AC-02-069  Route order
+Role:   Owner
+Screen: /o/:bid/setup/3
+Given   two or more areas
+When    the owner uses the up and down arrows
+Then    The order changes; the first cannot go up and the last cannot go down. Saved on Next as the walking order.
+        With fewer than two: "Add two or more areas to set the order."
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/AreasStep.tsx
+
+AC-02-070  Area changes reach the join form
+Role:   Owner
+Screen: none (data)
+Given   a customer join code already exists
+When    areas are saved on step 3
+Then    The area and wing list stored with the code is updated, so new joiners see it.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/AreasStep.tsx; app/src/lib/join.ts
+
+--- Step 4: Delivery settings ---
+
+AC-02-071  Default values
+Role:   Owner
+Screen: /o/:bid/setup/4
+Given   a new business
+When    step 4 opens
+Then    Monday to Saturday; morning shift on, 5:30 AM to 8:00 AM; evening shift off (5:00 PM to 7:00 PM); cutoff
+        9:00 PM; applies "The night before".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/DeliveryStep.tsx; app/src/features/setup/data.ts
+
+AC-02-072  Delivery days
+Role:   Owner
+Screen: /o/:bid/setup/4
+Given   the day buttons M T W T F S S
+When    the owner taps a day
+Then    It turns on or off.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/DeliveryStep.tsx; app/src/features/setup/data.ts
+
+AC-02-073  Day summary text
+Role:   Owner
+Screen: none (calculation)
+Given   selected days
+When    the summary shows
+Then    All 7: "Every day". Six: "Every day except Sunday" (or the missing day). None: "No days selected". Three or
+        more in a row: "Mon to Fri". Otherwise a list such as "Mon, Wed".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/days.ts
+
+AC-02-074  At least one day
+Role:   Owner
+Screen: /o/:bid/setup/4
+Given   no day selected
+When    the owner taps Next
+Then    "Pick at least one delivery day".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/DeliveryStep.tsx; app/src/features/setup/data.ts
+
+AC-02-075  Time window
+Role:   Owner
+Screen: /o/:bid/setup/4
+Given   the "Delivery time window" card
+When    the owner sets "From" and "Until"
+Then    These are the morning shift times.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/DeliveryStep.tsx; app/src/features/setup/data.ts
+
+AC-02-076  End must be after start
+Role:   Owner
+Screen: /o/:bid/setup/4
+Given   a shift that is on
+When    Until is the same as or earlier than From
+Then    "The end time must be after the start time" shows under the day buttons. Shifts that are off are not
+        checked.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/DeliveryStep.tsx; app/src/features/setup/data.ts
+
+AC-02-077  Cutoff
+Role:   Owner
+Screen: /o/:bid/setup/4
+Given   "Cutoff for customer changes" ("After this time the order is locked and shows Contact vendor")
+When    the owner sets the time and "Applies to": "The night before" or "The same morning"
+Then    Both are saved. Example: 9:00 PM the night before means changes for 25 December close at 9:00 PM on 24
+        December.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/DeliveryStep.tsx; app/src/features/setup/data.ts
+
+AC-02-078  Shift switches
+Role:   Owner
+Screen: /o/:bid/setup/4
+Given   "Morning shift" and "Evening shift"
+When    the owner turns them on or off
+Then    Evening on shows "Evening from" and "Evening until"; off shows "Turn on if you also deliver in the evening".
+        Both shifts may be off and Next still works.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/DeliveryStep.tsx; app/src/features/setup/data.ts
+
+AC-02-079  Delivery settings reach staff and customers
+Role:   Owner
+Screen: none (data)
+Given   the step is saved
+When    the data is written
+Then    Cutoff, how it applies, delivery days and time zone are copied to the public profile.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/DeliveryStep.tsx; app/src/features/setup/data.ts
+
+--- Step 5: Customers ---
+
+AC-02-080  Join code is made on first view
+Role:   Owner
+Screen: /o/:bid/setup/5
+Given   a business with no customer code, with internet
+When    step 5 (or 7) opens
+Then    "Making your code..." shows, then "Customer join code" with 6 digits shown as 3 + 3. The same code is shown
+        next time.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/CustomersStep.tsx; app/src/features/setup/CustomerCodeCard.tsx
+
+AC-02-081  Code could not be made
+Role:   Owner
+Screen: /o/:bid/setup/5
+Given   no internet or the save fails
+When    the code is being made
+Then    "Could not make a code. Creating one needs an internet connection." with "Try again".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/CustomersStep.tsx; app/src/features/setup/CustomerCodeCard.tsx
+
+AC-02-082  Share the code
+Role:   Owner
+Screen: /o/:bid/setup/5
+Given   a code is shown
+When    the owner taps "Share on WhatsApp"
+Then    WhatsApp opens (the owner picks the chat) with, in the bill language: "Join {business} on {app} to see your
+        deliveries and bills: {link} (code {code})". Below the button: "Or send this link: {link}".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/share.ts
+
+AC-02-083  Approval note and adding by hand
+Role:   Owner
+Screen: /o/:bid/setup/5
+Given   step 5
+When    it shows
+Then    "Customers open the link or type the code, then you approve each one." and "Add customers yourself": "After
+        setup, open the Customers tab to add a customer with society, wing and flat number, or import a list." with
+        "{count} added so far." if there are any (counts at most 500).
+Status: PARTLY BUILT (no adding or importing inside the wizard)
+Source: app/src/features/setup/CustomersStep.tsx; brief section 4
+
+--- Step 6: Staff ---
+
+AC-02-084  Invite a helper
+Role:   Owner
+Screen: /o/:bid/setup/6
+Given   step 6, with internet
+When    the owner enters "Helper name" and a 10-digit "Phone number" and taps "Share invite link on WhatsApp"
+Then    A personal 6-digit code (single use, 7 days) is made, the invite is saved, WhatsApp opens to +91 that number
+        with "Hi {name}, join {business} on {app} as a delivery helper: {link} (code {code})", and the boxes clear.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/StaffStep.tsx; app/src/features/staff/data.ts
+
+AC-02-085  Helper input checks
+Role:   Owner
+Screen: /o/:bid/setup/6
+Given   the invite form
+When    the name has fewer than 2 characters or the phone is not 10 digits starting 6 to 9
+Then    "Enter the helper's name" / "Enter a 10-digit mobile number". The phone box keeps digits only.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/StaffStep.tsx
+
+AC-02-086  Invite failed
+Role:   Owner
+Screen: /o/:bid/setup/6
+Given   no internet
+When    the owner shares an invite
+Then    "Could not make the invite. Creating one needs an internet connection."
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/StaffStep.tsx
+
+AC-02-087  Invite note
+Role:   Owner
+Screen: /o/:bid/setup/6
+Given   step 6
+When    it shows
+Then    "This link is only for this helper and works once, for 7 days. When your helper joins, you approve them from
+        the Customers screen. You can revoke it later in Settings."
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/StaffStep.tsx
+
+AC-02-088  Invite list
+Role:   Owner
+Screen: /o/:bid/setup/6
+Given   at least one invite
+When    "Assign routes" shows
+Then    Each row has the first letter, name, "Invite sent · waiting to join" and "Pending".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/StaffStep.tsx
+
+AC-02-089  Assign areas to an invite
+Role:   Owner
+Screen: /o/:bid/setup/6
+Given   an invite and saved areas
+When    the owner ticks areas
+Then    The choice is saved at once. With no areas: "Add areas in step 3 to assign routes."
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/StaffStep.tsx
+
+AC-02-090  Remove an invite
+Role:   Owner
+Screen: /o/:bid/setup/6
+Given   an invite row
+When    the owner taps the bin
+Then    The code stops working and the invite is removed, without a confirm question. If it fails: "Could not revoke
+        the link. It needs an internet connection."
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/StaffStep.tsx
+
+AC-02-091  Staff is optional
+Role:   Owner
+Screen: /o/:bid/setup/6
+Given   step 6 with no invite
+When    the owner taps Next
+Then    Step 7 opens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/StaffStep.tsx
+
+--- Step 7: Review ---
+
+AC-02-092  Review rows
+Role:   Owner
+Screen: /o/:bid/setup/7
+Given   step 7
+When    it shows
+Then    Rows with "Edit": Business (name · UPI ID), Items and rates (item names · "3 pack sizes"), Areas ("1 society
+        · 1 house area · 2 wings"), Delivery, Customers ("{count} added"), Staff ("{count} invited").
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ReviewStep.tsx
+
+AC-02-093  Skipped rows
+Role:   Owner
+Screen: /o/:bid/setup/7
+Given   nothing entered for Business, Items, Areas or Staff
+When    the row shows
+Then    "Skipped for now".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ReviewStep.tsx
+
+AC-02-094  Delivery row text
+Role:   Owner
+Screen: none (calculation)
+Given   default settings
+When    the row shows
+Then    "Every day except Sunday · 5:30 AM to 8:00 AM · cutoff 9:00 PM". The morning times show even if the morning
+        shift is off.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ReviewStep.tsx
+
+AC-02-095  Edit from review
+Role:   Owner
+Screen: /o/:bid/setup/7
+Given   step 7
+When    the owner taps "Edit" on a row
+Then    That step opens. Its Next goes to the following step, not straight back to Review.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ReviewStep.tsx
+
+AC-02-096  Code on review
+Role:   Owner
+Screen: /o/:bid/setup/7
+Given   step 7
+When    it shows
+Then    The customer code card is shown, titled "Next, share your join code".
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/ReviewStep.tsx
+
+--- Sample data ---
+
+AC-02-097  Offer sample data
+Role:   Owner
+Screen: /o/setup
+Given   step 1 with no business
+When    it shows
+Then    A card "Just looking around?" / "Makes a sample dairy with items, areas and 12 customers. You can delete it
+        with one tap." with "Try with sample data". It is not shown once a business exists.
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/BusinessStep.tsx
+
+AC-02-098  What the sample contains
+Role:   Owner
+Screen: /o/:bid/today
+Given   the person taps "Try with sample data"
+When    it is created
+Then    - business "Sample Dairy (demo)", UPI ID sampledairy@upi, marked as sample and as setup done
+        - Milk - Cow 500 ml Rs 40 and 1 L Rs 78; Curd 500 g Rs 35; Newspaper 1 copy Rs 6
+        - areas "Green Valley" (wings A, B) and "Lake View Row Houses"
+        - 12 customers (9 in Green Valley, 3 in row houses), each with a daily order
+        - the Today screen opens
+Status: BUILT, not tested with a real account
+Source: app/src/features/setup/data.ts
+
+AC-02-099  Sample banner
+Role:   Owner
+Screen: every owner screen of the sample business
+Given   a sample business
+When    any owner screen shows
+Then    "Sample data. Nothing here is real and it is left out of totals and backups." with "Delete sample data".
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/DemoBanner.tsx
+
+AC-02-100  Delete sample data asks first
+Role:   Owner
+Screen: every owner screen of the sample business
+Given   the sample banner
+When    the owner taps "Delete sample data"
+Then    A confirm box: "Delete the sample data?" / "The sample dairy, its items, areas and customers will be
+        removed. Your real business is not touched."
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx
+
+AC-02-101  Sample data is deleted
+Role:   Owner
+Screen: /o/:bid
+Given   the owner confirms
+When    deletion runs
+Then    The button reads "Deleting...", records are removed in pages of 400, "Sample data deleted" shows and
+        /o/setup opens. On failure: "Could not delete the sample data. Check your connection and try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx; app/src/features/setup/data.ts
+
+AC-02-102  Some sample records are left behind
+Role:   Owner
+Screen: none (data)
+Given   a sample business where complaints, one-time orders, change history or helper invite codes were made
+When    it is deleted
+Then    Those records are not removed by the delete.
+Status: PARTLY BUILT (delete list misses complaints, oneTimeOrders, deliveryLog, offer views and personal invite
+        codes)
+Source: app/src/features/setup/data.ts
+
+AC-02-103  Only a sample business can be deleted
+Role:   Owner
+Screen: none (security rule)
+Given   a business
+When    someone tries to delete it, or to mark a real business as sample
+Then    Only the owner can delete, and only a business created as sample. The sample mark can never be changed
+        later.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (businesses); tests/rules/firestore.test.ts

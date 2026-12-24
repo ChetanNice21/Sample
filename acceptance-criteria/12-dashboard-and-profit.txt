@@ -1,0 +1,403 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 12: Dashboard and profit
+Covers: Owner dashboard (today, week, month, charts, items, collections, attention list) and estimated profit with
+        purchase costs. "Rs" means the rupee sign on screen; "-" also stands for the dot and minus signs.
+Code read: app/src/features/dashboard/{DashboardPage.tsx,data.ts};
+        app/src/features/settings/{ProfitPage.tsx,costs.ts}; app/src/features/today/{TodayPage.tsx,data.ts} (summary);
+        shared/src/{profit,ledger,rates}.ts and tests (profit, step9);
+        app/src/components/app/{EarningsHero,BarRows,AttentionRow,AmountText}.tsx;
+        app/src/locales/en/{dashboard,settings}.json; firestore.rules (itemCosts, dailySummaries)
+============================================================
+
+--- Opening the dashboard ---
+
+AC-12-001  Where the dashboard is
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   The owner is signed in.
+When    They want to see numbers.
+Then
+        - Desktop: "Dashboard" in the left menu.
+        - Phone: chart icon on the Today screen or the Billing screen (not a bottom tab).
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx; app/src/features/today/TodayPage.tsx;
+        app/src/features/billing/BillingPage.tsx
+
+AC-12-002  Header, loading and error
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   The page opens.
+When    Data loads or fails.
+Then
+        - Business name and "Dashboard" (logo on phone).
+        - "Loading..." while loading.
+        - "Could not load the dashboard", "Check your connection and try again.", "Try again" (reloads the page).
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx
+
+AC-12-003  Where the numbers come from
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   Deliveries were marked on Today.
+When    The dashboard shows.
+Then
+        - Counts and money come from one daily summary per day (at most 31), not from the delivery records.
+        - A day whose Today screen was never opened counts as nothing.
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx; app/src/features/dashboard/data.ts;
+        app/src/features/today/TodayPage.tsx
+
+AC-12-004  When the daily summary is written
+Role:   Owner
+Screen: /o/:bid/today
+Given   Today is open for a day, online, with rates loaded.
+When    Marks are made.
+Then
+        - The summary is saved 30 seconds after the last change.
+        - Nothing is saved while offline, or if the sheet is cut off by its limit, or if nothing changed.
+        - If the screen is left within 30 seconds, that change is not yet in the summary.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/TodayPage.tsx; app/src/features/today/data.ts
+
+--- Today, week, month ---
+
+AC-12-005  Period switch
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   The dashboard.
+When    The owner picks "Today", "Week" or "Month".
+Then
+        - Today is the default.
+        - "Week" is the last 7 days including today. "Month" is this calendar month.
+        - Days use India time (the business time zone).
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx
+
+AC-12-006  Earnings card
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   Summaries for the period.
+When    The card shows.
+Then
+        - Title "Earned today", "Earned, last 7 days" or "Earned in {month}".
+        - Value = delivered quantity x rate of the day, added over the period (not rounded to the rupee).
+        - Three tiles: Delivered, Pending, Skipped counts. "Not delivered" has no tile.
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx; app/src/components/app/EarningsHero.tsx;
+        app/src/features/today/data.ts
+
+AC-12-007  Unpriced items warning
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   Delivered items with no rate in the period.
+When    The page shows.
+Then    "{count} delivered item has no rate, so it is not counted. Set the rates in Settings." (or "items have").
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx
+
+AC-12-008  No numbers yet
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   The period has no summary.
+When    The page shows.
+Then    "No numbers yet for this period. Open Today and mark deliveries; the totals appear a few seconds later."
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx
+
+--- Items and charts ---
+
+AC-12-009  Delivered by item
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   Deliveries in the period.
+When    The card shows.
+Then
+        - Title "Delivered today by item", "... this week ..." or "... this month ...".
+        - One bar per item and unit with total quantity (including extras and part deliveries), biggest first.
+        - Empty: "Nothing delivered yet."
+        - No rupee value per item here.
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx; app/src/components/app/BarRows.tsx;
+        app/src/features/today/data.ts
+
+AC-12-010  Daily earnings chart
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   The "Daily earnings" card.
+When    It shows.
+Then
+        - Today and Week: 7 bars with day names, side note "Last 7 days - today Rs ...".
+        - Month: one bar per day from 1 to today, side note is the month name.
+        - The last bar (today) is solid; others lighter. A day with no summary is flat.
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx; app/src/components/app/BarRows.tsx
+
+AC-12-011  Numbers per society
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   A business with several societies.
+When    The owner looks for society-wise numbers.
+Then    Not built. The dashboard has no society-wise counts, earnings or dues.
+Status: PARTLY BUILT (the brief asks for a society-wise breakdown)
+Source: app/src/features/dashboard/DashboardPage.tsx; docs/PRODUCT_BRIEF.md
+
+--- Collections ---
+
+AC-12-012  Billed, collected, outstanding
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   Card "Collections - {month}".
+When    It shows.
+Then
+        - "Billed" = this month's delivered value so far (from summaries).
+        - "Collected" = payment entries dated this month (discounts not counted).
+        - "Outstanding" = all positive customer dues + "Billed".
+        - Note "Billed is this month's deliveries so far. Outstanding also counts earlier dues from the ledger."
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx; app/src/features/dashboard/data.ts
+
+AC-12-013  Collected percent bar
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   Dues Rs 5,000, billed this month Rs 2,000, collected Rs 3,000.
+When    The bar shows.
+Then    Outstanding Rs 7,000. Percent = 3000 / (7000 + 3000) = 30% collected. At most 100%.
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx
+
+AC-12-014  What outstanding does not include
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   Last month is not closed, or a customer has an advance.
+When    Outstanding is shown.
+Then
+        - Last month's deliveries are missing until that month is closed.
+        - A customer's advance is not taken off this month's "Billed" part, so the number can be higher than real.
+Status: BUILT, not tested with a real account (read from code)
+Source: app/src/features/dashboard/DashboardPage.tsx; app/src/features/dashboard/data.ts; docs/LATER.md
+
+AC-12-015  Customers owing 2 months or more
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   At least one such customer.
+When    The card shows.
+Then
+        - Row "{n} customer owes for 2+ months (Billing, "Due 2+ months")".
+        - It opens Billing (on the "All customers" filter).
+        - Removed customers can be counted here but are not in the Billing list.
+Status: BUILT, not tested with a real account (read from code)
+Source: app/src/features/dashboard/DashboardPage.tsx; app/src/features/dashboard/data.ts;
+        app/src/features/customers/data.ts
+
+AC-12-016  Biggest dues
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   Customers owe money.
+When    The card shows.
+Then
+        - Up to 3 customers with the biggest dues: name, society and flat, amount.
+        - Removed customers are hidden.
+        - If none: "No customer owes anything from earlier."
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx; app/src/features/dashboard/data.ts
+
+AC-12-017  Dues numbers are refreshed
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   Collections were loaded.
+When    The owner opens the dashboard again.
+Then    The dues numbers are reused for up to 10 minutes, and dropped at once after a money entry made on this device.
+        Offline, they are worked out from the saved copy on the phone.
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/data.ts; app/src/features/billing/ledger.ts
+
+--- Needs your attention ---
+
+AC-12-018  Attention rows
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   Things wait for the owner.
+When    The card "Needs your attention" shows.
+Then    In this order, only rows with a count above zero:
+        - "{n} 'Not received' complaint(s)" opens complaints
+        - "{n} payment(s) to confirm ("I have paid")" opens Billing
+        - "{n} customer(s) changed tomorrow's order" opens Today
+        - "{n} new join request(s)" opens Customers
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx; app/src/features/dashboard/data.ts;
+        app/src/components/app/AttentionRow.tsx
+
+AC-12-019  Nothing waiting
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   All counts are zero.
+When    The card shows.
+Then    "All clear. Payment claims, "Not received" complaints, changed orders and join requests show here."
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx
+
+AC-12-020  Limits of attention counts
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   Very many items, or offline.
+When    Counts are loaded.
+Then
+        - Order changes count up to 100 and join requests up to 50.
+        - Claims and complaints need internet; if they cannot be counted they show as 0 (row hidden).
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/data.ts
+
+--- Estimated profit ---
+
+AC-12-021  Profit card on the dashboard
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   Purchase costs are entered and summaries include profit.
+When    A period is chosen.
+Then
+        - "Estimated profit today", "... last 7 days" or "... in {month}".
+        - Value = earned - cost; negative shows in red.
+        - "Earned Rs ..., minus cost Rs ..." and "Estimate: revenue minus the purchase cost of what was delivered."
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx
+
+AC-12-022  Dashboard with no profit data
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   No day in the period has profit data.
+When    The page shows.
+Then    A dashed link "Optional: add what you pay for items to see estimated profit here." opens Purchase cost and
+        profit.
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx
+
+AC-12-023  Items with no cost and days without costs
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   Some items have no cost, or some days were saved before costs.
+When    The profit card shows.
+Then
+        - "Rs ... from items with no cost is left out."
+        - "Counts {days} of {of} days (costs were added later)."
+Status: BUILT, not tested with a real account
+Source: app/src/features/dashboard/DashboardPage.tsx
+
+AC-12-024  Profit maths
+Role:   Owner
+Screen: none (calculation)
+Given   2 L milk sold at Rs 60 with cost Rs 52 per L, and 1 curd sold at Rs 30 with cost Rs 26.
+When    Profit is worked out.
+Then    Earned Rs 150, cost Rs 130, profit Rs 20.
+Status: BUILT, unit tested
+Source: shared/src/profit.ts; shared/src/profit.test.ts
+
+AC-12-025  What counts in profit
+Role:   Owner
+Screen: none (calculation)
+Given   A day's rows.
+When    Profit is worked out.
+Then
+        - Only delivered rows count; a part delivery counts what was delivered; extras and one-time orders count.
+        - Not delivered, skipped and pending count nothing.
+        - A line with no selling rate is left out completely.
+Status: BUILT, unit tested
+Source: shared/src/profit.ts; shared/src/profit.test.ts
+
+AC-12-026  Selling rate and cost of that day
+Role:   Owner
+Screen: none (calculation)
+Given   The selling rate changed.
+When    Profit is worked out.
+Then    Each day uses its own selling rate. The cost used is the one saved when that day's summary was last written;
+        older days are not worked out again when costs change.
+Status: BUILT, unit tested (only the rate-of-day part is tested)
+Source: shared/src/profit.ts; shared/src/profit.test.ts; docs/LATER.md
+
+AC-12-027  Profit rounding
+Role:   Owner
+Screen: none (calculation)
+Given   200 half-litre lines at cost Rs 48.01 per L.
+When    Cost is added.
+Then    Cost is Rs 4,801. It is summed per item and rounded once, so it does not drift.
+Status: BUILT, unit tested
+Source: shared/src/profit.ts; shared/src/step9.test.ts
+
+AC-12-028  Per-pack cost applies to that pack only
+Role:   Owner
+Screen: none (calculation)
+Given   A cost saved "per pack" for 400 g curd.
+When    Another pack size is delivered.
+Then    That line is not costed; its value shows as left out.
+Status: BUILT, unit tested
+Source: shared/src/profit.ts; shared/src/profit.test.ts
+
+--- Purchase cost screen ---
+
+AC-12-029  Open Purchase cost and profit
+Role:   Owner
+Screen: /o/:bid/settings/profit
+Given   Settings.
+When    The owner taps "Purchase cost and profit".
+Then
+        - Title, "Optional", section "What you pay per unit": "Used only to estimate profit. Customers and helpers
+          never see this."
+        - Back button to Settings. "Loading..." or "Could not load costs" with "Try again".
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ProfitPage.tsx
+
+AC-12-030  One cost box per item
+Role:   Owner
+Screen: /o/:bid/settings/profit
+Given   Active items with pack sizes.
+When    The list shows.
+Then
+        - Label "{item}, per {unit}".
+        - An item with a single pack whose size is not 1 (for example 400 g) shows "{item} {pack}, per pack".
+        - Empty box shows "Not set". With no items: "Add items in setup first."
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ProfitPage.tsx
+
+AC-12-031  Save costs
+Role:   Owner
+Screen: /o/:bid/settings/profit
+Given   Cost boxes.
+When    The owner taps "Save costs".
+Then
+        - A wrong value shows "Enter a cost like 62" and nothing is saved. Zero is not allowed.
+        - An emptied box removes that cost.
+        - No change: "Nothing changed".
+        - Else: "Costs saved. Profit counts them from the next daily summary." Works offline.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ProfitPage.tsx; app/src/features/settings/costs.ts
+
+AC-12-032  Costs are private to the owner
+Role:   Owner, Helper, Customer
+Screen: none (permission)
+Given   A helper, customer or another vendor.
+When    They try to read or write costs or daily summaries.
+Then    It is refused. A cost must be whole paise above 0 and at most Rs 10,00,000, per "unit" or "pack".
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-12-033  Today's profit on this screen
+Role:   Owner
+Screen: /o/:bid/settings/profit
+Given   Today's summary.
+When    The card "Estimated profit today" shows.
+Then
+        - Profit, "Earned Rs ..., minus cost Rs ...", and "Rs ... earned from items with no cost is left out."
+        - No costs: "Add what you pay for at least one item to see an estimate."
+        - Costs but no figure: "Nothing delivered yet today. The estimate appears a few seconds after you mark
+          deliveries."
+        - Formula line "Estimate = what delivered items earned minus the cost of the delivered quantities..."
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ProfitPage.tsx
+
+AC-12-034  Profit by item today
+Role:   Owner
+Screen: /o/:bid/settings/profit
+Given   Today's profit has items.
+When    The page shows.
+Then    Card "By item today" lists each costed item with its profit; a loss is red.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/ProfitPage.tsx; shared/src/profit.ts

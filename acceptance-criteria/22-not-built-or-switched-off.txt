@@ -1,0 +1,868 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 22: Not built, switched off or simplified
+Covers: everything in the brief or design that is missing, off, simpler than asked, or not proven yet. It also lists
+known problems. Testers do not need to report these again.
+Code read: docs/PRODUCT_BRIEF.md, docs/LATER.md, docs/PAID_FEATURES.md, docs/PHASE1_GAPS.md, PENDING.md,
+firestore.rules, app/src (searched)
+Note: statuses here are NOT BUILT, SWITCHED OFF, PARTLY BUILT, BUILT ANOTHER WAY NOT PROVEN and KNOWN PROBLEM. Given
+/ When / Then describes what a tester will see today.
+============================================================
+
+--- Switched off by a setting ---
+
+AC-22-001  Phone OTP sign-in
+Role:   Any
+Screen: /welcome, /join
+Given   the brief asks for phone OTP as a fallback sign-in
+When    a person opens Welcome or Join
+Then    no phone button is shown. Sign-in is by Google or by email + password. The OTP code is kept in the app.
+Status: SWITCHED OFF (VITE_ENABLE_PHONE_AUTH=false; SMS costs)
+Source: docs/LATER.md item 5; docs/PAID_FEATURES.md section A; brief section 3
+
+AC-22-002  Linking a customer by phone number
+Role:   Customer
+Screen: /join
+Given   the owner already added a customer's phone number
+When    that customer signs in
+Then    they are NOT linked automatically. They must use a join code or link, and the owner approves.
+Status: SWITCHED OFF (needs phone OTP and Cloud Functions)
+Source: docs/LATER.md item 6; brief section 3
+
+AC-22-003  Cloud Functions
+Role:   Any
+Screen: none (server)
+Given   server code for join codes and profiles exists in functions/
+When    the app runs
+Then    none of it is called. Everything runs on the person's device plus the security rules.
+Status: SWITCHED OFF (VITE_ENABLE_FUNCTIONS=false; needs the Blaze plan)
+Source: docs/LATER.md item 4; brief section 15
+
+AC-22-004  File storage
+Role:   Owner
+Screen: none (server)
+Given   the brief lists Cloud Storage
+When    the app runs
+Then    no storage is used. Backups go to the owner's Google Drive.
+Status: SWITCHED OFF (needs the Blaze plan)
+Source: docs/LATER.md item 16; docs/PAID_FEATURES.md section A
+
+--- Not built ---
+
+AC-22-005  Push notifications
+Role:   Customer, Owner
+Screen: none
+Given   the brief asks for alerts when the app is closed (delivery done, cutoff reminder, bill ready, payment
+        confirmed, out of stock, offers)
+When    one of these happens while the app is closed
+Then    no alert appears. People see news in the app's notification list, and the owner can share on WhatsApp.
+Status: NOT BUILT
+Source: docs/LATER.md item 17; docs/PAID_FEATURES.md section A; brief section 12
+
+AC-22-006  Pictures on offers and logos
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   the brief allows an optional image on an offer
+When    the owner creates an offer
+Then    there is no image upload. The owner picks a colour and an icon.
+Status: NOT BUILT (needs Blaze)
+Source: docs/LATER.md items 16 and 37; brief section 11
+
+AC-22-007  Import from phone contacts
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the brief mentions importing customers from contacts
+When    the owner adds customers
+Then    they can add by hand, by CSV or Excel file, or by a join code. Contacts import is not there.
+Status: NOT BUILT
+Source: no contacts code in app/src; brief section 4
+
+AC-22-008  Command bar on desktop
+Role:   Owner
+Screen: desktop screens
+Given   the brief asks for a Ctrl/Cmd+K command bar
+When    the owner presses Ctrl+K or Cmd+K
+Then    no command bar opens.
+Status: NOT BUILT
+Source: no such code in app/src; docs/PHASE1_GAPS.md; brief section 14
+
+AC-22-009  Desktop table extras
+Role:   Owner
+Screen: /o/:bid/today
+Given   the design shows sort arrows, a Columns menu, sidebar badges and a collapsible sidebar
+When    the owner opens Today on a desktop
+Then    these are not there.
+Status: NOT BUILT
+Source: docs/PHASE1_GAPS.md (Fixed in Phase 3 Step 7, Not done)
+
+AC-22-010  Custom fields on items
+Role:   Owner
+Screen: /o/:bid/setup/:step
+Given   the design shows "Add custom field" on an item
+When    the owner edits an item
+Then    the button is not shown.
+Status: NOT BUILT (owner's decision, not in the brief)
+Source: docs/LATER.md item 15
+
+AC-22-011  Drag to change the route order
+Role:   Owner
+Screen: /o/:bid/setup/:step
+Given   the brief asks for drag to reorder societies
+When    the owner sets the order
+Then    they use up and down buttons instead of dragging.
+Status: BUILT ANOTHER WAY
+Source: docs/LATER.md item 23; brief section 4
+
+AC-22-012  Limit on guessing join codes
+Role:   Any
+Screen: /join
+Given   join codes have 6 digits
+When    a signed-in person tries many codes
+Then    nothing stops them trying. A correct guess only sends a request, which the owner must approve. A decision is
+        REQUIRED before public launch.
+Status: NOT BUILT
+Source: docs/LATER.md item 3; docs/PAID_FEATURES.md section A; PENDING.md A5
+
+AC-22-013  Leaving a vendor
+Role:   Customer
+Screen: /c/profile
+Given   a customer no longer uses a vendor
+When    they look for a way to leave
+Then    there is none in the app. The owner removes the customer.
+Status: NOT BUILT
+Source: docs/LATER.md item 39
+
+AC-22-014  Deleting an account
+Role:   Any
+Screen: none
+Given   a person wants to delete their account
+When    they look for this in the app
+Then    there is no such screen.
+Status: NOT BUILT
+Source: docs/LATER.md item 47
+
+AC-22-015  Clean up of old records
+Role:   Owner
+Screen: none
+Given   history and deliveries grow each day
+When    the free 1 GiB store gets near full (estimate: 13 to 18 months at 5 vendors of 200 customers)
+Then    there is no clean-up action yet.
+Status: NOT BUILT
+Source: docs/LATER.md item 45
+
+AC-22-016  Automatic payment confirmation
+Role:   Owner, Customer
+Screen: none
+Given   a customer pays by UPI
+When    the money reaches the vendor
+Then    the app does not know by itself. The customer taps "I have paid" and the owner confirms. No payment gateway
+        is a fixed product rule.
+Status: NOT BUILT (by design)
+Source: docs/PAID_FEATURES.md section B; brief section 7
+
+AC-22-017  Automatic WhatsApp sending
+Role:   Owner
+Screen: /o/:bid/billing/send
+Given   bills are ready
+When    the owner sends them
+Then    WhatsApp opens for one customer at a time and the owner presses send. There is no automatic bulk sending.
+Status: NOT BUILT (by design, no Business API)
+Source: docs/PAID_FEATURES.md section B; brief section 8
+
+AC-22-018  Usage analytics and crash reports
+Role:   Any
+Screen: none
+Given   the app is used
+When    an error happens or a screen is opened
+Then    nothing is sent to an analytics or crash service.
+Status: NOT BUILT
+Source: docs/LATER.md item 19; docs/PAID_FEATURES.md section B
+
+AC-22-019  Server that is live
+Role:   Any
+Screen: none
+Given   the app is built
+When    a real vendor wants to use it
+Then    it is not deployed and there is no separate production Firebase project yet.
+Status: NOT BUILT
+Source: docs/LATER.md items 2 and 18; docs/DEPLOY.md
+
+--- Built in a simpler way than the brief ---
+
+AC-22-020  Nightly backup
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the brief asks for a backup every night
+When    the app is closed at night
+Then    no backup is made. The owner uses "Back up now" or a once-a-day backup when they open the app.
+Status: BUILT ANOTHER WAY
+Source: docs/LATER.md item 38; docs/PAID_FEATURES.md section A; brief section 10
+
+AC-22-021  Month close
+Role:   Owner
+Screen: /o/:bid/billing
+Given   the brief expects bills to be created by a server
+When    a new month starts
+Then    nothing happens until the owner closes the month by hand. Until then last month's charges are missing from
+        dues.
+Status: BUILT ANOTHER WAY
+Source: docs/LATER.md item 28; brief section 15
+
+AC-22-022  Changing a delivery after the month is closed
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the brief says editing a past delivery recalculates the bill
+When    the owner edits a delivery of a closed month
+Then    the saved bill does NOT change. The owner adds an extra charge or a discount.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 26; brief section 17
+
+AC-22-023  Daily totals and tomorrow's list
+Role:   Owner
+Screen: /o/:bid/today, /o/:bid/dashboard
+Given   a server was planned to build these
+When    the owner does not open the app on some day
+Then    that day has no saved summary, so the dashboard and profit miss it. The owner's device builds these when the
+        app is open.
+Status: BUILT ANOTHER WAY
+Source: docs/LATER.md items 7, 9 and 40
+
+AC-22-024  Summary of tomorrow's changes
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   the brief asks for one alert at the cutoff
+When    the cutoff passes
+Then    no alert is sent. The changes are in the dashboard's attention list when the owner opens it.
+Status: BUILT ANOTHER WAY
+Source: docs/PAID_FEATURES.md section A; brief section 12
+
+AC-22-025  PDF bill
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   the brief asks for a PDF download
+When    the owner asks for a PDF
+Then    the print window opens and the owner chooses "Save as PDF". WhatsApp cannot attach it by itself.
+Status: BUILT ANOTHER WAY
+Source: docs/LATER.md item 33; brief section 8
+
+AC-22-026  UPI app icons
+Role:   Customer
+Screen: /c/pay
+Given   the design shows GPay, PhonePe, Paytm and BHIM icons
+When    an Android customer pays
+Then    there is one button, and Android shows its own list of UPI apps.
+Status: BUILT ANOTHER WAY
+Source: docs/LATER.md item 29
+
+AC-22-027  Pay link is not signed
+Role:   Customer
+Screen: /pay
+Given   the WhatsApp pay link holds the UPI ID, name and amount
+When    someone edits the link and forwards it
+Then    the page shows the edited UPI ID. Badly formed values are refused, but a changed valid UPI ID is not
+        detected.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 32
+
+AC-22-028  "I have paid" without the app
+Role:   Customer
+Screen: /pay
+Given   a customer has no DoorDelee account
+When    they pay from the WhatsApp link
+Then    they cannot tap "I have paid". They tell the vendor, who records the payment.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 31
+
+AC-22-029  One payment claimed two ways
+Role:   Customer, Owner
+Screen: /c/pay, /o/:bid/claims/:claimId
+Given   a customer sends a claim without a UTR
+When    they send the same payment again with the UTR
+Then    the owner sees two claims and must reject one. The app does not warn.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 30
+
+AC-22-030  Bulk send covers the last closed month
+Role:   Owner
+Screen: /o/:bid/billing/send
+Given   the current month is still open
+When    the owner opens the one-by-one list
+Then    it uses the last closed month. A skipped customer comes back when the page is reloaded.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 34
+
+AC-22-031  Payment status filter
+Role:   Owner
+Screen: /o/:bid/billing
+Given   there are more customers than the page has loaded
+When    the owner filters by Unpaid, Partial, Payment claimed or Paid
+Then    only the loaded customers are filtered.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 35
+
+AC-22-032  Customer's Bills tab
+Role:   Customer
+Screen: /c/bills
+Given   the design shows payments applied by date
+When    the customer opens Bills
+Then    dated "payments applied" rows are not shown; only advance credit is mentioned. The card covers the latest
+        closed month.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 27
+
+AC-22-033  Customer plan change keeps the days
+Role:   Customer
+Screen: /c/order
+Given   a customer changes their regular plan
+When    they pick items and a start date
+Then    they can change items and quantities, not the delivery days. The owner changes the days.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 36
+
+AC-22-034  One-time order on a non-delivery day
+Role:   Customer
+Screen: /c/order
+Given   the vendor does not deliver on Sundays
+When    a one-time order is saved for a Sunday
+Then    it does not appear in the vendor's list.
+Status: PARTLY BUILT
+Source: docs/LATER.md items 36 and 40
+
+AC-22-035  Quantity limit is in the app only
+Role:   Customer
+Screen: /c/home
+Given   the app limits a one-day change to 20 packs
+When    someone uses a changed copy of the app
+Then    the rules do not check the quantity on each line. (The 90-day pause limit IS in the rules; LATER item 8b is
+        out of date on that point.)
+Status: PARTLY BUILT
+Source: docs/LATER.md items 8 and 8b; firestore.rules (orderChanges, pauses)
+
+AC-22-036  Backup and restore limits
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the owner backs up with Google Drive
+When    the Google permission of about one hour ends
+Then    the owner taps once to allow it again. Other limits are listed in LATER item 38.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 38
+
+AC-22-037  Import only adds customers
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   a file holds customers that already exist
+When    the owner imports it
+Then    existing customers are never changed, and societies, wings and items are never created.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 41
+
+AC-22-038  Several vendors: limits
+Role:   Customer
+Screen: /c/home
+Given   a customer has several vendors
+When    they read the All vendors summary
+Then    month amounts are estimates from current rates. Vendor colours repeat after three vendors.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 39
+
+AC-22-039  Profit is an estimate
+Role:   Owner
+Screen: /o/:bid/settings/profit
+Given   the owner entered purchase costs
+When    they look at profit
+Then    it uses the cost saved when each day's summary was last written. Days without a summary or a cost are
+        missing.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 40
+
+AC-22-040  Some saves wait for the internet
+Role:   Owner
+Screen: settings screens
+Given   the owner is offline
+When    they save holidays, helpers, setup steps or an import
+Then    the button keeps spinning until the network is back. Marking, payments, rates and purchase costs do not
+        wait. (LATER item 44 also names rates and costs; the code no longer waits for those.)
+Status: PARTLY BUILT
+Source: docs/LATER.md item 44
+
+AC-22-041  Vendor name before sign-in
+Role:   Customer
+Screen: /join/:code
+Given   the design shows the vendor's name before sign-in
+When    a person opens a join link while signed out
+Then    the name appears only after they sign in.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 11
+
+AC-22-042  Helper limits
+Role:   Owner, Helper
+Screen: /o/:bid/settings/helpers
+Given   the owner takes over a route while the helper is offline
+When    the helper's phone syncs
+Then    marks the phone sends after the takeover are refused, even if they were made before it.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 25b; firestore.rules (deliveries)
+
+AC-22-043  Text that stays English
+Role:   Any
+Screen: several
+Given   the app is in Hindi or Marathi
+When    an import, backup, offer or credit check shows a problem
+Then    some of these messages are still in English. All translations were written by an AI and still need a native
+        speaker's review.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 42
+
+AC-22-044  Small accessibility gaps
+Role:   Any
+Screen: several
+Given   a person uses large touch or a screen reader
+When    they use the desktop Today table or a bottom sheet
+Then    the row checkboxes are 20 px, many sheets have no description, and there is no visible close button. No
+        screen-reader check was done.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 43
+
+AC-22-045  Theme gaps
+Role:   Any
+Screen: /appearance
+Given   a person picks a theme other than Indigo
+When    they look at the installed app's icon
+Then    the icon and splash colour stay Indigo. The design pictures still show green.
+Status: PARTLY BUILT
+Source: docs/LATER.md item 48
+
+--- Built but never proven ---
+
+AC-22-046  Rules tests
+Role:   Tester
+Screen: none (GitHub Actions)
+Given   the rules tests are written
+When    the workflow runs on GitHub
+Then    it stops before the first test, because it installs Java 21 and firebase-tools needs Java 25. The tests must
+        be green before any real user.
+Status: NOT PROVEN
+Source: docs/LATER.md items 1 and 46; .github/workflows/rules-tests.yml
+
+AC-22-047  Real accounts and phones
+Role:   Tester
+Screen: all signed-in screens
+Given   the app is built
+When    a tester follows PENDING.md A4
+Then    every signed-in flow still has to be tried once with real accounts: owner, helper and customer.
+Status: NOT PROVEN
+Source: PENDING.md A4; docs/LATER.md item 46
+
+AC-22-048  Real iPhone
+Role:   Tester
+Screen: all
+Given   the app is meant to work on iPhone
+When    it is installed from Safari
+Then    sign-in, offline use and stored data have not been tried on an iPhone.
+Status: NOT PROVEN
+Source: docs/LATER.md items 18 and 22
+
+AC-22-049  Speed of Today on a real phone
+Role:   Tester
+Screen: /o/:bid/today
+Given   only signed-out pages were measured
+When    Today is opened on a mid-range Android phone
+Then    its speed still has to be measured.
+Status: NOT PROVEN
+Source: docs/LATER.md item 21; docs/PERFORMANCE.md
+
+AC-22-050  Free daily limits
+Role:   Owner
+Screen: all
+Given   all vendors share one free Firebase project
+When    about 5 vendors of 200 customers use daily backups
+Then    the 50,000 reads a day limit is reached and the app stops loading data until the limit resets. A decision is
+        needed before the fifth vendor.
+Status: NOT PROVEN (estimate)
+Source: docs/LATER.md item 10b; docs/FREE_PLAN_BUDGET.md; PENDING.md A5
+
+--- Missing, found while writing these files ---
+
+AC-22-051  Sign out for owners
+Role:   Owner
+Screen: /o/:bid/settings
+Given   an owner is signed in
+When    they look for Sign out or Switch role
+Then    neither is on any owner screen. Both exist only on /switch, and no owner menu links to it.
+Status: NOT BUILT
+Source: app/src/features/settings/SettingsPage.tsx; app/src/features/shell/SwitchPage.tsx; brief section 3
+
+AC-22-052  Customer join code after setup
+Role:   Owner
+Screen: /o/:bid/settings
+Given   setup is finished
+When    the owner wants to share the customer join code again
+Then    no menu leads to it. The code is shown only on setup steps 5 and 7.
+Status: NOT BUILT
+Source: app/src/features/setup/CustomerCodeCard.tsx; app/src/features/setup/ReviewStep.tsx
+
+AC-22-053  Edit business, items, societies and delivery settings after setup
+Role:   Owner
+Screen: /o/:bid/settings
+Given   the brief says everything from the wizard can be edited in Settings
+When    the owner opens Settings
+Then    there is no entry for the business profile, items, societies or delivery settings. Rates and holidays are
+        there.
+Status: NOT BUILT
+Source: app/src/features/settings/SettingsPage.tsx; brief sections 4 and 13
+
+AC-22-054  Owner pauses a customer
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the brief gives the owner a pause action
+When    the owner opens a customer
+Then    there is no pause button. Only the customer can pause, in their own app.
+Status: NOT BUILT
+Source: app/src/features/customers/CustomerDetailPage.tsx; brief section 9
+
+AC-22-055  Item and paused filters for customers
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the brief asks for society, item, dues and paused filters
+When    the owner filters the list
+Then    item and paused filters are not there.
+Status: NOT BUILT
+Source: app/src/features/customers/CustomersPage.tsx; brief section 9
+
+AC-22-056  Society breakdown and earnings per item
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   the brief asks for a society-wise breakdown and earnings per item
+When    the owner opens the dashboard
+Then    neither is shown.
+Status: NOT BUILT
+Source: app/src/features/dashboard/DashboardPage.tsx; brief section 9
+
+AC-22-057  Delivery done and cutoff reminder notices
+Role:   Customer
+Screen: /c/notifications
+Given   the brief lists these notifications
+When    the customer opens the list
+Then    they are not in it. It shows offers, bills, payment results and other listed items only (file 11).
+Status: NOT BUILT
+Source: app/src/features/customer/NotificationsPage.tsx; brief section 12
+
+AC-22-058  Language choice after sign-in for helpers and customers
+Role:   Helper, Customer
+Screen: /c/profile, /s/:bid
+Given   the person is signed in
+When    they want to change the language
+Then    there is no language choice. It is on Welcome and in the owner's Settings only.
+Status: NOT BUILT
+Source: app/src/features/auth/WelcomePage.tsx; app/src/features/settings/SettingsPage.tsx; brief section 13
+
+AC-22-059  iPhone "Add to Home Screen" hint
+Role:   Any
+Screen: all
+Given   the brief asks for a gentle prompt on iPhone
+When    the app is opened in Safari
+Then    no prompt or install button is shown.
+Status: NOT BUILT
+Source: app/vite.config.ts; brief section 12
+
+AC-22-060  Remove an extra item, or open a past day
+Role:   Owner
+Screen: /o/:bid/today
+Given   an extra was added by mistake, or an older day needs a correction
+When    the owner looks for this
+Then    there is no way to remove an extra and no screen for past days.
+Status: NOT BUILT
+Source: app/src/features/today/TodayPage.tsx; brief section 17
+
+--- Known problems, confirmed in the code ---
+
+AC-22-061  A removed helper cannot join again
+Role:   Helper, Owner
+Screen: /join/:code
+Given   a helper was approved once and then removed
+When    they use a new invite
+Then    they see "Request sent", but no request is made because the old approved one is still there. The owner sees
+        nothing.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/lib/join.ts
+
+AC-22-062  No customers can join a vendor without societies
+Role:   Customer
+Screen: /join/:code
+Given   the vendor skipped the society step
+When    a customer uses the join code
+Then    the society list is empty but required, so the request cannot be sent.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/join/JoinPage.tsx
+
+AC-22-063  Wrong unit in a pack size
+Role:   Owner
+Screen: /o/:bid/setup/2
+Given   an item is sold in litres
+When    the owner types the pack as "500 g"
+Then    it is accepted and counted as 500 litres. Mixed units should be refused.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: shared/src/pack.ts
+
+AC-22-064  Plan above 20 packs
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the plan editor has no limit of 20
+When    the owner saves 25 packs a day
+Then    only 20 are put on the delivery list and billed, with no warning.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/customers/PlanEditor.tsx; app/src/features/today/data.ts
+
+AC-22-065  Mark all ignores the item filter
+Role:   Owner
+Screen: /o/:bid/today
+Given   the owner filtered Today to one item
+When    they mark the whole society delivered
+Then    customers hidden by the filter are marked too.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/today/TodayPage.tsx
+
+AC-22-066  Bulk undo resets everything to pending
+Role:   Owner
+Screen: /o/:bid/today (desktop)
+Given   some selected rows were already marked not delivered
+When    the owner taps Delivered for the selection and then Undo
+Then    all selected rows become pending. The earlier marks and reasons are lost.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/today/TodayPage.tsx
+
+AC-22-067  Skipped rows always say "Skipped by customer"
+Role:   Owner
+Screen: /o/:bid/today
+Given   a delivery is skipped because of a holiday, a pause or no stock
+When    the owner reads the row on a phone
+Then    it still says "Skipped by customer".
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/today/TodayPage.tsx
+
+AC-22-068  One-time order on a holiday
+Role:   Owner, Customer
+Screen: /o/:bid/today
+Given   a customer with no regular delivery that day has a one-time order
+When    the vendor marked the day as a holiday
+Then    the order still appears as a delivery to make.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/today/data.ts
+
+AC-22-069  Closing a month has no question or warning
+Role:   Owner
+Screen: /o/:bid/billing
+Given   some deliveries of last month are still unmarked
+When    the owner taps Close
+Then    the month closes at once. Unmarked days are not charged, nothing warns about them, and it cannot be undone.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/billing/BillingPage.tsx; app/src/features/billing/ledger.ts
+
+AC-22-070  Removed customers are still billed at month close
+Role:   Owner
+Screen: /o/:bid/billing
+Given   a customer was removed in the month but had deliveries
+When    the owner closes the month
+Then    a bill is made, but the bill page for that customer says they were not found.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/billing/ledger.ts; app/src/features/billing/BillPage.tsx
+
+AC-22-071  Bill marked sent too early
+Role:   Owner
+Screen: /o/:bid/customers/:id/bill
+Given   the month is closed
+When    the owner taps Send on WhatsApp but does not send the message
+Then    the bill is marked sent anyway.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/billing/BillPage.tsx
+
+AC-22-072  Holiday and out of stock overwrite each other
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   an item has a holiday on a day
+When    the owner also marks it out of stock for that day
+Then    one record replaces the other, because both use the same record name.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: shared/src/holidays.ts
+
+AC-22-073  Long holiday range is cut
+Role:   Owner
+Screen: /o/:bid/settings/holidays
+Given   the owner enters more than 31 days
+When    they save
+Then    only the first 31 days are saved.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: shared/src/holidays.ts
+
+AC-22-074  Closed bills date reads one day late
+Role:   Owner
+Screen: /o/:bid/settings/rates
+Given   November is closed
+When    the owner picks a rate date in November
+Then    the message says "Bills up to 1 Dec are closed". The right date is 30 Nov.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/locales/en/settings.json (ratesClosedBefore); app/src/features/settings/RatesPage.tsx
+
+AC-22-075  New bill notices stop after six months
+Role:   Customer
+Screen: /c/notifications
+Given   a customer has more than 6 bills
+When    a new bill is made
+Then    the list reads 6 bills without an order, which gives the oldest 6, so the new one does not show.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/customer/NotificationsPage.tsx
+
+AC-22-076  Deleting an offer keeps its view records
+Role:   Owner
+Screen: /o/:bid/offers/:id
+Given   customers have seen the offer
+When    the owner deletes it
+Then    the screen says the results are removed, but the view records stay in the database.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/offers/data.ts
+
+AC-22-077  Sample data is not fully deleted
+Role:   Owner
+Screen: /o/:bid/today
+Given   the sample business has complaints, one-time orders, change history or offer views
+When    the owner deletes the sample data
+Then    those records stay in the database. They are not shown anywhere.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/setup/data.ts
+
+AC-22-078  Restore that is continued later can undo dues
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a restore was paused and payments were recorded meanwhile
+When    the owner continues it
+Then    the saved dues total may go back to the older value. The ledger stays right, and opening that customer
+        online repairs the total.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/backup/restore.ts
+
+AC-22-079  Change history over 300 records in a day
+Role:   Owner
+Screen: /o/:bid/history
+Given   a day has more than 300 changes
+When    the owner opens that day
+Then    only 300 are loaded, and not surely the newest.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: app/src/features/today/HistoryPage.tsx
+
+AC-22-080  Key files are not blocked from git
+Role:   Developer
+Screen: none (repository)
+Given   docs/DEPLOY.md says .gitignore should keep key files out
+When    a key .json file is put in the project folder
+Then    nothing in .gitignore stops it from being committed.
+Status: KNOWN PROBLEM (confirmed by reading the code, not fixed)
+Source: docs/DEPLOY.md; .gitignore
+
+--- Known problems, reported but not double-checked ---
+
+AC-22-081  Used helper invite after a reload
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a second person asks to join with a used helper link
+When    the owner reloads and approves
+Then    the approval may go through, although the link was for one person.
+Status: KNOWN PROBLEM (reported while reading the code, not double-checked)
+Source: app/src/features/customers/JoinRequests.tsx
+
+AC-22-082  Join page problems
+Role:   Customer, Helper
+Screen: /join/:code
+Given   the person is offline or uses email + password
+When    they open a join link
+Then    being offline can show "Code not valid", and the page has no email sign-in form.
+Status: KNOWN PROBLEM (reported while reading the code, not double-checked)
+Source: app/src/features/join/JoinPage.tsx
+
+AC-22-083  Search can miss customers
+Role:   Owner
+Screen: /o/:bid/customers
+Given   there are more than 100 customers
+When    the owner types quickly in search
+Then    only one more page is loaded per key press, so a match can be missed.
+Status: KNOWN PROBLEM (reported while reading the code, not double-checked)
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-22-084  New customer does not show today on a phone
+Role:   Owner
+Screen: /o/:bid/today
+Given   today's list is already built
+When    the owner adds a customer on a phone
+Then    the customer appears from the next day. Only the desktop view has "Refresh sheet".
+Status: KNOWN PROBLEM (reported while reading the code, not double-checked)
+Source: app/src/features/today/TodayPage.tsx
+
+AC-22-085  Long notes are refused by the server
+Role:   Owner, Helper
+Screen: /o/:bid/customers/new, /o/:bid/today
+Given   a due note or "Other" reason is over 300 characters
+When    the person saves
+Then    the form has no limit, but the rules refuse the whole save.
+Status: KNOWN PROBLEM (reported while reading the code, not double-checked)
+Source: app/src/features/customers/CustomerFormPage.tsx; firestore.rules
+
+AC-22-086  Outstanding can read high
+Role:   Owner
+Screen: /o/:bid/dashboard
+Given   customers have paid in advance
+When    the owner reads Outstanding
+Then    the advance is not taken off this month's amount.
+Status: KNOWN PROBLEM (reported while reading the code, not double-checked)
+Source: app/src/features/dashboard/DashboardPage.tsx
+
+AC-22-087  "All bills are sent" can be wrong
+Role:   Owner
+Screen: /o/:bid/billing/send
+Given   the rest were skipped or not loaded yet
+When    the owner reaches the end
+Then    the message still says all bills are sent.
+Status: KNOWN PROBLEM (reported while reading the code, not double-checked)
+Source: app/src/features/billing/BulkSendPage.tsx
+
+AC-22-088  Sync count covers today's deliveries only
+Role:   Owner, Helper
+Screen: /o/:bid/today
+Given   another kind of save is waiting offline
+When    the owner looks at the sync chip
+Then    it can say "All synced" while that save still waits.
+Status: KNOWN PROBLEM (reported while reading the code, not double-checked)
+Source: app/src/features/today/useDeliveries.ts
+
+AC-22-089  Export small errors
+Role:   Owner
+Screen: /o/:bid/settings/export
+Given   a shop name is in Hindi or Marathi, or bills are exported
+When    the file is made
+Then    vowel signs are dropped from the file name, and the "Sent" time is in UTC instead of India time.
+Status: KNOWN PROBLEM (reported while reading the code, not double-checked)
+Source: app/src/features/settings/ExportPage.tsx; app/src/features/settings/export-data.ts
+
+AC-22-090  Import row numbers and lost connection
+Role:   Owner
+Screen: /o/:bid/customers/import
+Given   the file has blank lines, or the network drops during the import
+When    the owner reads the result
+Then    row numbers can differ from the sheet, and the import may hang instead of showing an error.
+Status: KNOWN PROBLEM (reported while reading the code, not double-checked)
+Source: shared/src/importer.ts; app/src/features/customers/import-data.ts
+
+AC-22-091  Restoring another business's Drive backup
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   docs/RECOVERY.md describes restoring into a new business
+When    the owner uses Restore from Drive
+Then    backups of the other business are not listed. Restoring from a file works.
+Status: KNOWN PROBLEM (reported while reading the code, not double-checked)
+Source: app/src/features/backup/BackupPage.tsx; docs/RECOVERY.md
+
+AC-22-092  Deploy does not check the rules tests
+Role:   Developer
+Screen: GitHub Actions
+Given   the rules tests are red
+When    someone runs the deploy workflow
+Then    it does not stop. The person must check them first.
+Status: KNOWN PROBLEM (reported while reading the code, not double-checked)
+Source: .github/workflows/deploy.yml

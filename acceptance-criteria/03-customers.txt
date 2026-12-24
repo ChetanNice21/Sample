@@ -1,0 +1,921 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 03: Customers (owner side)
+Covers: Customer list, search, filters, cards, add, edit, detail, default order and schedules, pause (see AC),
+        duplicate warning, previous dues. Join requests and Import are in other files.
+Code read: app/src/features/customers/{CustomersPage,CustomerFormPage,CustomerDetailPage,PlanEditor,AddTabs}.tsx,
+        {data,plan-text}.ts; features/billing/ledger.ts; shared/src/{ledger,pack,dates,model}.ts;
+        locales/en/customers.json; firestore.rules
+============================================================
+
+--- Customer list ---
+
+AC-03-001  Loading message
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the owner opens Customers
+When    the list is still loading
+Then    the text "Loading customers..." is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-002  Load failed
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the customer list cannot be read
+When    the screen opens
+Then    - "Could not load customers" and "Check your connection and try again." are shown.
+        - The "Try again" button reads the list again from the start.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-003  No customers yet
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the business has no customers
+When    the list has loaded
+Then    - "No customers yet" is shown.
+        - The body says "Add your first customer, or share your join code so they can ask to join."
+        - An "Add customer" button opens the Add customer screen.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-004  Header with business name and count
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the list has loaded and 12 customers are loaded
+When    the owner looks at the top
+Then    - The business name and "12 customers" are shown above the title "Customers" (1 customer: "1 customer").
+        - If more customers can still be loaded the number has a plus, for example "50+ customers".
+        - The number counts loaded customers only. It does not change when a filter or search is used.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-005  Add button
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the owner is on Customers
+When    the owner taps the plus button (name "Add customer")
+Then    the Add customer screen opens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-006  Sorted by name, 50 at a time
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the business has 120 customers
+When    the list opens
+Then    - Customers are sorted by name.
+        - The first 50 are read. A "Load more" button adds the next 50.
+        - "Load more" is hidden while a search text is typed or a dues filter is selected.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx; app/src/features/customers/data.ts
+
+AC-03-007  Removed customers are hidden
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a customer was removed earlier
+When    the list or a dues filter is shown
+Then    - That customer is not shown.
+        - A page can therefore show fewer than 50 cards.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts
+
+AC-03-008  List is reused for 2 minutes
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the owner left Customers less than 2 minutes ago and made no customer change
+When    the owner opens it again
+Then    - The same list is shown without reading it again.
+        - Adding, editing, removing a customer, changing a plan or adding a due clears this, so fresh data is read.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts
+
+AC-03-009  Two columns on a wide screen
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the window is 1200 px or wider
+When    the list is shown
+Then    customer cards are shown in 2 columns (1 column on smaller screens).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+--- Search and filters ---
+
+AC-03-010  Search box
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the list shows "Search name or flat" in the search box
+When    the owner types text
+Then    - Only cards whose name, flat number, house number or phone contains that text are shown.
+        - Capital and small letters do not matter. Spaces at the start and end are ignored.
+        - Example: "30" matches flat 302 and a phone that contains 30.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-011  Search loads more customers
+Role:   Owner
+Screen: /o/:bid/customers
+Given   there are more customers than are loaded
+When    the owner types in the search box
+Then    - The app loads further pages of 50 while the owner types (one page each time the search text changes).
+        - It does not keep loading on its own until all pages are read.
+Status: PARTLY BUILT (the code comment says search covers everyone; it may miss customers when there are more than
+        100)
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-012  No match message
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the search or society filter matches nobody
+When    the list is shown
+Then    "No customers match." is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-013  Filter chips
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the list is open
+When    the owner looks at the filters
+Then    - Three chips are shown: "All" (selected at first), "Dues pending" and "Due 2+ months".
+        - Only one chip is selected at a time.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-014  Dues pending filter
+Role:   Owner
+Screen: /o/:bid/customers
+Given   Asha owes Rs 500, Ravi owes Rs 1200, Meena owes nothing
+When    the owner taps "Dues pending"
+Then    - Ravi is shown first, then Asha (biggest amount first). Meena is not shown.
+        - All customers are checked, not only the loaded pages, up to 200 results.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts
+
+AC-03-015  Due 2+ months filter
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the current month is December 2026
+When    the owner taps "Due 2+ months"
+Then    - Customers whose oldest unpaid month is October 2026 or earlier are shown, oldest first (up to 200).
+        - Dues "Before using DoorDelee" count as very old.
+        - A customer whose only unpaid bill is November 2026 is not shown.
+Status: BUILT, unit tested (month cutoff only)
+Source: app/src/features/customers/data.ts; shared/src/ledger.test.ts
+
+AC-03-016  Dues filter loading and error
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a dues filter was just selected
+When    the result is loading or cannot be read
+Then    - While loading: "Loading dues...".
+        - On failure: "Could not load dues", "Check your connection and try again." and a "Show all customers"
+          button that selects "All".
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-017  Society or area filter
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the business has at least one society or area
+When    the owner picks one from the list (first choice "All societies")
+Then    - Only customers of that society or area are shown.
+        - It works together with the search box and the dues chips.
+        - The list is hidden when the business has no areas.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-018  Item and paused filters are not built
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the owner wants to see only customers of one item, or only paused customers
+When    the owner looks at the filters
+Then    there is no item filter and no paused filter.
+Status: PARTLY BUILT (the brief lists item and paused filters)
+Source: app/src/features/customers/CustomersPage.tsx; brief section 9
+
+--- Customer card and its buttons ---
+
+AC-03-019  Card content
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a customer lives in Green Park, wing A, flat 302 with Cow Milk 1 L daily
+When    the card is shown
+Then    - Name, then "Green Park · A-302".
+        - The default order, for example "Cow Milk 1 L · daily".
+        - A house customer shows "House 14" after the area name.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx; plan-text.ts
+
+AC-03-020  Card without default order
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a customer has no default order
+When    the card is shown
+Then    "No default order" is shown in grey.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-021  Order text with several items
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the plan is 2 packs of Cow Milk 500 ml and 1 Ghee 500 g, alternate days
+When    the card or detail shows the order
+Then    the text is "2 × Cow Milk 500 ml + Ghee 500 g · alternate days". A deleted item shows as "Item".
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/plan-text.ts
+
+AC-03-022  Due and Linked labels
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a customer card is shown
+When    the customer owes money, or is linked to an app account
+Then    - Owes money: a "Due" chip and the amount are shown.
+        - Owes nothing and is linked: a "Linked" chip is shown.
+        - Owes nothing and not linked: no chip.
+        - Advance paid (negative balance): no amount and no Due chip.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-023  Call button
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a customer has phone 98xxxxxx10
+When    the owner taps the phone button (name "Call {name}")
+Then    the phone dialler opens with +91 and the number.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-024  Call button without phone
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a customer has no phone
+When    the card is shown
+Then    the phone button is disabled and named "No phone number".
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-025  WhatsApp bill button
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a customer card is shown
+When    the owner taps "WhatsApp bill"
+Then    the bill screen of that customer opens (/o/:bid/customers/:id/bill).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-026  Open customer
+Role:   Owner
+Screen: /o/:bid/customers
+Given   a customer card is shown
+When    the owner taps the name area or the three-dots button ("View customer")
+Then    the customer detail screen opens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+AC-03-027  Join requests block
+Role:   Owner
+Screen: /o/:bid/customers
+Given   the owner is on Customers
+When    customers or helpers asked to join
+Then    join requests are shown above the search box (described in the join requests file).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomersPage.tsx
+
+--- Add customer: basic details ---
+
+AC-03-028  Add screen tabs
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the owner opens Add customer
+When    the screen is shown
+Then    - Title "Add customer", a back button, and two tabs: "Add manually" (selected) and "Import".
+        - Choosing "Import" opens the import screen (described in another file).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx; AddTabs.tsx
+
+AC-03-029  Name is required
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the owner leaves Customer name empty or types 1 letter
+When    the owner taps "Save customer"
+Then    - "Enter the customer's name" is shown under the field and nothing is saved.
+        - At least 2 characters are needed, not counting spaces at the ends.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+AC-03-030  Phone is optional
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the phone field is empty
+When    the owner saves
+Then    - The customer is saved without a phone.
+        - The hint says "Customers without a phone are fine. You can still send bills on WhatsApp later."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+AC-03-031  Phone accepts digits only, 10 at most
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the owner types in Phone number
+When    letters, spaces or an 11th digit are typed
+Then    they are not accepted.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+AC-03-032  Phone must be a valid Indian mobile
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the owner types 12345 or 5987654321
+When    the owner taps "Save customer"
+Then    - "Enter a 10-digit mobile number" is shown.
+        - A valid number has 10 digits and starts with 6, 7, 8 or 9.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+--- Add customer: address ---
+
+AC-03-033  Flat or house choice
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   "Where do they live?" shows "Flat in a society" (default) and "House or plot"
+When    the owner switches
+Then    - The society or area list shows only that kind.
+        - The chosen society or area and wing are cleared.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+AC-03-034  No societies or house areas yet
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the business has no society (or no house area)
+When    that kind is selected
+Then    - "No societies yet." (or "No house areas yet.") is shown with the link "Add one in setup".
+        - The link opens setup step 3.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+AC-03-035  Society or area is required
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   nothing is chosen
+When    the owner saves
+Then    "Choose the society" (flat) or "Choose the area" (house) is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+AC-03-036  Wing is required when the society has wings
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the chosen society has wings
+When    the owner saves without a wing
+Then    - "Choose the wing or building" is shown.
+        - Only wings added for that society are listed, with the hint "Lists only the wings you added for this
+          society."
+        - A society without wings has no wing field.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+AC-03-037  Flat number is required
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   "Flat in a society" is selected and Flat number is empty
+When    the owner saves
+Then    "Enter the flat number" is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+AC-03-038  House number is required, address optional
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   "House or plot" is selected
+When    the owner saves without a house or plot number
+Then    - "Enter the house or plot number" is shown.
+        - "Address or landmark (optional)" may stay empty.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+--- Duplicate address warning ---
+
+AC-03-039  Same flat warning
+Role:   Owner
+Screen: /o/:bid/customers/new and /o/:bid/customers/:id/edit
+Given   Mr. Patil is an active customer in Green Park, wing A, flat 302
+When    the owner fills the same society, wing and flat
+Then    - After a short pause a warning shows "Mr. Patil already lives at Green Park, Wing A, flat 302."
+        - Buttons "View Mr." (first word of the name) and "Add anyway".
+        - The text must match exactly (for example 302 and 302A are different).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx; app/src/features/customers/data.ts
+
+AC-03-040  Same house warning
+Role:   Owner
+Screen: /o/:bid/customers/new and /o/:bid/customers/:id/edit
+Given   a customer lives at house 14 of an area
+When    the owner fills the same area and house number
+Then    the same warning is shown with "house 14".
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts
+
+AC-03-041  Removed customers and itself are not duplicates
+Role:   Owner
+Screen: /o/:bid/customers/new and /o/:bid/customers/:id/edit
+Given   the only customer at that address is removed, or is the one being edited
+When    the address is filled
+Then    no warning is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts
+
+AC-03-042  Save is blocked until Add anyway
+Role:   Owner
+Screen: /o/:bid/customers/new and /o/:bid/customers/:id/edit
+Given   the warning is shown
+When    the owner taps "Save customer" first
+Then    - A message "Someone already lives at this address. Tap Add anyway to save." appears and nothing is saved.
+        - After "Add anyway" the button shows "Okay" and Save works.
+        - Changing the address asks again.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+AC-03-043  View existing customer
+Role:   Owner
+Screen: /o/:bid/customers/new and /o/:bid/customers/:id/edit
+Given   the warning is shown
+When    the owner taps "View {name}"
+Then    that customer's detail screen opens and the form is left.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+--- Default order and schedules ---
+
+AC-03-044  Default order block
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the owner is adding a customer
+When    the "Default order" block is shown
+Then    - Hint: "What they get on every scheduled day. You can change it later."
+        - "Add an item" adds the first item with its first pack size and 1 pack.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx; app/src/features/customers/PlanEditor.tsx
+
+AC-03-045  No items in the business
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the business has no items
+When    the block is shown
+Then    "No items yet. Add items in Settings, then set a default order." is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/PlanEditor.tsx
+
+AC-03-046  Order line: item, pack, number of packs
+Role:   Owner
+Screen: /o/:bid/customers/new and /o/:bid/customers/:id
+Given   an order line exists
+When    the owner edits it
+Then    - The owner picks the item and the pack size.
+        - Changing the item selects that item's first pack size.
+        - Packs go up and down by 1, minimum 1, maximum 99.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/PlanEditor.tsx
+
+AC-03-047  More than 20 packs
+Role:   Owner
+Screen: /o/:bid/customers/new and /o/:bid/customers/:id
+Given   the owner saves a line with 25 packs
+When    the delivery sheet is built
+Then    - The plan stores 25.
+        - The delivery shows and bills only 20 packs.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts (MAX_PACKS = 20); app/src/features/customers/PlanEditor.tsx
+
+AC-03-048  Add and remove lines
+Role:   Owner
+Screen: /o/:bid/customers/new and /o/:bid/customers/:id
+Given   one line exists
+When    the owner taps "Add another item" or the X button ("Remove item")
+Then    a line is added or removed. There is no limit on the number of lines.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/PlanEditor.tsx
+
+AC-03-049  Schedule choices
+Role:   Owner
+Screen: /o/:bid/customers/new and /o/:bid/customers/:id
+Given   at least one order line exists
+When    the owner chooses a schedule
+Then    - Chips: "Daily" (default), "Alternate days", "Weekdays", "Sundays only".
+        - The chips are hidden when there is no line.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/PlanEditor.tsx
+
+AC-03-050  Daily schedule
+Role:   Owner
+Screen: none (calculation)
+Given   the plan is Daily
+When    a day's sheet is built
+Then    the customer gets a delivery on every business delivery day.
+Status: BUILT, unit tested
+Source: shared/src/schedule.ts; shared/src/shared.test.ts
+
+AC-03-051  Alternate days schedule
+Role:   Owner
+Screen: none (calculation)
+Given   the plan is saved on 24 Dec 2026 as Alternate days
+When    sheets are built for later days
+Then    - Deliveries are on 24, 26, 28, 30 Dec, then 1 Jan and so on.
+        - A pause or holiday does not move this rhythm.
+        - Saving the plan again starts the count from that day.
+Status: BUILT, unit tested (rhythm)
+Source: shared/src/schedule.ts; shared/src/step5.test.ts; app/src/features/customers/data.ts
+
+AC-03-052  Weekdays schedule
+Role:   Owner
+Screen: none (calculation)
+Given   the plan is Weekdays
+When    a sheet is built
+Then    deliveries are Monday to Friday only.
+Status: BUILT, unit tested
+Source: shared/src/schedule.ts; shared/src/step5.test.ts
+
+AC-03-053  Sundays only schedule
+Role:   Owner
+Screen: none (calculation)
+Given   the plan is Sundays only
+When    a sheet is built
+Then    deliveries are on Sundays only (if Sunday is a business delivery day).
+Status: BUILT, unit tested
+Source: shared/src/schedule.ts; shared/src/shared.test.ts
+
+--- Add customer: previous dues and save ---
+
+AC-03-054  Previous dues fields
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the block "Previous dues (optional)" is shown
+When    the owner fills it
+Then    - Fields: Amount, For month, "Note (optional)".
+        - "For month" offers "Before using DoorDelee" (default) and the last 12 months, newest first, in India time.
+        - Hint: "Moving from a paper diary? Add what they already owe. You can add more later from their page."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+AC-03-055  Amount format
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the owner types an amount
+When    the owner saves
+Then    - Accepted: 1200, 1,200, ₹1200.50.
+        - Refused with "Enter an amount like 1200": 0, -50, 12.345, abc.
+        - Empty amount means no due.
+Status: BUILT, unit tested (amount reading)
+Source: shared/src/pack.ts; shared/src/shared.test.ts; app/src/features/customers/CustomerFormPage.tsx
+
+AC-03-056  Save new customer
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   all required fields are valid
+When    the owner taps "Save customer"
+Then    - The customer, the default order (if any line) and the previous due (if any) are saved together.
+        - A message "{name} added" appears and the customer detail screen opens.
+        - It does not wait for the server, so it works offline.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts (createCustomer)
+
+AC-03-057  Customer without order
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   no order line was added
+When    the customer is saved
+Then    no plan is saved and the customer is not put on the delivery sheet (unless a one-time order exists).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts
+
+AC-03-058  New order starts today
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the owner saves a customer with an order on 24 Dec
+When    the plan is stored
+Then    - It starts on 24 Dec (business time zone).
+        - If today's delivery sheet already exists, it is filled in only when the sheet is built again (desktop
+          "Refresh sheet", or the after-cutoff update).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts; app/src/features/today/TodayPage.tsx
+
+AC-03-059  Save refused later
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the server refuses the saved data
+When    the write is sent
+Then    a message "Could not save. Check your connection and try again." appears.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts; features/setup/data.ts (track)
+
+AC-03-060  Long due note
+Role:   Owner
+Screen: /o/:bid/customers/new
+Given   the owner types a note longer than 300 characters for the previous due
+When    the customer is saved
+Then    the server rules refuse the whole save (customer, order and due). The form itself has no length limit.
+Status: PARTLY BUILT (no length check on this field)
+Source: app/src/features/customers/CustomerFormPage.tsx; firestore.rules (entryOk)
+
+AC-03-061  Save button position
+Role:   Owner
+Screen: /o/:bid/customers/new and /o/:bid/customers/:id/edit
+Given   the screen is a phone
+When    the owner scrolls
+Then    "Save customer" stays at the bottom above the tabs.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+--- Edit customer ---
+
+AC-03-062  Edit form
+Role:   Owner
+Screen: /o/:bid/customers/:id/edit
+Given   the owner taps "Edit details" on a customer
+When    the form opens
+Then    - Title "Edit customer". Name, phone and address fields are filled. "Loading..." is shown first.
+        - There are no Default order or Previous dues blocks and no tabs.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerFormPage.tsx
+
+AC-03-063  Save changes
+Role:   Owner
+Screen: /o/:bid/customers/:id/edit
+Given   the owner changed a field and it is valid
+When    the owner taps "Save customer"
+Then    - The details are saved (works offline) and the detail screen opens.
+        - The same checks and duplicate warning as Add apply.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts (updateCustomer)
+
+AC-03-064  Already built delivery rows keep old details
+Role:   Owner
+Screen: /o/:bid/customers/:id/edit
+Given   today's delivery sheet already has the customer
+When    the owner changes the name or flat
+Then    the existing delivery row keeps the old name and flat. New rows use the new ones.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts
+
+--- Customer detail ---
+
+AC-03-065  Loading and not found
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the owner opens a customer
+When    it is loading, missing or removed
+Then    - While loading: "Loading...".
+        - Missing or removed: "This customer was not found."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+AC-03-066  Detail header
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the customer exists
+When    the screen is shown
+Then    - Back button (to the list), name, society or area and flat or house.
+        - A call button is shown only when a phone is saved.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+AC-03-067  Default order card
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the customer has a plan
+When    the screen is shown
+Then    - "Default order", the order text, "From 1 Dec 2026" (start date) and a "Change plan" button.
+        - Without a plan: "No default order yet".
+        - The newest plan is shown, even if it starts in the future.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+AC-03-068  Outstanding amount
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   billed 900, paid 400
+When    the screen is shown
+Then    - "Outstanding" ₹500 and a "Due" chip.
+        - With nothing owed: ₹0 and a "Paid" chip.
+        - If paid more than owed: title "Advance paid" with the extra amount and a "Paid" chip.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+AC-03-069  Unpaid by month
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   Oct bill 300, Nov bill 400, payment 350
+When    the screen is shown
+Then    - Heading "Unpaid by month (payments go to the oldest first)".
+        - November 350 "(part paid)" is listed; October is fully paid and not listed.
+Status: BUILT, unit tested (oldest-first maths)
+Source: shared/src/ledger.ts; shared/src/ledger.test.ts; app/src/features/customers/CustomerDetailPage.tsx
+
+AC-03-070  Statement list
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the customer has 11 entries
+When    the screen is shown
+Then    - Block "Statement" with "Every bill, payment and due, newest first. Entries are never changed; a mistake is
+          fixed with a correction."
+        - Each line shows the type, month, note and amount. Credits are styled as credit.
+        - The newest 8 are shown, then "Show all 11".
+        - Up to 1000 entries are read. The block is hidden when there are none.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx; features/billing/ledger.ts
+
+AC-03-071  Statement line names
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   entries of different types exist
+When    they are listed
+Then    - "Bill · November 2026", "Previous due · Before using DoorDelee", "Reversal".
+        - Payment: "Payment · 3 Dec 2026 · UPI" (or Cash, or Other).
+        - Correction: "Discount · month" (minus) or "Extra charge · month" (plus).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+AC-03-072  Stored total is repaired
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the total saved on the customer differs from the entries
+When    the screen opens online with the full list
+Then    the total is rewritten from the entries. It is not rewritten from an offline or cut-off list.
+Status: BUILT, not tested with a real account
+Source: features/billing/ledger.ts (repairDuesIfNeeded)
+
+AC-03-073  Record payment button
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the detail screen is open
+When    the owner taps "Record payment"
+Then    the payment screen opens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+AC-03-074  WhatsApp bill and Edit details
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the detail screen is open
+When    the owner taps "WhatsApp bill" or "Edit details"
+Then    the bill screen or the edit form opens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+--- Change plan ---
+
+AC-03-075  Change plan sheet
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the owner taps "Change plan"
+When    the sheet opens
+Then    - Title "Change plan", text "The new plan starts today. Past deliveries are not changed."
+        - It is filled with the shown plan. Button "Save plan".
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+AC-03-076  Save plan
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the owner changed lines or schedule
+When    the owner taps "Save plan"
+Then    - A new plan from today is saved and "Plan updated" appears.
+        - Older plans stay as history. Saving twice on the same day keeps only the last one.
+        - It works offline.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts (changePlan)
+
+AC-03-077  Save empty plan
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the owner removed all lines
+When    the owner taps "Save plan"
+Then    the customer has "No default order" and gets no planned deliveries from new sheets.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts; app/src/features/today/data.ts
+
+AC-03-078  Today's existing row and plan change
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   today's sheet already exists and the cutoff is "night before"
+When    the owner changes the plan today
+Then    today's row keeps the old items. Later sheets use the new plan.
+Status: PARTLY BUILT (the sheet text says the new plan starts today)
+Source: app/src/features/today/data.ts (buildSheet)
+
+--- Due or correction ---
+
+AC-03-079  Due or correction sheet
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the owner taps "Due or correction"
+When    the sheet opens
+Then    - Text "A new entry in their account. Earlier entries are never changed."
+        - "What is it?": "Previous due (owed from before)" (default), "Extra charge", "Discount or write-off".
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+AC-03-080  Month choices
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the sheet is open
+When    the owner changes the kind
+Then    - "Before using DoorDelee" is offered only for Previous due.
+        - For Extra charge or Discount the current month is selected if "Before" was selected.
+        - The last 12 months are offered.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+AC-03-081  Amount and note checks
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the sheet is open
+When    the owner taps the add button
+Then    - Bad or empty amount: "Enter an amount like 1200".
+        - The note is optional, 200 characters at most.
+        - Button and label: "Add due", "Add extra charge" or "Add discount"; note label "Note (optional)" or "Reason
+          (optional)".
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+AC-03-082  Entry is added
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the customer owes 500
+When    the owner adds Extra charge 100
+Then    - A new entry is written and the balance becomes 600. Message "Extra charge added" (also "Due added",
+          "Discount added").
+        - A discount of 700 on 600 gives an advance of 100. There is no upper limit on a discount.
+        - It works offline.
+Status: BUILT, not tested with a real account
+Source: features/billing/ledger.ts (addEntry, addAdjustment); app/src/features/customers/data.ts (addDue)
+
+AC-03-083  Money entries cannot be edited or deleted
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   an entry exists
+When    anyone tries to change or delete it
+Then    the screen has no such button and the server rules refuse it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (ledger); tests/rules/firestore.test.ts
+
+--- Remove a customer ---
+
+AC-03-084  Remove confirmation
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the owner taps "Remove"
+When    the dialog opens
+Then    - Title "Remove {name}?", text "They disappear from your customer list. Their money records are kept."
+        - Buttons "Cancel" and "Remove customer".
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/CustomerDetailPage.tsx
+
+AC-03-085  Remove
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   the dialog is open
+When    the owner taps "Remove customer"
+Then    - The customer is marked removed (not deleted) and the list opens.
+        - Money entries stay. There is no screen to bring the customer back.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customers/data.ts (removeCustomer)
+
+AC-03-086  Removed customer on an existing sheet
+Role:   Owner
+Screen: /o/:bid/today
+Given   the customer already has a row on today's or tomorrow's sheet
+When    the customer is removed
+Then    that row stays on the sheet. New sheets do not include the customer.
+Status: BUILT, not tested with a real account
+Source: app/src/features/today/data.ts
+
+--- Pause by owner and permissions ---
+
+AC-03-087  No owner pause button
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   a customer asks the owner by phone to stop deliveries for a week
+When    the owner looks for Pause
+Then    there is no pause action on the card or detail screen. Only the customer can pause from the customer app.
+Status: PARTLY BUILT (brief section 9 lists pause)
+Source: app/src/features/customers/CustomerDetailPage.tsx; app/src/features/customers/CustomersPage.tsx
+
+AC-03-088  Helpers cannot read customers
+Role:   Helper
+Screen: none (server rule)
+Given   an active helper is signed in
+When    the helper app tries to read customers or money entries
+Then    the server refuses. Name and flat for delivery are copied onto the delivery row.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-03-089  Another business cannot see or change customers
+Role:   Owner
+Screen: none (server rule)
+Given   an owner of business B
+When    they read or write customers or plans of business A
+Then    the server refuses.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts

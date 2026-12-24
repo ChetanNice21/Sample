@@ -1,0 +1,606 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 09: Payments and UPI
+Covers: UPI link and QR, public /pay page, customer "I have paid", owner confirm or reject, recording cash or UPI,
+        partial and advance. "Rs" means the rupee sign on screen; "-" also stands for the dot and minus signs.
+Code read: shared/src/{payments,ledger,sending,pack}.ts and tests (payments, ledger, sending);
+        app/src/features/pay/PublicPayPage.tsx; app/src/features/customer/{PayPage.tsx,ClaimSheet.tsx,pay.ts};
+        app/src/features/billing/{ClaimPage.tsx,PaymentPage.tsx,ledger.ts,claims.ts};
+        app/src/components/app/QRPayCard.tsx; app/src/locales/en/{billing,shared,customer,join}.json; firestore.rules
+        (paymentClaims, ledger)
+============================================================
+
+--- UPI link and QR ---
+
+AC-09-001  Format of the UPI link
+Role:   Customer
+Screen: none (calculation)
+Given   UPI ID sharmadairy@upi, name "Sharma Dairy", amount Rs 5,352, note "Bill Dec 2026".
+When    The link is built.
+Then    upi://pay?pa=sharmadairy%40upi&pn=Sharma%20Dairy&am=5352.00&cu=INR&tn=Bill%20Dec%202026 The amount is in
+        rupees with 2 decimals.
+Status: BUILT, unit tested
+Source: shared/src/payments.ts; shared/src/payments.test.ts
+
+AC-09-002  UPI link with no amount and long texts
+Role:   Customer
+Screen: none (calculation)
+Given   The amount is zero, or name or note is long.
+When    The link is built.
+Then
+        - No "am" part is added when the amount is zero.
+        - The payee name and the note are cut to 50 letters.
+Status: BUILT, unit tested (the 50 letter cut is not tested)
+Source: shared/src/payments.ts; shared/src/payments.test.ts
+
+AC-09-003  Valid UPI ID check
+Role:   Anyone
+Screen: none (calculation)
+Given   A UPI ID.
+When    It is checked.
+Then    It must look like name@bank: before "@" 2 to 256 letters, digits, dot, underscore or hyphen; after "@" a
+        letter then 1 to 63 letters, digits, dot or hyphen. "98200 00001@ybl" and "noat" are refused.
+Status: BUILT, unit tested
+Source: shared/src/payments.ts; shared/src/payments.test.ts
+
+AC-09-004  Android gets a pay button
+Role:   Customer
+Screen: /c/pay and /pay
+Given   The device is Android and the vendor has a UPI ID.
+When    The pay screen shows.
+Then
+        - A button "Pay with a UPI app" opens the UPI link. No QR is shown.
+        - Text: "Your phone shows its own UPI apps, with the amount and note filled in."
+        - There are no separate GPay or PhonePe icons.
+Status: BUILT, not tested with a real account (never tried on a real phone)
+Source: app/src/components/app/QRPayCard.tsx; shared/src/payments.ts; docs/LATER.md
+
+AC-09-005  iPhone, iPad and computer get QR
+Role:   Customer
+Screen: /c/pay and /pay
+Given   The device is not Android.
+When    The pay screen shows.
+Then
+        - A UPI QR of the same link, and the Pay to box.
+        - Text: "UPI links do not open apps reliably on iPhone or a computer. Copy the UPI ID or scan the QR, pay in
+          your UPI app, then come back."
+        - No "Pay with a UPI app" button.
+Status: BUILT, unit tested (only the Android check is tested; the screen is not)
+Source: app/src/components/app/QRPayCard.tsx; shared/src/payments.ts; shared/src/payments.test.ts
+
+AC-09-006  QR text on wide screen and phone
+Role:   Customer
+Screen: /c/pay
+Given   Not Android.
+When    The pay screen shows.
+Then
+        - Computer layout: QR on the left, "Pay to" and "I have paid" on the right, "Scan with any UPI app on your
+          phone".
+        - Narrow layout: "Scan with any UPI app on another phone".
+        - The QR is dark on light in both light and dark themes.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/QRPayCard.tsx
+
+AC-09-007  Copy UPI ID
+Role:   Customer
+Screen: /c/pay and /pay
+Given   The "Pay to" box shows the UPI ID.
+When    The customer taps "Copy UPI ID".
+Then
+        - Toast "UPI ID copied".
+        - If copying fails: "Could not copy. The UPI ID is {id}".
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/QRPayCard.tsx
+
+AC-09-008  Vendor without a UPI ID
+Role:   Customer
+Screen: /c/pay
+Given   The vendor has no UPI ID.
+When    The pay screen shows.
+Then    The amount is shown, then "{name} has not added a UPI ID yet. Pay them in cash or ask for their UPI ID." "I
+        have paid" is still offered. No QR and no pay button.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/QRPayCard.tsx; app/src/features/customer/PayPage.tsx
+
+--- Public pay page (/pay) ---
+
+AC-09-009  Pay now link format
+Role:   Customer
+Screen: /pay
+Given   A WhatsApp bill with UPI ID, name, amount and business.
+When    The link is made.
+Then    {site}/pay?pa={UPI ID}&pn={name}&am={amount in paise}&v={business id}. Example am=535200 means Rs 5,352. The
+        name is cut to 50 letters. "am" is left out when the amount is zero.
+Status: BUILT, unit tested
+Source: shared/src/payments.ts; shared/src/payments.test.ts
+
+AC-09-010  Public page opens without sign-in
+Role:   Anyone
+Screen: /pay
+Given   A good pay link.
+When    It is opened.
+Then
+        - App logo, "Pay {name}", amount, pay button or QR, UPI ID.
+        - On Android: "Pay in your UPI app, then tell them you have paid". Else: "Scan or copy, then tell them you
+          have paid".
+        - The UPI note is "Bill payment".
+        - Nothing is read from the database.
+Status: BUILT, not tested with a real account
+Source: app/src/features/pay/PublicPayPage.tsx; app/src/routes.tsx
+
+AC-09-011  Broken or changed pay link is refused
+Role:   Anyone
+Screen: /pay
+Given   The UPI ID is missing or wrong, or the amount is not whole digits (up to 9), is negative, or above Rs
+        10,00,000.
+When    The link is opened.
+Then    "This payment link does not work" and "Ask your vendor to send the bill again, or pay them with their UPI ID."
+Status: BUILT, unit tested (the page message is not tested)
+Source: shared/src/payments.ts; app/src/features/pay/PublicPayPage.tsx; shared/src/payments.test.ts
+
+AC-09-012  Missing name or odd business id in the link
+Role:   Anyone
+Screen: /pay
+Given   The link has no name, or the "v" value has strange characters.
+When    It is opened.
+Then
+        - The UPI ID is used as the name.
+        - A bad "v" is ignored (only letters, digits, "_" and "-", up to 64).
+        - The amount shows as Rs 0 if the link has no "am".
+Status: BUILT, unit tested
+Source: shared/src/payments.ts; shared/src/payments.test.ts
+
+AC-09-013  Link values are not signed
+Role:   Anyone
+Screen: /pay
+Given   Someone edits the UPI ID or amount in the link to another valid value.
+When    The link is opened.
+Then    The page shows the edited values. The customer must check the UPI ID and name shown before paying.
+Status: BUILT, not tested with a real account
+Source: app/src/features/pay/PublicPayPage.tsx; shared/src/payments.ts; docs/LATER.md
+
+AC-09-014  "I have paid" from the public page
+Role:   Customer
+Screen: /pay
+Given   A link with a business id.
+When    The page shows.
+Then
+        - Button "I have paid: tell {name} in {app}" opens /c/pay?v={business} (sign-in needed).
+        - Below: "Your dues change after {name} confirms your payment. Not using {app}? Send them the UTR on
+          WhatsApp."
+        - Without a business id there is no button: "... Send them the UTR on WhatsApp."
+Status: BUILT, not tested with a real account
+Source: app/src/features/pay/PublicPayPage.tsx
+
+--- Customer pay screen ---
+
+AC-09-015  Amount to pay
+Role:   Customer
+Screen: /c/pay
+Given   The customer owes Rs 800 and has a claim of Rs 500 waiting.
+When    The page opens.
+Then
+        - Title "Pay {vendor}". Amount to pay Rs 300.
+        - Note "Rs 500 you sent earlier is waiting for {vendor} to confirm."
+        - The amount is never below zero.
+        - Only the latest 5 claims are counted.
+Status: BUILT, unit tested (the maths; the screen and the 5 limit are not tested)
+Source: shared/src/payments.ts; app/src/features/customer/PayPage.tsx; app/src/features/customer/pay.ts;
+        shared/src/payments.test.ts
+
+AC-09-016  Dues come from closed months and entries only
+Role:   Customer
+Screen: /c/pay
+Given   This month is not closed.
+When    The amount is shown.
+Then    This month's deliveries are not included. The amount updates live when the owner changes the dues.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/pay.ts; app/src/features/customer/PayPage.tsx
+
+AC-09-017  Customer with advance
+Role:   Customer
+Screen: /c/pay
+Given   The customer has paid more than due.
+When    The page opens.
+Then    "You have Rs ... paid in advance." and amount to pay Rs 0.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/PayPage.tsx
+
+AC-09-018  Pay a different amount
+Role:   Customer
+Screen: /c/pay
+Given   The pay screen.
+When    The customer taps "Pay a different amount" and types a number.
+Then
+        - QR, pay button and the claim form use the typed amount.
+        - "Pay the full Rs ..." goes back to the full amount.
+        - If the box is empty or wrong, the full amount is used.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/PayPage.tsx
+
+AC-09-019  Loading and error
+Role:   Customer
+Screen: /c/pay
+Given   Dues are loading or cannot load.
+When    The page shows.
+Then
+        - "Loading..." text while loading.
+        - "Could not load what you owe", "Check your connection and try again." and "Try again".
+        - On a phone a back arrow goes to Bills.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/PayPage.tsx
+
+--- I have paid ---
+
+AC-09-020  Open the claim form
+Role:   Customer
+Screen: /c/pay
+Given   The pay screen.
+When    The customer taps "I have paid".
+Then
+        - Sheet "I have paid": "Tell {vendor} about a payment you made. Nothing changes until they confirm it."
+        - Fields: "Amount paid" (filled with the amount to pay), "UTR or reference (optional)", "Paid on" (today),
+          note.
+        - Button "Send to {vendor}".
+        - Under the main button: "Your dues change after {vendor} confirms your payment."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/ClaimSheet.tsx; app/src/features/customer/PayPage.tsx;
+        app/src/components/app/QRPayCard.tsx
+
+AC-09-021  Amount checks
+Role:   Customer
+Screen: /c/pay
+Given   The claim form.
+When    The amount is empty, zero, has more than 2 decimals, or is above Rs 10,00,000.
+Then
+        - "Enter the amount you paid, like 1200".
+        - Above the limit: "That amount looks too large. Check it."
+        - Nothing is sent. The same limit is checked by the database rules.
+Status: BUILT, unit tested (screen text mapping not tested)
+Source: shared/src/payments.ts; app/src/features/customer/ClaimSheet.tsx; shared/src/payments.test.ts; firestore.rules
+
+AC-09-022  Date checks
+Role:   Customer
+Screen: /c/pay
+Given   The claim form.
+When    The paid date is empty or in the future.
+Then    "Pick the day you paid (not in the future)". The date picker does not allow future days.
+Status: BUILT, unit tested
+Source: shared/src/payments.ts; app/src/features/customer/ClaimSheet.tsx; shared/src/payments.test.ts
+
+AC-09-023  UTR checks
+Role:   Customer
+Screen: /c/pay
+Given   A UTR is typed.
+When    The form is sent.
+Then
+        - Spaces and hyphens are removed and letters made capital. An empty box means no UTR.
+        - It must be 6 to 35 letters or digits, else "The UTR is the 12-digit number in your UPI app (letters and
+          digits only)".
+        - The box allows 40 characters. Hint: "The 12-digit number in your UPI app's payment details."
+Status: BUILT, unit tested
+Source: shared/src/payments.ts; app/src/features/customer/ClaimSheet.tsx; shared/src/payments.test.ts
+
+AC-09-024  What is saved in a claim
+Role:   Customer
+Screen: /c/pay
+Given   A good form.
+When    "Send to {vendor}" is tapped.
+Then
+        - A claim with status "claimed", amount, UTR, date, note (up to 200 letters) and the customer's name (80
+          letters).
+        - Toast "Sent to {vendor}. Your dues change after they confirm."
+        - No money entry is made and dues do not change.
+Status: BUILT, rules test written but never run
+Source: app/src/features/customer/ClaimSheet.tsx; app/src/features/customer/pay.ts; firestore.rules;
+        tests/rules/firestore.test.ts
+
+AC-09-025  Sending offline
+Role:   Customer
+Screen: /c/pay
+Given   The phone is offline.
+When    The claim is sent.
+Then    Toast "Saved on your phone. It reaches {vendor} when you are back online."
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/ClaimSheet.tsx; app/src/features/customer/pay.ts
+
+AC-09-026  Same payment cannot be claimed twice
+Role:   Customer
+Screen: /c/pay
+Given   A claim already exists with the same UTR, or with no UTR the same date and amount.
+When    The customer sends it again.
+Then
+        - If waiting: "You already told {vendor} about this payment. Add the UTR if it is a different one."
+        - If confirmed: "{vendor} already confirmed this payment."
+        - The claim id is fixed, so a double tap or offline replay makes one claim only.
+Status: BUILT, unit tested (screen messages not tested)
+Source: shared/src/payments.ts; app/src/features/customer/ClaimSheet.tsx; shared/src/payments.test.ts;
+        tests/rules/firestore.test.ts
+
+AC-09-027  Duplicate found only by the server
+Role:   Customer
+Screen: /c/pay
+Given   The duplicate is older than the latest 5 claims, or made on another phone and not yet loaded.
+When    It is sent.
+Then    The success message may show first, then "{vendor} already has this payment. If it was confirmed, it is in
+        your dues; otherwise it is waiting for them." The server keeps only the first claim.
+Status: BUILT, not tested with a real account (read from code)
+Source: app/src/features/customer/ClaimSheet.tsx; app/src/features/customer/pay.ts; firestore.rules
+
+AC-09-028  Same payment with and without UTR
+Role:   Customer
+Screen: /c/pay
+Given   A claim sent without UTR.
+When    The same payment is sent again with its UTR.
+Then    It becomes a second claim. The owner sees both and must reject one.
+Status: BUILT, not tested with a real account
+Source: shared/src/payments.ts; docs/LATER.md
+
+AC-09-029  Customer may claim only for themselves
+Role:   Customer
+Screen: none (permission)
+Given   A linked customer.
+When    A claim is made for another customer, with a status other than "claimed", a confirmed amount or a wrong id.
+Then    It is refused. A claim cannot be deleted by the customer.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-09-030  Re-send after "not received"
+Role:   Customer
+Screen: /c/pay
+Given   The owner marked the claim not received.
+When    The customer sends the same payment again.
+Then    It is accepted and waits again. A waiting or confirmed claim cannot be sent again.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; app/src/features/customer/ClaimSheet.tsx; tests/rules/firestore.test.ts;
+        shared/src/payments.test.ts
+
+AC-09-031  Recent payments list
+Role:   Customer
+Screen: /c/pay
+Given   The customer has claims.
+When    The page shows.
+Then
+        - "Your recent payments": the latest 5, with amount, "Paid {date}", UTR, "sent {when}".
+        - Chip "Waiting", "Confirmed" or "Not received". A reject reason is shown.
+        - If the owner confirmed another amount it shows that amount and "you said Rs ...".
+        - It updates live. The list is hidden when empty.
+Status: BUILT, not tested with a real account (needs the database index in the live project)
+Source: app/src/features/customer/ClaimSheet.tsx; app/src/features/customer/pay.ts
+
+--- Owner decides a claim ---
+
+AC-09-032  Open a claim
+Role:   Owner
+Screen: /o/:bid/claims/:claimId
+Given   A claim in "Payments to confirm".
+When    The owner taps it.
+Then
+        - Title "Payment claimed", customer name, society, wing and flat, chip, amount.
+        - "UTR" (or "Not given"), "Claimed on", "Paid on", "Note" if any.
+        - Yellow text "Match this UTR in your UPI app or bank statement before you confirm." or "No UTR given: find
+          this payment in your UPI app or bank statement before you confirm."
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ClaimPage.tsx
+
+AC-09-033  Claim not found or load error
+Role:   Owner
+Screen: /o/:bid/claims/:claimId
+Given   The claim is missing or cannot load.
+When    The page opens.
+Then    "This claim was not found." or "Could not load the claim" with "Try again". Back arrow (phone only) goes to
+        Billing.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ClaimPage.tsx
+
+AC-09-034  Effect on dues before confirming
+Role:   Owner
+Screen: /o/:bid/claims/:claimId
+Given   Unpaid: October Rs 1,200, November Rs 2,340, December Rs 2,612. Claim Rs 2,000.
+When    The claim is open.
+Then
+        - "If you confirm, it is applied oldest first".
+        - October "Cleared", November "Rs 800 paid, Rs 1,540 left", December "Unchanged".
+        - "Dues after this payment" Rs 4,152.
+        - Note "This month's deliveries are not in dues until you close the month."
+Status: BUILT, unit tested (the maths; not the screen)
+Source: app/src/features/billing/ClaimPage.tsx; shared/src/ledger.ts; shared/src/payments.test.ts
+
+AC-09-035  Claim bigger than the dues
+Role:   Owner
+Screen: /o/:bid/claims/:claimId
+Given   Claim is more than all dues.
+When    The claim is open.
+Then    "Advance for later bills" shows the extra, and the last line reads "Advance after this payment".
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ClaimPage.tsx; shared/src/ledger.ts
+
+AC-09-036  Confirm a claim
+Role:   Owner
+Screen: /o/:bid/claims/:claimId
+Given   A waiting claim.
+When    The owner taps "Confirm payment".
+Then
+        - In one save: a UPI payment entry for the amount, in the month of the paid date, with note "UTR {utr}"; the
+          claim becomes "confirmed"; the dues go down.
+        - Toast "Rs ... from {name} confirmed" and back to Billing.
+        - Works offline; it syncs later.
+Status: BUILT, unit tested
+Source: app/src/features/billing/ClaimPage.tsx; app/src/features/billing/ledger.ts; shared/src/payments.ts;
+        shared/src/payments.test.ts
+
+AC-09-037  A claim can be confirmed only once
+Role:   Owner
+Screen: none (permission)
+Given   Two owner phones, or an offline replay.
+When    The same claim is confirmed twice.
+Then    The second save fails fully: no second payment and no second change in dues. The payment id is pay_{claim id}.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; app/src/features/billing/ledger.ts; tests/rules/firestore.test.ts;
+        shared/src/payments.test.ts
+
+AC-09-038  Confirm and money entry must go together
+Role:   Owner
+Screen: none (permission)
+Given   A claim.
+When    Only the status is changed, only the ledger entry is written, or the amounts differ.
+Then    It is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-09-039  Change amount
+Role:   Owner
+Screen: /o/:bid/claims/:claimId
+Given   Customer said Rs 1,740 but only Rs 1,500 arrived.
+When    The owner taps "Change amount", types 1500 and taps "Confirm Rs 1,500".
+Then
+        - Only Rs 1,500 goes into the ledger; the claim keeps both amounts.
+        - "Use claimed amount" goes back.
+        - A wrong or too large number shows "Enter the amount you received, like 1600".
+Status: BUILT, unit tested (screen not tested)
+Source: app/src/features/billing/ClaimPage.tsx; shared/src/payments.ts; shared/src/payments.test.ts
+
+AC-09-040  Mark not received
+Role:   Owner
+Screen: /o/:bid/claims/:claimId
+Given   A waiting claim.
+When    The owner taps "Not received".
+Then
+        - Sheet "Payment not received?" "The claim is closed and {name}'s dues stay the same. They can send it again."
+        - Optional reason up to 200 letters, "the customer sees it".
+        - "Mark not received" closes the claim. No money moves. Toast "Marked as not received. {name} can send it
+          again."
+Status: BUILT, rules test written but never run
+Source: app/src/features/billing/ClaimPage.tsx; app/src/features/billing/ledger.ts; firestore.rules;
+        tests/rules/firestore.test.ts; shared/src/payments.test.ts
+
+AC-09-041  Already decided claim
+Role:   Owner
+Screen: /o/:bid/claims/:claimId
+Given   The claim is confirmed or rejected.
+When    It is opened.
+Then
+        - Title "Payment claim" and "Confirmed" amount or "Reason".
+        - "This claim is already confirmed and in the ledger. Nothing more to do." or "This claim is already marked
+          not received. Nothing more to do."
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ClaimPage.tsx
+
+AC-09-042  Claim of a removed customer
+Role:   Owner
+Screen: /o/:bid/claims/:claimId
+Given   The customer was removed.
+When    The claim is opened.
+Then    "This customer was removed, so the payment cannot be added to their dues. Mark it not received, or add the
+        customer back first." Only "Not received" is offered.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/ClaimPage.tsx
+
+--- Recording cash or UPI ---
+
+AC-09-043  Open Record payment
+Role:   Owner
+Screen: /o/:bid/customers/:id/pay
+Given   A customer.
+When    The owner taps "Record payment" (customer page) or "Record a payment" (bill page).
+Then
+        - Title "Record payment", customer and business name.
+        - "Outstanding" (or "Advance") amount, and the newest month's charges at the side.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/PaymentPage.tsx; app/src/features/customers/CustomerDetailPage.tsx;
+        app/src/features/billing/BillPage.tsx
+
+AC-09-044  Payment page load problems
+Role:   Owner
+Screen: /o/:bid/customers/:id/pay
+Given   Customer removed, missing or not loadable.
+When    The page opens.
+Then    "This customer was not found." or "Could not load the customer" with "Try again".
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/PaymentPage.tsx
+
+AC-09-045  Quick fill buttons
+Role:   Owner
+Screen: /o/:bid/customers/:id/pay
+Given   The customer owes Rs 2,345.
+When    The page shows.
+Then
+        - "Full Rs 2,345", "Half Rs 1,173" (rounded to a rupee) and "Rs 1,000".
+        - "Half" shows only when owed is Rs 2 or more. "Rs 1,000" only when owed is above Rs 1,000.
+        - No buttons when nothing is owed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/PaymentPage.tsx
+
+AC-09-046  Payment fields
+Role:   Owner
+Screen: /o/:bid/customers/:id/pay
+Given   The form.
+When    It opens.
+Then
+        - "Amount received" empty; "Paid by" Cash (default) or UPI; "Date" today (future days blocked); "Note
+          (optional)" up to 200 letters.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/PaymentPage.tsx
+
+AC-09-047  Preview before saving
+Role:   Owner
+Screen: /o/:bid/customers/:id/pay
+Given   An amount is typed.
+When    The form shows.
+Then
+        - "Balance after this payment" (or "Advance after this payment").
+        - "Applies to the oldest dues first: ..." showing each month cleared or "Rs ... paid".
+        - "Any balance or advance carries into next month automatically."
+        - For an earlier date: "Recorded as received on {date}."
+Status: BUILT, unit tested (the maths; not the screen)
+Source: app/src/features/billing/PaymentPage.tsx; shared/src/ledger.ts; shared/src/ledger.test.ts
+
+AC-09-048  Payment checks
+Role:   Owner
+Screen: /o/:bid/customers/:id/pay
+Given   The form.
+When    "Save payment" is tapped with a wrong amount or a future date.
+Then
+        - "Enter an amount like 1200" or "Pick a date that is not in the future" (both show under the amount box).
+        - Nothing is saved.
+        - There is no upper limit on the owner's amount.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/PaymentPage.tsx; shared/src/pack.ts
+
+AC-09-049  Save a payment
+Role:   Owner
+Screen: /o/:bid/customers/:id/pay
+Given   A valid amount.
+When    "Save payment" is tapped.
+Then
+        - A payment entry is added (negative amount) in the month of the date, with method and note.
+        - Toast "Payment of Rs ... saved" and back to the customer page.
+        - It works offline.
+Status: BUILT, not tested with a real account
+Source: app/src/features/billing/PaymentPage.tsx; app/src/features/billing/ledger.ts
+
+AC-09-050  Partial payment
+Role:   Owner
+Screen: /o/:bid/customers/:id/pay
+Given   Owed Rs 1,000 for November.
+When    Rs 400 is recorded.
+Then    Outstanding becomes Rs 600, November shows "(part paid)" and status "Partial".
+Status: BUILT, unit tested (status maths)
+Source: shared/src/ledger.ts; shared/src/sending.ts; shared/src/sending.test.ts
+
+AC-09-051  Advance payment
+Role:   Owner
+Screen: /o/:bid/customers/:id/pay
+Given   Owed Rs 500.
+When    Rs 800 is recorded.
+Then    The customer has an advance of Rs 300, shown as "Advance paid". It is taken off the next bill.
+Status: BUILT, unit tested
+Source: shared/src/ledger.ts; shared/src/bill.ts; shared/src/ledger.test.ts; shared/src/payments.test.ts
+
+AC-09-052  Wrong payment is fixed by a correction
+Role:   Owner
+Screen: /o/:bid/customers/:id
+Given   A payment was saved wrongly.
+When    The owner wants to undo it.
+Then    There is no edit, delete or undo. The owner adds "Extra charge" (or "Discount or write-off") with a reason.
+Status: BUILT, rules test written but never run
+Source: app/src/features/billing/PaymentPage.tsx; app/src/features/customers/CustomerDetailPage.tsx; firestore.rules

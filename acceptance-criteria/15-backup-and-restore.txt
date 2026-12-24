@@ -1,0 +1,1019 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 15: Backup and restore
+Covers: Backups to the owner's own Google Drive or device, backup status and warnings, preview and restore.
+Code read: app/src/features/backup/ (all files), shared/src/backup.ts, backup.test.ts,
+        app/src/components/app/TypedConfirmSheet.tsx, BackupRow.tsx, BottomSheet.tsx, Toggle.tsx,
+        app/src/features/settings/SettingsPage.tsx, app/src/features/owner/OwnerLayout.tsx,
+        app/src/locales/en/backup.json
+============================================================
+
+--- Page and status ---
+
+AC-15-001  Settings row
+Role:   Owner
+Screen: /o/:bid/settings
+Given   I am the owner
+When    I open Settings
+Then    Row "Backup and restore" shows "Last backup: <date time>" or "No backup yet".
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/SettingsPage.tsx
+
+AC-15-002  Warning in Settings
+Role:   Owner
+Screen: /o/:bid/settings
+Given   the last backup is older than 2 days (48 hours) or there is none
+When    I open Settings
+Then    The row is shown in warning colour with a triangle icon.
+Status: BUILT, not tested with a real account
+Source: app/src/features/settings/SettingsPage.tsx; app/src/features/backup/status.ts
+
+AC-15-003  Old backup warning
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the last backup was 3 days ago
+When    I open Backup and restore
+Then    "Last backup was <d MMM, h:mm a>, 3 days ago. Back up now."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx; app/src/features/backup/status.ts
+
+AC-15-004  Never backed up warning
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   there is no backup
+When    I open the page
+Then    "No backup yet. Back up now to keep a copy in your own Google Drive."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-005  Cloud sync card
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   I open the page
+When    I read the first card
+Then    - "Synced to the cloud": "Every change saves as you go. A new phone or laptop with your login gets all your
+          data."
+        - Below "Back up now": folder "DoorDelee backups", last backup time and, if known, its number of reads.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-006  Sample business
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   my business is the sample (demo) business
+When    I open the page
+Then    - "Sample data is not backed up."
+        - Back up, both downloads and "Restore from a backup file" are disabled. No warning, no daily backup.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-007  Phone and desktop layout
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the screen is under 1200 px wide, or 1200 px or more
+When    I open the page
+Then    Under 1200: one column; the preview is its own screen. 1200 and wider: actions on the left, backup list and
+        preview on the right.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+--- Google Drive connection ---
+
+AC-15-008  Narrow Drive permission
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   I allow Drive access
+When    Google asks for permission
+Then    Only the drive.file permission is asked: the app can see and change only files it created.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/drive.ts
+
+AC-15-009  Permission popup
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   there is no access from the last 50 minutes
+When    I tap a backup action
+Then    A Google popup opens for the account I signed in with. The access is kept on this device for 50 minutes, only
+        for my user.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/drive.ts
+
+AC-15-010  Connect button
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   access is not given
+When    I look at "Backups"
+Then    "Allow Google Drive access to see your backups." and "Connect Google Drive".
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-011  Signed in without Google
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   I signed in with email and password only
+When    I try to use Drive
+Then    "Backups to Google Drive need a Google sign-in."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/drive.ts
+
+AC-15-012  Popup problems
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the popup is blocked or closed
+When    access fails
+Then    - Blocked: "The Google window was blocked. Allow pop-ups for this site and try again."
+        - Closed or refused: "Google Drive access was not allowed."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/drive.ts
+
+AC-15-013  Wrong Google account
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   I pick a different account in the popup
+When    access fails
+Then    "Pick the same Google account you signed in with."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/drive.ts
+
+AC-15-014  Permission box not ticked
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the Drive permission was not granted
+When    Drive is called
+Then    "Tick “See, edit, create and delete only the specific Google Drive files you use with this app” in the Google
+        window, then try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/drive.ts
+
+AC-15-015  Drive not turned on
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the Drive API is off in Google Cloud
+When    Drive is called
+Then    "Google Drive is not turned on for this app yet (Google Drive API in the Google Cloud console)."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/drive.ts
+
+AC-15-016  Drive full
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   my Drive has no space
+When    a file is uploaded
+Then    "Your Google Drive is full. Free some space, then try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/drive.ts
+
+AC-15-017  Busy or failing Drive
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   Drive answers with a rate limit or server error
+When    a call is made
+Then    The app waits 1.5 seconds and tries once more, then shows "Could not reach Google Drive. Try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/drive.ts
+
+AC-15-018  Expired access
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   Drive says the access is no longer valid
+When    a call is made
+Then    The saved access is removed and the app asks again ("Allow Google Drive access to back up.").
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/drive.ts
+
+AC-15-019  Offline
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the device is offline
+When    I back up
+Then    "Backups need an internet connection." or "Backups and restores need an internet connection."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/drive.ts; app/src/features/backup/BackupPage.tsx
+
+--- Back up now ---
+
+AC-15-020  Run a backup
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   I am online
+When    I tap "Back up now"
+Then    - A progress card shows "Backing up…" and the step: connecting, reading, making files, saving, removing old
+          backups.
+        - "Keep this page open until it finishes."
+        - Backup and download buttons are disabled meanwhile.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx; app/src/features/backup/run.ts
+
+AC-15-021  Confirm a full read
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   no previous backup can be used
+When    I back up
+Then    A dialog "Read everything once?" shows about how many of today's 50,000 reads it will use. "Back up"
+        continues. Closing it cancels quietly.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx; app/src/features/backup/run.ts; app/src/features/backup/snapshot.ts
+
+AC-15-022  Two files saved
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the backup runs
+When    the upload finishes
+Then    - Folder "DoorDelee backups" is created if missing.
+        - "DoorDelee <shop> yyyy-MM-dd HHmm.json.gz" (compressed, used for restore) and the same name as .xlsx (for
+          people) are saved.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/run.ts; app/src/features/backup/files.ts; app/src/features/backup/drive.ts
+
+AC-15-023  Excel upload fails
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the JSON was saved but the Excel file fails
+When    the backup ends
+Then    The backup still counts as done.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/run.ts
+
+AC-15-024  Last backup recorded
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the JSON is saved
+When    the backup ends
+Then    The business stores the time, id, file and reads of this backup (1 database write).
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/run.ts
+
+AC-15-025  Success message
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a backup finishes
+When    I look
+Then    "Backup saved to Google Drive (N reads)." or, if old files were removed, "... (N reads, K old files removed)."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-026  Failure messages
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a backup fails
+When    I look
+Then    - Refused: "Firestore refused a write. Check that the latest security rules are published, then Resume."
+        - Daily limit: "The free plan's daily limit is used up. Try again after 1:30 PM."
+        - Other: the short error text, or "Something went wrong. Try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-027  One backup at a time
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a backup is already running
+When    another backup is asked for
+Then    No second backup starts; the running one is used.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/run.ts
+
+--- What a backup contains ---
+
+AC-15-028  Records included
+Role:   Owner
+Screen: none (backup file)
+Given   a backup is made
+When    the JSON is built
+Then    - Business settings, public profile, items, purchase costs, areas, rates, customers, plans, pauses, holidays,
+          offers.
+        - Staff and owner list, join requests, order changes, one-time orders, daily summaries, deliveries, ledger,
+          bills, payment claims, not received complaints.
+Status: BUILT, not tested with a real account
+Source: shared/src/backup.ts; app/src/features/backup/snapshot.ts
+
+AC-15-029  Not included
+Role:   Owner
+Screen: none (backup file)
+Given   a backup is made
+When    the JSON is built
+Then    Change history, user profiles, join codes, customer links of users and offer views are not in the file.
+Status: BUILT, not tested with a real account
+Source: shared/src/backup.ts; app/src/features/backup/snapshot.ts
+
+AC-15-030  Read from the server
+Role:   Owner
+Screen: none (backup file)
+Given   a backup is made
+When    data is read
+Then    It is read from the server, never from the offline copy, 500 records at a time.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/snapshot.ts
+
+AC-15-031  First backup reads everything
+Role:   Owner
+Screen: none (backup file)
+Given   there is no usable earlier backup
+When    a backup is made
+Then    Every record is read once.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; app/src/features/backup/snapshot.ts; shared/src/backup.test.ts
+
+AC-15-032  Later backups read only changes
+Role:   Owner
+Screen: none (backup file)
+Given   a backup from the last 40 days of this business exists
+When    a backup is made
+Then    - It is taken from this device, or downloaded from Drive.
+        - Small lists are read whole; dated lists for the last 3 or 7 days.
+        - Deliveries, money and requests: only those changed since the last backup (with a 3 day safety margin, 1 day
+          for new sheets).
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; app/src/features/backup/run.ts; app/src/features/backup/snapshot.ts;
+        shared/src/backup.test.ts
+
+AC-15-033  Older than 40 days is not reused
+Role:   Owner
+Screen: none (backup file)
+Given   the last backup is more than 40 days old, of another business, or from another app version
+When    a backup is made
+Then    Everything is read again.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-034  Sample data refused
+Role:   Owner
+Screen: none (backup file)
+Given   the business is sample data
+When    a backup is tried
+Then    "Sample data is not backed up."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/run.ts; app/src/features/backup/snapshot.ts
+
+AC-15-035  Excel sheets
+Role:   Owner
+Screen: none (backup file)
+Given   I open the backup Excel file
+When    I look at the sheets
+Then    - About, Customers, Plans, Items, Rates, Ledger, Bills, Deliveries, Holidays. Amounts are in rupees.
+        - Deliveries sheet holds the last 62 days only; the JSON holds all.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/files.ts
+
+--- Retention (which old backups are removed) ---
+
+AC-15-036  30 daily backups
+Role:   Owner
+Screen: none (calculation)
+Given   there are backups on 40 different days
+When    the backup tidies up
+Then    The newest backup of each of the last 30 days that have one is kept.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-037  12 monthly backups
+Role:   Owner
+Screen: none (calculation)
+Given   backups go back 15 months
+When    it tidies up
+Then    The newest backup of each of the last 12 months that have one is kept.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-038  One per day
+Role:   Owner
+Screen: none (calculation)
+Given   there are 3 backups today
+When    it tidies up
+Then    Only the newest of today is kept (unless one is a recent safety backup).
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-039  Safety and newest are kept
+Role:   Owner
+Screen: none (calculation)
+Given   a "Before restore" backup is less than 30 days old
+When    it tidies up
+Then    It is kept. The newest backup is always kept. A backup with an unreadable date is never removed.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-040  Removed files go to the Drive bin
+Role:   Owner
+Screen: none (calculation)
+Given   a backup is no longer kept
+When    it is removed
+Then    Both its files are moved to the Google Drive bin, not deleted at once. Only this business's backups are
+        touched.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/run.ts; app/src/features/backup/drive.ts
+
+--- Back up on open ---
+
+AC-15-041  Switch
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   I am on Backup and restore
+When    I use "Back up on open"
+Then    - It is on by default: "Automatic, once a day: the first time you open DoorDelee".
+        - "Keeps the last 30 daily backups and one a month for 12 months."
+        - If saving fails: "Could not save. Check your connection."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-042  When it is due
+Role:   Owner
+Screen: owner screens /o/:bid/*
+Given   the switch is on, setup is finished, not sample data, and the last backup is over 24 hours old or missing
+When    I open the app online
+Then    It is tried once for this business until the app is reloaded.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/AutoBackup.tsx; app/src/features/backup/status.ts
+
+AC-15-043  Silent backup
+Role:   Owner
+Screen: owner screens /o/:bid/*
+Given   Drive access from the last 50 minutes exists
+When    it is due
+Then    The backup runs by itself and shows "Backed up to Google Drive."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/AutoBackup.tsx; app/src/features/backup/status.ts
+
+AC-15-044  Banner when access is needed
+Role:   Owner
+Screen: owner screens /o/:bid/*
+Given   there is no Drive access
+When    it is due
+Then    A banner says "Daily backup is due. It saves a copy to your Google Drive." with "Back up now" and "Later".
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/AutoBackup.tsx; app/src/features/backup/status.ts
+
+AC-15-045  Later
+Role:   Owner
+Screen: owner screens /o/:bid/*
+Given   the banner is shown
+When    I tap "Later"
+Then    The banner is hidden until the app is loaded again.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/AutoBackup.tsx; app/src/features/backup/status.ts
+
+AC-15-046  Back up from the banner
+Role:   Owner
+Screen: owner screens /o/:bid/*
+Given   the banner is shown
+When    I tap "Back up now"
+Then    Google asks for access and the backup runs. On failure: the Drive message, or "Backup failed. Try again from
+        Settings > Backup and restore."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/AutoBackup.tsx; app/src/features/backup/status.ts
+
+AC-15-047  Big full backup is not automatic
+Role:   Owner
+Screen: owner screens /o/:bid/*
+Given   a full backup would read more than 5,000 records
+When    it is due
+Then    It does not start by itself. Tapping "Back up now" in the banner opens the Backup page, where I can confirm.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/AutoBackup.tsx; app/src/features/backup/run.ts
+
+AC-15-048  No backup while closed
+Role:   Owner
+Screen: owner screens /o/:bid/*
+Given   the app is not open
+When    a day passes
+Then    No backup is made (there is no server).
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/AutoBackup.tsx
+
+--- Download to this device ---
+
+AC-15-049  Download Excel
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   I am on the page
+When    I tap "Download Excel"
+Then    An .xlsx is saved in Downloads and "Saved to this device (Downloads)." shows. "Last backup" does not change.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx; app/src/features/backup/run.ts
+
+AC-15-050  Download full backup
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   I am on the page
+When    I tap "Download full backup (JSON)"
+Then    A plain .json file is saved. It can be restored later. "Last backup" does not change.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx; app/src/features/backup/run.ts
+
+AC-15-051  Download may need a full read
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   no earlier backup can be used
+When    I download
+Then    I am asked "Read everything once?" first.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx; app/src/features/backup/run.ts
+
+--- Backup list ---
+
+AC-15-052  List of Drive backups
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   Drive access is given
+When    the page opens
+Then    Backups of this business are listed newest first, with date and time, a tag and "N customers · N deliveries ·
+        N bills" (or "Details in the preview").
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx; app/src/features/backup/run.ts; app/src/components/app/BackupRow.tsx
+
+AC-15-053  Tags
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   I read the list
+When    I look at the tags
+Then    "Before restore" for safety copies; "Monthly" if older than 30 days; else "Automatic" or "Manual".
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-054  List states
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the list is loading, empty or fails
+When    I look
+Then    "Loading…", "No backups yet.", or "Could not load your backups." with "Try again".
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-055  Preview a Drive backup
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a backup is in the list
+When    I tap "Preview"
+Then    The button shows "Opening…", the file is downloaded and checked, then the preview opens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx; app/src/components/app/BackupRow.tsx
+
+AC-15-056  Drive backup without JSON
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   only the Excel file exists
+When    I tap "Preview"
+Then    "This backup has no JSON file."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-057  Drive backup of another business
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a Drive file belongs to another business
+When    I preview it
+Then    "This file is of another business."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+--- Restore from a file and file checks ---
+
+AC-15-058  Choose a file
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   I am on the page
+When    I tap "Restore from a backup file"
+Then    I can pick a .json or .gz file and its preview opens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx; app/src/features/backup/files.ts
+
+AC-15-059  Too large
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the file is over 200 MB
+When    I pick it
+Then    "This file is too large to be a DoorDelee backup."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx; app/src/features/backup/files.ts
+
+AC-15-060  Broken or wrong file
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the file cannot be unpacked or is not JSON
+When    I pick it
+Then    "The file could not be opened. Is it a DoorDelee backup?" or "This is not a DoorDelee backup file (it is not
+        JSON)."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx; app/src/features/backup/files.ts
+
+AC-15-061  Not a DoorDelee backup or newer version
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a JSON file of another kind, with no version, or from a newer app
+When    it is checked
+Then    - "This is not a DoorDelee backup file." / "The backup file has no version."
+        - "This backup was made by a newer version of the app. Update the app, then try again."
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-062  Sample backup refused
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the file is of sample data
+When    it is checked
+Then    "This is a backup of sample data. Sample data cannot be restored."
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-063  Missing parts
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   business, date or data is missing
+When    it is checked
+Then    The whole file is refused with a message naming what is missing.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-064  Mixed vendors refused
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   one record in the file belongs to another business
+When    it is checked
+Then    The whole file is refused ("... belongs to another business.").
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-065  Bad money records refused
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a ledger entry or bill breaks the money rules
+When    it is checked
+Then    The whole file is refused.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-066  Unknown parts
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the file has a part the app does not know
+When    it is checked
+Then    A note "Unknown part "X" is ignored." is shown in the preview (at most 3 notes).
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts; app/src/features/backup/BackupPage.tsx
+
+--- Preview ---
+
+AC-15-067  Contents
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a preview is open
+When    I read it
+Then    "Backup of <date time>" with tiles: Customers, Deliveries, Bills, Payments, Items, Areas. From a file it adds
+        "From a file of <shop>."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-068  What changes
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the current data is being counted
+When    I look
+Then    "Checking your current data…"; if it fails: "Could not check your current data (needs a connection)."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-069  Change counts
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   counting finished
+When    I read "What changes if you restore"
+Then    - "Customers added since": current count minus backup count, "stay". Example: 205 now, 200 in backup = "5
+          stay".
+        - "Payments and bills since": money entries created after the backup, "stay".
+        - "Deliveries marked since": count of marks after the backup.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx; app/src/features/backup/snapshot.ts
+
+AC-15-070  Warning text
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   counts are shown
+When    I read below
+Then    "Records changed or deleted since the backup go back to it, including delivery marks on its days. We back up
+        your current data first, so you can undo this."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-071  Write estimate
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the preview is open
+When    I read the last line
+Then    "Writes at most N records (only what differs)." Over 15,000 it adds that it pauses and resumes the next day.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-072  Customers in the backup (phone and tablet)
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the screen is under 1200 px
+When    I preview
+Then    The first 3 customers with area and flat are listed ("Showing 3 of N") and there is a "Back" button.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-073  Another business's file into a used business
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the file is of another business and I already have customers or money records
+When    I preview
+Then    A banner explains it can only go into an empty business, and "Restore this backup" is disabled.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-074  Restore button disabled
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a restore is running or paused
+When    I preview
+Then    "Restore this backup" is disabled.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+--- Typed confirmation ---
+
+AC-15-075  Confirm sheet
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a preview is open
+When    I tap "Restore this backup"
+Then    - A sheet on phones (under 768 px), a dialog on wider screens: "Restore this backup?" with a warning icon.
+        - "Your data goes back to the backup from <date>."
+        - "We will first save a backup of your current data, so you can undo the restore."
+        - "Records added since the backup stay. Money records (bills, payments) are never deleted or changed."
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/TypedConfirmSheet.tsx; app/src/features/backup/BackupPage.tsx
+
+AC-15-076  Type RESTORE
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the sheet is open
+When    I type
+Then    "Restore" is enabled only when I type RESTORE (small letters and spaces around are accepted).
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/TypedConfirmSheet.tsx; app/src/features/backup/BackupPage.tsx
+
+AC-15-077  Cancel
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the sheet is open
+When    I tap "Cancel" or close it
+Then    Nothing happens and the typed word is cleared.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/TypedConfirmSheet.tsx; app/src/features/backup/BackupPage.tsx
+
+--- Safety backup and restore run ---
+
+AC-15-078  Safety backup first
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   I confirmed
+When    the restore starts
+Then    "Saving a backup of your current data first…". It is saved to Drive as "Before restore" before any record
+        changes.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/restore.ts
+
+AC-15-079  Safety copy to the device
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   Drive access is not available
+When    the restore starts
+Then    The current data is downloaded as a "... before restore.json" file instead, and the restore goes on.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/restore.ts
+
+AC-15-080  Restore needs internet
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   I am offline
+When    I confirm
+Then    "Backups and restores need an internet connection." Nothing changes.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/restore.ts
+
+AC-15-081  Sample business cannot be restored into
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the business is sample data
+When    a restore starts
+Then    "Backups cannot be restored into sample data."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/restore.ts; shared/src/backup.ts
+
+AC-15-082  A paused restore blocks a new one
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a restore is paused
+When    another is started
+Then    "A restore is already paused. Resume it first."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/restore.ts
+
+AC-15-083  Progress
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   records are being written
+When    I watch
+Then    "Working out the changes…", then "Restoring…" with "Step N of M" and a progress bar.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+--- What a restore writes ---
+
+AC-15-084  Nothing is deleted
+Role:   Owner
+Screen: none (restore rules)
+Given   records were added after the backup
+When    a restore runs
+Then    They all stay.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-085  Only differences are written
+Role:   Owner
+Screen: none (restore rules)
+Given   a record is the same now as in the backup
+When    a restore runs
+Then    It is not written.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-086  Settings and lists go back
+Role:   Owner
+Screen: none (restore rules)
+Given   items, areas, customers, plans, pauses, holidays, offers, order changes or summaries changed
+When    a restore runs
+Then    Changed records go back to the backup and missing ones are added.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-087  Money is create-only
+Role:   Owner
+Screen: none (restore rules)
+Given   a ledger entry exists now
+When    a restore runs
+Then    It is never changed or deleted. Only missing entries are added. Example: a ₹500 payment after the backup
+        stays.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-088  Bills and rates are create-only
+Role:   Owner
+Screen: none (restore rules)
+Given   a bill or rate exists
+When    a restore runs
+Then    It is kept as it is. A missing bill is added together with its money entry.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-089  Unmatched bill pieces are skipped
+Role:   Owner
+Screen: none (restore rules)
+Given   a bill entry has no matching bill (or the other way round)
+When    a restore runs
+Then    That piece is skipped.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-090  Dues are worked out again
+Role:   Owner
+Screen: none (restore rules)
+Given   ledger has ₹1,200 due and ₹500 paid
+When    a restore runs
+Then    The customer's dues total is recomputed from the ledger (₹700).
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-091  Customer history fields stay
+Role:   Owner
+Screen: none (restore rules)
+Given   a customer exists now
+When    a restore rewrites it
+Then    The created date and source stay as they are now.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-092  App links stay
+Role:   Owner
+Screen: none (restore rules)
+Given   a customer is linked to the app now
+When    a restore runs
+Then    The customer keeps access to their records.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-093  Deliveries
+Role:   Owner
+Screen: none (restore rules)
+Given   a delivery exists now
+When    a restore runs
+Then    Its status and details go back to the backup, but its first creation time stays. A day that has been credited
+        is left unchanged.
+Status: BUILT, unit tested (credited-day rule not covered by a test)
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-094  Customers' own records
+Role:   Owner
+Screen: none (restore rules)
+Given   claims, complaints, one-time orders, join requests and members are in the file
+When    a restore runs
+Then    They are not written.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-095  Protected business fields
+Role:   Owner
+Screen: none (restore rules)
+Given   the business record is restored
+When    it is written
+Then    Owner, demo flag, join codes, backup switch and backup history are never changed. A closed month is never
+        reopened.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-096  Backup into a new empty business
+Role:   Owner
+Screen: none (restore rules)
+Given   my new business has no customers, money, deliveries or bills
+When    I restore another business's file
+Then    All records move into the new business. Customer app links are removed (customers must join again).
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+AC-15-097  Backup into a used business of another vendor
+Role:   Owner
+Screen: none (restore rules)
+Given   the business already has data
+When    a restore is tried
+Then    "This backup is of another business. It can only go into a new business with no customers yet, so two vendors'
+        data never mix."
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; shared/src/backup.test.ts
+
+--- Failure, pause and resume ---
+
+AC-15-098  Batches
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a restore writes
+When    records are saved
+Then    In groups of at most 400, saving progress on this device after each group. A bill and its money entry stay in
+        one group.
+Status: BUILT, unit tested
+Source: shared/src/backup.ts; app/src/features/backup/restore.ts; shared/src/backup.test.ts
+
+AC-15-099  Daily pause
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a restore needs more than 15,000 writes
+When    it reaches the limit
+Then    "Paused after N writes to stay inside the free plan's daily limit. Tap Resume tomorrow."
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/restore.ts; app/src/features/backup/BackupPage.tsx
+
+AC-15-100  Paused banner
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a restore stopped (error, closed app or daily limit)
+When    I open Backup and restore on the same device
+Then    "A restore of the backup from <date> stopped at step N of M. Resume carries on where it stopped." with
+        "Resume" and "Stop".
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/BackupPage.tsx
+
+AC-15-101  Resume
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the banner is shown
+When    I tap "Resume"
+Then    It continues from the next group. A group already saved before the stop is not treated as an error.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/restore.ts
+
+AC-15-102  Stop a paused restore
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   the banner is shown
+When    I tap "Stop"
+Then    The unfinished job is dropped with no further question. Records already written stay; the safety backup can
+        undo them.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/restore.ts; app/src/features/backup/BackupPage.tsx
+
+AC-15-103  Finished
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   all groups are written
+When    the restore ends
+Then    "Restore finished: N records written." plus "dues of K customers recalculated" when dues changed. Screen data
+        is reloaded.
+Status: BUILT, not tested with a real account
+Source: app/src/features/backup/restore.ts; app/src/features/backup/BackupPage.tsx
+
+AC-15-104  Only the owner can restore
+Role:   Owner
+Screen: /o/:bid/settings/backup
+Given   a helper, customer or other vendor
+When    they try to write this business
+Then    The database refuses.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts

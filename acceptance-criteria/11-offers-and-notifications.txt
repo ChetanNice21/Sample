@@ -1,0 +1,844 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 11: Offers and notifications
+Covers: Owner offers list, new offer form, audience, schedule, results, end and delete; customer offer banners,
+        list, detail, ordering, expiry, mute and the in-app notifications list. Images and push are not built.
+Code read: app/src/features/offers/,
+        app/src/features/customer/{OfferCarousel,OffersPage,OfferPage,NotificationsPage,offers,CustomerPage,HomePage},
+        app/src/components/app/{OfferBanner,offer-style}, shared/src/offers.ts, firestore.rules
+============================================================
+
+--- Owner: offers list ---
+
+AC-11-001  Offers menu
+Role:   Owner
+Screen: /o/:bid/offers
+Given   I am the owner
+When    I open the app on phone or desktop
+Then    An 'Offers' item is in the menu and opens the list.
+Status: BUILT, not tested with a real account
+Source: app/src/features/owner/OwnerLayout.tsx
+
+AC-11-002  List header
+Role:   Owner
+Screen: /o/:bid/offers
+Given   I open the list
+When    The screen is phone or desktop
+Then    - Phone: 'Offers', 'Seen and ordered'. Desktop: 'Offers and announcements', 'See who saw each offer and who
+        ordered'.
+        - A 'New offer' button opens the form. Desktop shows cards in 2 columns.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OffersPage.tsx
+
+AC-11-003  Filters
+Role:   Owner
+Screen: /o/:bid/offers
+Given   Offers are loaded
+When    I tap All, Active, Scheduled or Expired
+Then    - Only matching loaded offers are shown ('All' is the default).
+        - With none matching: 'Nothing here', 'No offers match this filter.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OffersPage.tsx
+
+AC-11-004  Loading, error and empty
+Role:   Owner
+Screen: /o/:bid/offers
+Given   The list is loading, fails, or there are no offers
+When    I open it
+Then    - Loading: grey block ('Loading offers').
+        - Error: 'Could not load offers', 'Check your connection and try again.' and 'Try again'.
+        - Empty: 'No offers yet', 'Tell your customers about a special. They see it on their home screen.' and 'New
+          offer'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OffersPage.tsx
+
+AC-11-005  20 offers per page
+Role:   Owner
+Screen: /o/:bid/offers
+Given   I have 25 offers
+When    I open the list
+Then    The 20 with the latest start show, newest first. 'Show more' loads the rest. Filters work only on loaded
+        offers.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/data.ts; app/src/features/offers/OffersPage.tsx
+
+AC-11-006  Offer card
+Role:   Owner
+Screen: /o/:bid/offers
+Given   An offer is Active, to everyone, valid till 27 Dec
+When    I read its card
+Then    - Title, 'Till 27 Dec · all customers' and chip 'Active'.
+        - For societies or selected customers it says '{N} customers'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OffersPage.tsx
+
+AC-11-007  Card for scheduled and expired offers
+Role:   Owner
+Screen: /o/:bid/offers
+Given   An offer is scheduled or expired
+When    I read its card
+Then    - Scheduled: start date and time, chip 'Scheduled', counts show 0.
+        - Expired: 'Ended {d MMM}', chip 'Expired'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OffersPage.tsx
+
+AC-11-008  Seen and ordered on the card
+Role:   Owner
+Screen: /o/:bid/offers
+Given   52 customers were reached, 20 saw it and 3 ordered
+When    I read the card
+Then    - '20 of 52' 'customers saw it' and '3' 'ordered', with a bar at 38%.
+        - While counting or if counting fails (for example offline) a '-' is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OffersPage.tsx; app/src/features/offers/data.ts (offerCounts)
+
+AC-11-009  Status of an offer
+Role:   Owner
+Screen: none (calculation)
+Given   An offer starts 27 Dec 7:00 AM and is valid till 27 Dec
+When    The status is worked out
+Then    Scheduled before 7:00 AM; Active from 7:00 AM to the end of 27 Dec India time; Expired from 00:00 on 28
+        Dec.
+Status: BUILT, unit tested
+Source: shared/src/offers.ts (offerStatus); shared/src/offers.test.ts
+
+--- Owner: new offer form ---
+
+AC-11-010  Form page
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I tap 'New offer'
+When    The form opens
+Then    It has 'Offer details', 'Who gets it', 'When to send' and a preview 'What customers see'. Back returns to
+        the list.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx
+
+AC-11-011  Title
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I fill the title
+When    I type
+Then    - Title is needed (hint 'Sunday special: fresh chhas'). At most 80 characters.
+        - The box takes 90; over 80 shows 'The title is too long.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx; shared/src/offers.ts (offerProblem)
+
+AC-11-012  Message and offer text
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I fill the form
+When    I type a message and offer text
+Then    Message is optional, up to 500 characters. Offer text is optional, up to 80 (hint '₹25 per 500 ml').
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx
+
+AC-11-013  Banner colour and icon
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I am on the form
+When    I pick colour and icon
+Then    - Colours: Amber (default), Green, Red, Neutral.
+        - Icons: Announcement (default), Deal, New, Dairy, Gift.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx; app/src/components/app/offer-style.ts
+
+AC-11-014  No images
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I want to add a picture
+When    I look at the form
+Then    There is no upload. It says 'Pictures need a paid plan. A colour and icon banner is used instead.'
+Status: PARTLY BUILT (the brief's optional image is not built)
+Source: app/src/features/offers/OfferFormPage.tsx; brief section 11
+
+AC-11-015  Linked item
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I have active items with pack sizes
+When    I open 'Linked item (optional)'
+Then    - It lists 'No item' (default) and every active item and pack.
+        - When one is picked: 'Customers get an Order button that places a one-time order for this item.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx
+
+AC-11-016  Valid till
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I set the last day
+When    I open the form
+Then    - Default is tomorrow; past days cannot be picked.
+        - A typed past day shows 'Valid till is in the past.' The day itself is included.
+Status: BUILT, unit tested
+Source: app/src/features/offers/OfferFormPage.tsx; shared/src/offers.ts; shared/src/offers.test.ts
+
+AC-11-017  Preview
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I type and pick options
+When    I look at 'What customers see'
+Then    The banner updates with 'Offer from {business}', title (or 'Your title'), offer text and 'Till {date}'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx; app/src/components/app/OfferBanner.tsx
+
+--- Owner: audience ---
+
+AC-11-018  Audience choices
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I am on 'Who gets it'
+When    I choose
+Then    'All' (default), 'Societies' or 'Customers'. It says 'Only your own customers'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx; brief section 11
+
+AC-11-019  Societies audience
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I choose Societies
+When    I tap society chips
+Then    - I can pick several. A customer with no society never matches.
+        - With no societies: 'Add societies in Settings first.' With none picked: 'Pick at least one society.'
+Status: BUILT, unit tested
+Source: app/src/features/offers/OfferFormPage.tsx; shared/src/offers.ts; shared/src/offers.test.ts
+
+AC-11-020  Selected customers picker
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I choose Customers
+When    The picker shows
+Then    - Customers are sorted by name, each with flat or house number and phone. Removed customers are not listed.
+        - 20 show at first; 'Show more (N left)' adds 20.
+        - With none picked: 'Pick at least one customer.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx; app/src/features/offers/data.ts (loadMembers)
+
+AC-11-021  Search customers
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   The picker is open
+When    I type in 'Search by name, flat or phone'
+Then    The list is filtered. With no match: 'No customers match.' Picked customers stay picked.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx
+
+AC-11-022  200 customer limit
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   200 customers are picked
+When    I try to pick one more
+Then    - The other rows are disabled. It says '200 of 200 selected. One offer can name up to 200 customers; use
+        Societies or All for more.'
+        - 201 is also refused by the check 'Pick at most 200 customers.'
+Status: BUILT, unit tested
+Source: app/src/features/offers/OfferFormPage.tsx; shared/src/offers.ts; shared/src/offers.test.ts
+
+AC-11-023  Reach count
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   The customer list is loaded
+When    I change the audience
+Then    - It shows 'Reaches {N} customers' ('Counting customers…' while loading).
+        - An offer can be sent with a reach of 0. If the list cannot be loaded it shows 0.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx; shared/src/offers.ts (audienceCount); shared/src/offers.test.ts
+
+AC-11-024  Reach is fixed when made
+Role:   Owner
+Screen: /o/:bid/offers/:id
+Given   An offer reached 52 and I add customers later
+When    I open the results
+Then    The 'of 52' does not change.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/data.ts; app/src/features/offers/OfferFormPage.tsx
+
+--- Owner: sending and scheduling ---
+
+AC-11-025  Send now
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   Title is filled and the form is valid
+When    I tap 'Send offer'
+Then    The offer is saved as started (2 minutes in the past), I see 'Offer sent' and go to the list.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx; app/src/features/offers/data.ts (createOffer)
+
+AC-11-026  Schedule
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I choose 'Schedule'
+When    I set date and time
+Then    - Defaults are tomorrow and 07:00 (India time). The button says 'Schedule offer'.
+        - Toast: 'Offer scheduled for {date}, {time}'.
+        - Note: customers see it from that time; it is not sent as a notification.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx
+
+AC-11-027  Valid till before the start
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I schedule for 28 Dec
+When    Valid till is 27 Dec
+Then    'Valid till is before the start.' and the button is disabled.
+Status: BUILT, unit tested
+Source: shared/src/offers.ts; shared/src/offers.test.ts
+
+AC-11-028  Schedule time already past today
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I choose today and a time that has passed
+When    I tap 'Schedule offer'
+Then    It is accepted and the offer is Active at once.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx; shared/src/offers.ts (offerProblem)
+
+AC-11-029  Button and error state
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   Something is missing
+When    I look at the button
+Then    - It is disabled. The reason is shown in red only after a title is typed.
+        - A double tap makes only one offer.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferFormPage.tsx
+
+AC-11-030  Create while offline
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   I have no network
+When    I send an offer
+Then    'Offer sent' shows and the offer is queued on the device. If the server refuses it later, no message is
+        shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/data.ts; app/src/features/offers/OfferFormPage.tsx
+
+AC-11-031  Server checks offers
+Role:   Owner
+Screen: /o/:bid/offers/new
+Given   Someone who is not this owner writes an offer, or it has an empty title, unknown colour or audience, bad
+        date or over 200 named customers
+When    It reaches the server
+Then    It is refused. Only the business owner can write its offers.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (offers); tests/rules/firestore.test.ts
+
+--- Owner: offer detail, share, end, delete ---
+
+AC-11-032  Detail page
+Role:   Owner
+Screen: /o/:bid/offers/:id
+Given   I tap an offer card
+When    The page opens
+Then    - Title, start time or 'Till {date}', audience ('All customers', 'Societies: A, B', 'N selected customers')
+        and status chip.
+        - The banner, message, 'customers saw it' (with 'of {reach}') and 'ordered' counts.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferDetailPage.tsx
+
+AC-11-033  Offer not found
+Role:   Owner
+Screen: /o/:bid/offers/:id
+Given   The offer was deleted or cannot be read
+When    I open its address
+Then    'Offer not found', 'It may have been deleted.' and 'Back to offers'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferDetailPage.tsx
+
+AC-11-034  Share on WhatsApp
+Role:   Owner
+Screen: /o/:bid/offers/:id
+Given   An offer is open
+When    I tap 'Share on WhatsApp'
+Then    WhatsApp opens with: title in bold, offer text, message, 'Valid till {date}. {business}' and the app link.
+        Empty parts are left out. I choose who gets it.
+Status: BUILT, unit tested
+Source: app/src/features/offers/OfferDetailPage.tsx; shared/src/offers.ts (offerShareText);
+        shared/src/offers.test.ts
+
+AC-11-035  Alert note
+Role:   Owner
+Screen: /o/:bid/offers/:id
+Given   I am on the page
+When    I read it
+Then    'Customers who want an alert get the offer from WhatsApp. The app shows it on their home screen when they
+        open it.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferDetailPage.tsx
+
+AC-11-036  End an active offer
+Role:   Owner
+Screen: /o/:bid/offers/:id
+Given   The offer is active
+When    I tap 'End offer now' and confirm
+Then    - The dialog says 'End this offer now?' 'Customers stop seeing it. The results stay.'
+        - Valid till becomes yesterday, I see 'Offer ended' and go to the list.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferDetailPage.tsx; app/src/features/offers/data.ts (endOffer)
+
+AC-11-037  End a scheduled offer
+Role:   Owner
+Screen: /o/:bid/offers/:id
+Given   The offer has not started
+When    I end it
+Then    I see 'Offer ended', but it still shows 'Scheduled' until its start time, then 'Expired'. Customers never
+        see it.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferDetailPage.tsx; shared/src/offers.ts (offerStatus)
+
+AC-11-038  No End button on expired offers
+Role:   Owner
+Screen: /o/:bid/offers/:id
+Given   The offer is expired
+When    I open it
+Then    Only Share on WhatsApp and Delete are shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferDetailPage.tsx
+
+AC-11-039  Delete an offer
+Role:   Owner
+Screen: /o/:bid/offers/:id
+Given   An offer is open
+When    I tap 'Delete' and confirm 'Delete offer'
+Then    The dialog says 'Customers stop seeing it and its results are removed.' The offer is deleted and I see
+        'Offer deleted'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferDetailPage.tsx; app/src/features/offers/data.ts (deleteOffer)
+
+AC-11-040  End or delete fails
+Role:   Owner
+Screen: /o/:bid/offers/:id
+Given   The server refuses the change
+When    I confirm
+Then    'Could not change the offer. Check your connection.' Offline, no message shows until the network returns.
+Status: BUILT, not tested with a real account
+Source: app/src/features/offers/OfferDetailPage.tsx
+
+--- Customer: who sees an offer ---
+
+AC-11-041  Only my vendors' offers, per vendor
+Role:   Customer
+Screen: /c/home
+Given   I have vendors A and B
+When    I pick A
+Then    I see only A's offers, labelled 'Offer from {A}'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/offers.ts; app/src/features/customer/HomePage.tsx
+
+AC-11-042  Audience match
+Role:   Customer
+Screen: /c/home
+Given   An offer is for Societies A, or for named customers
+When    I am not in them
+Then    I do not see it.
+Status: BUILT, unit tested
+Source: shared/src/offers.ts (audienceMatches); shared/src/offers.test.ts
+
+AC-11-043  Audience is checked in the app only
+Role:   Customer
+Screen: /c/home
+Given   An offer is for another society of my vendor
+When    A changed app queries offers
+Then    The server would let it be read: rules check the vendor link and start time, not the audience.
+Status: PARTLY BUILT (audience is not enforced by the server)
+Source: firestore.rules (offers); docs/LATER.md item 37
+
+AC-11-044  Scheduled offers stay hidden
+Role:   Customer
+Screen: /c/home
+Given   An offer starts tomorrow
+When    I look today, even with my phone clock moved ahead
+Then    I do not see it; the server refuses to give it before its start.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (offers); tests/rules/firestore.test.ts
+
+AC-11-045  Phone clock ahead of server
+Role:   Customer
+Screen: /c/home
+Given   My phone clock is ahead and the offers query is refused
+When    The app retries
+Then    It asks again 1 minute, 15 minutes, 12 hours and 3 days back, then shows no offers for that vendor.
+Status: BUILT, unit tested
+Source: shared/src/offers.ts (offerQueryBound); shared/src/step8.test.ts
+
+AC-11-046  New offers appear while the app is open
+Role:   Customer
+Screen: /c/home
+Given   The app stays open
+When    A scheduled offer's start time passes
+Then    It appears after the next hourly refresh. An offer sent now appears at once through the live list.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/offers.ts
+
+AC-11-047  Only the latest 10 offers per vendor
+Role:   Customer
+Screen: /c/home
+Given   A vendor has more than 10 started offers
+When    I open the app
+Then    Only the 10 latest started are read (expired ones count among the 10); the rest are not shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/offers.ts
+
+AC-11-048  Expired offers disappear
+Role:   Customer
+Screen: /c/home
+Given   An offer's valid till was yesterday, or the owner ended or deleted it
+When    I look
+Then    It is no longer in the banners, list or notifications.
+Status: BUILT, unit tested
+Source: shared/src/offers.ts (offerVisible); app/src/features/customer/offers.ts; shared/src/offers.test.ts
+
+--- Customer: banners and offers list ---
+
+AC-11-049  Banner carousel on Home
+Role:   Customer
+Screen: /c/home
+Given   The picked vendor has 2 or more offers for me
+When    I open Home
+Then    Banners can be swiped sideways with dots below. One offer fills the width. No offers: no carousel.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OfferCarousel.tsx; brief section 11
+
+AC-11-050  Banner content and button
+Role:   Customer
+Screen: /c/home
+Given   An offer is shown
+When    I read it
+Then    - 'Offer from {vendor}', title, offer text, 'Till {weekday d MMM}' and its colour and icon.
+        - The button says 'Order' if an item is linked, else 'View'; it opens the offer.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OfferCarousel.tsx; app/src/components/app/OfferBanner.tsx
+
+AC-11-051  Offers page
+Role:   Customer
+Screen: /c/offers
+Given   I am on desktop (the Offers menu item)
+When    I open it
+Then    All offers of the picked vendor for me are shown (2 columns on desktop) with 'Mute offers from {vendor}'
+        below.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OffersPage.tsx
+
+AC-11-052  No offers
+Role:   Customer
+Screen: /c/offers
+Given   There are none
+When    I open the page
+Then    'No offers right now', 'When {vendor} has a special, it shows up here.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OffersPage.tsx
+
+AC-11-053  Saw it is recorded
+Role:   Customer
+Screen: /c/home
+Given   A banner is on screen or I open the offer
+When    The app records it
+Then    - One record per customer per offer is saved (works offline).
+        - The same phone does not write it again; a second phone does not add a second count.
+Status: BUILT, rules test written but never run
+Source: app/src/features/customer/offers.ts (recordSeen); firestore.rules; tests/rules/firestore.test.ts
+
+AC-11-054  Only my own seen and ordered record
+Role:   Customer
+Screen: /c/home
+Given   A changed app writes another customer's record, changes 'seen' time or sets ordered back to false
+When    It reaches the server
+Then    It is refused. A record for an offer that has not started is also refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (views); tests/rules/firestore.test.ts
+
+--- Customer: offer detail and ordering ---
+
+AC-11-055  Offer detail
+Role:   Customer
+Screen: /c/offers/:id
+Given   I open an offer
+When    The page loads
+Then    'Offer' with the vendor name, banner, message, offer text and 'Valid till {weekday d MMM}'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OfferPage.tsx
+
+AC-11-056  Offer not available
+Role:   Customer
+Screen: /c/offers/:id
+Given   The offer ended, is muted, is not for me or belongs to another vendor
+When    I open its address
+Then    'This offer is not available', 'It may have ended, or it is not for your address.' and 'Back to home'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OfferPage.tsx
+
+AC-11-057  Offer without item
+Role:   Customer
+Screen: /c/offers/:id
+Given   No item is linked (or the item no longer exists)
+When    I open it
+Then    There is no order section.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OfferPage.tsx
+
+AC-11-058  Order section
+Role:   Customer
+Screen: /c/offers/:id
+Given   The offer links Chhas 500 ml at ₹25
+When    I set 2 packs
+Then    - 'Order Chhas 500 ml', 'A one-time order, added to your bill'.
+        - Quantity 1 to 20, 'Adds to {month} bill' ₹50 ('-' with no rate).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OfferPage.tsx
+
+AC-11-059  Delivery days offered
+Role:   Customer
+Screen: /c/offers/:id
+Given   Valid till is 27 Dec and the first open day is 25 Dec
+When    I open 'Deliver on'
+Then    - I can pick 25, 26 or 27 Dec (at most 14 days ahead, only before cutoff and not after valid till).
+        - Days the vendor does not deliver are not removed from the list.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OfferPage.tsx
+
+AC-11-060  Ordering closed
+Role:   Customer
+Screen: /c/offers/:id
+Given   No day is left before valid till
+When    I open the offer
+Then    'Orders for this offer are closed. Call {vendor} to order.' (without 'Call…' if the vendor has no phone).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OfferPage.tsx
+
+AC-11-061  Place the order
+Role:   Customer
+Screen: /c/offers/:id
+Given   A day and quantity are chosen
+When    I tap 'Place one-time order'
+Then    - The one-time order is saved (same rules as file 07), the offer is marked ordered,
+        - I see 'Ordered for {date}' and the button becomes 'Order placed' (disabled).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OfferPage.tsx; app/src/features/customer/offers.ts (recordOrdered)
+
+AC-11-062  Billed only when delivered
+Role:   Customer
+Screen: /c/offers/:id
+Given   I placed an offer order
+When    I read the page
+Then    '{vendor} sees it in the delivery list for {weekday}. You pay only once it is delivered.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OfferPage.tsx
+
+AC-11-063  Order refused or offline
+Role:   Customer
+Screen: /c/offers/:id
+Given   The day closed, or I have no network
+When    I place the order
+Then    - Refused: 'Orders for that day are closed. Please call the vendor.'
+        - Offline: 'Saved on your phone. It will reach the vendor when you are online.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OfferPage.tsx; app/src/lib/offline-write.test.ts
+
+AC-11-064  Ordered counts once
+Role:   Owner
+Screen: /o/:bid/offers/:id
+Given   A customer orders twice from the same offer
+When    I read the count
+Then    That customer is counted once in 'ordered'.
+Status: BUILT, rules test written but never run
+Source: app/src/features/customer/offers.ts; app/src/features/offers/data.ts; tests/rules/firestore.test.ts
+
+AC-11-065  Cancelling keeps the ordered mark
+Role:   Owner
+Screen: /o/:bid/offers/:id
+Given   A customer cancels the one-time order later
+When    I read the count
+Then    The offer still counts the customer as ordered.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/offers.ts (no code removes the mark)
+
+--- Customer: mute offers ---
+
+AC-11-066  Mute from Home, list or offer
+Role:   Customer
+Screen: /c/home
+Given   I tap 'Mute offers', 'Mute offers from {vendor}' or the toggle in notifications
+When    The vendor is muted
+Then    - That vendor's banners, offers and offer notifications are hidden. Delivery and bill items stay.
+        - From the offer page I see 'Offers from {vendor} muted' and go to Home.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/offers.ts (useMuted); app/src/features/customer/OfferPage.tsx; brief section 11
+
+AC-11-067  Unmute
+Role:   Customer
+Screen: /c/offers
+Given   The vendor is muted
+When    I open Offers or Home
+Then    - Offers page: 'Offers are muted', 'You will not see offers from {vendor}. Delivery and bill updates still
+        come through.' and 'Unmute offers'.
+        - Home has the link 'Unmute offers'; notifications has the toggle.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OffersPage.tsx; app/src/features/customer/HomePage.tsx
+
+AC-11-068  Mute is per vendor and per device
+Role:   Customer
+Screen: /c/notifications
+Given   I muted vendor A on my phone
+When    I use vendor B or another device
+Then    B is not muted, and on the other device A is not muted.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/offers.ts; docs/LATER.md item 37
+
+--- Notifications list ---
+
+AC-11-069  Bell and unread badge on Home
+Role:   Customer
+Screen: /c/home
+Given   2 offers started after I last opened the list
+When    I look at Home
+Then    - The bell shows a red 2 (label 'Notifications, 2 new') and a link says '2 new in notifications'.
+        - With none, the link says 'Notifications'. Only offers are counted.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CustomerPage.tsx; app/src/features/customer/HomePage.tsx
+
+AC-11-070  List header
+Role:   Customer
+Screen: /c/notifications
+Given   I open it
+When    It loads
+Then    Back arrow, 'Notifications' and '{N} unread' or 'All caught up'. It is for the picked vendor only.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotificationsPage.tsx; brief section 12
+
+AC-11-071  Offer items
+Role:   Customer
+Screen: /c/notifications
+Given   I have visible offers
+When    I open the list
+Then    Each shows the title (a link to the offer), '{offer text} · Till {date}' and the offer icon.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotificationsPage.tsx
+
+AC-11-072  Bill items
+Role:   Customer
+Screen: /c/notifications
+Given   A bill was made for me
+When    I open the list
+Then    'Bill ready' with '{Month year} bill from {vendor}'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotificationsPage.tsx
+
+AC-11-073  Only the oldest six bills can show
+Role:   Customer
+Screen: /c/notifications
+Given   I have more than 6 monthly bills
+When    I open the list
+Then    As built, only 6 bills are read with no sort order, which returns the oldest months first, so newer 'Bill
+        ready' items are missing.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotificationsPage.tsx (useRecentBills)
+
+AC-11-074  Payment items
+Role:   Customer
+Screen: /c/notifications
+Given   One of my last 5 payment claims was confirmed or rejected
+When    I open the list
+Then    - 'Payment confirmed' with '{amount} received', or
+        - 'Payment not received' with the vendor's reason or 'The vendor did not receive {amount}'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotificationsPage.tsx; app/src/features/customer/pay.ts
+
+AC-11-075  Holiday and out of stock items
+Role:   Customer
+Screen: /c/notifications
+Given   The vendor added a holiday or out of stock day from today onwards
+When    I open the list
+Then    'Holiday' with 'No delivery on {date}', or 'Out of stock' with 'Not available on {date}'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotificationsPage.tsx; app/src/features/customer/data.ts
+
+AC-11-076  Other events are not listed
+Role:   Customer
+Screen: /c/notifications
+Given   A delivery was done, a cutoff is near, or a complaint was decided
+When    I open the list
+Then    There is no item for these.
+Status: PARTLY BUILT (delivery done and cutoff reminder from the brief are missing)
+Source: app/src/features/customer/NotificationsPage.tsx; brief section 12
+
+AC-11-077  Order and time labels
+Role:   Customer
+Screen: /c/notifications
+Given   There are items
+When    I read them
+Then    Newest first. Time shows 'Now' (under 1 hour), the clock time today, 'Yesterday', else 'd MMM'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotificationsPage.tsx
+
+AC-11-078  Filters
+Role:   Customer
+Screen: /c/notifications
+Given   There are items
+When    I tap 'All', 'Offers' or 'Delivery and bills'
+Then    The list shows that group. 'All' is the default.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotificationsPage.tsx
+
+AC-11-079  10 at a time
+Role:   Customer
+Screen: /c/notifications
+Given   There are more than 10 items
+When    I tap 'Show more'
+Then    10 more are shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotificationsPage.tsx
+
+AC-11-080  Read and unread
+Role:   Customer
+Screen: /c/notifications
+Given   I have items newer than my last visit
+When    I open the list
+Then    - They have a dot (label 'Unread').
+        - After 1.5 seconds the list is marked seen, so next time they are read. There is no per-item read button.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotificationsPage.tsx; app/src/features/customer/offers.ts (useNotificationsSeen)
+
+AC-11-081  Read state is per device
+Role:   Customer
+Screen: /c/notifications
+Given   I read the list on my phone
+When    I open the app on a new device
+Then    Items show as unread there.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/offers.ts; docs/LATER.md item 37
+
+AC-11-082  Offers switch
+Role:   Customer
+Screen: /c/notifications
+Given   I am on the list
+When    I use the 'Offers from {vendor}' switch
+Then    - Text: 'Turn off to stop offer notifications' and 'Delivery and bill notifications always come through.'
+        - When off, the bottom says 'Offers are muted on this phone.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotificationsPage.tsx
+
+AC-11-083  Empty list
+Role:   Customer
+Screen: /c/notifications
+Given   There is nothing to show in the filter
+When    I open it
+Then    'Nothing yet', 'Offers, bills and delivery updates from your vendor will show here.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotificationsPage.tsx
+
+AC-11-084  Footer
+Role:   Customer
+Screen: /c/notifications
+Given   I am on the list
+When    I scroll down
+Then    'Expired offers are removed on their own.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/NotificationsPage.tsx
+
+AC-11-085  Push notifications are not built
+Role:   Customer, Owner
+Screen: none
+Given   A new offer, bill or delivery happens
+When    The app is closed
+Then    No push notification arrives. The list is worked out only when the app is open. The owner can share offers
+        on WhatsApp.
+Status: PARTLY BUILT (web push is missing; needs a paid plan)
+Source: app/src/features/customer/NotificationsPage.tsx; docs/LATER.md items 17 and 37; brief sections 11 and 12

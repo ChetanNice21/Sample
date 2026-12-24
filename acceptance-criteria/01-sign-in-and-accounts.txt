@@ -1,0 +1,749 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 01: Sign-in and accounts
+Covers: Welcome page, role choice, Google sign-in, email + password (create, verify gate, reset, Google linking),
+        messages, phone OTP (switched off), where each role lands, /switch, sign out, sign-in guard.
+Code read: app/src/features/auth/, app/src/features/shell/SwitchPage.tsx, app/src/routes.tsx,
+        app/src/lib/{auth,auth-actions,auth-context,auth-data,auth-hint,email-auth,home-path,firebase,firebase-app}.ts(x),
+        app/src/components/app/{RequireAuth,AuthButtons,PasswordField,PhoneSignInSheet,LazyPhoneSignInSheet}.tsx,
+        app/src/locales/en/{auth,common,shared}.json, firestore.rules (users block, signedIn)
+============================================================
+
+--- Welcome page and role choice ---
+
+AC-01-001  Welcome page content
+Role:   Anyone
+Screen: /welcome
+Given   a person who is not signed in
+When    they open the Welcome page
+Then    They see:
+        - the logo with tagline, the heading "Every delivery, one tap." and the text "Milk, curd, newspapers,
+          water cans. Track what goes out each morning and what each home owes."
+        - "I am joining as" with two cards: "I deliver" ("Vendor or business owner") and "I receive" ("Household
+          customer")
+        - "Language" chips, the "Continue with Google" button, the word "or", and the email sign-in form
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/WelcomePage.tsx; app/src/locales/en/auth.json
+
+AC-01-002  Default role is "I deliver"
+Role:   Anyone
+Screen: /welcome
+Given   a new visit to the Welcome page
+When    the page shows
+Then    The "I deliver" card is already selected. The person can tap "I receive" to change it before signing in.
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/WelcomePage.tsx; app/src/locales/en/auth.json
+
+AC-01-003  No helper choice on Welcome
+Role:   Helper
+Screen: /welcome
+Given   a delivery helper who is signed out
+When    they open the Welcome page
+Then    - only "I deliver" and "I receive" are offered. There is no "I am a helper" choice.
+        - If they sign in with "I deliver" and own no business, they are sent to the setup wizard, not to their
+          route.
+Status: PARTLY BUILT (no helper role choice on Welcome; a helper must use /switch or their join link)
+Source: app/src/features/auth/WelcomePage.tsx; app/src/locales/en/auth.json
+
+AC-01-004  Language can be changed before sign-in
+Role:   Anyone
+Screen: /welcome
+Given   the Welcome page
+When    the person taps English, Hindi or Marathi
+Then    The screen language changes at once.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/LanguageChips.tsx
+
+AC-01-005  Language is remembered on the account
+Role:   Owner, Helper, Customer
+Screen: all signed-in screens
+Given   a person signs in
+When    their profile loads
+Then    - if the profile already has a saved language, the app switches to it
+        - if not, the language now on screen is saved to the profile (one write)
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/LanguageSync.tsx
+
+AC-01-006  Page shown first, sign-in code loaded after
+Role:   Anyone
+Screen: /, /welcome
+Given   a phone that was not signed in last time
+When    the app is opened
+Then    The Welcome page shows first and the sign-in code loads just after. If that download fails, the app reloads
+        once or keeps retrying (pauses of 2, 4, 8 seconds and so on, up to 30 seconds).
+Status: BUILT, not tested with a real account
+Source: app/src/lib/auth.tsx
+
+--- Google sign-in ---
+
+AC-01-007  Sign in with Google
+Role:   Anyone
+Screen: /welcome
+Given   a signed-out person on Welcome with a role selected
+When    they tap "Continue with Google" and pick an account
+Then    - a Google pop-up opens and always asks which account to use
+        - after sign-in the role is saved on their profile and they go to the home page for that role
+Status: BUILT, not tested with a real account
+Source: app/src/lib/auth-actions.ts; app/src/features/auth/WelcomePage.tsx
+
+AC-01-008  Button is blocked while Google sign-in runs
+Role:   Anyone
+Screen: /welcome
+Given   the Google pop-up is open
+When    the person looks at the page
+Then    "Continue with Google" and "Sign in" are disabled until it finishes.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/auth-actions.ts; app/src/features/auth/WelcomePage.tsx
+
+AC-01-009  Closing the Google pop-up shows no error
+Role:   Anyone
+Screen: /welcome
+Given   the Google pop-up is open
+When    the person closes it
+Then    Nothing happens. They stay on Welcome and no message is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/auth-actions.ts; app/src/features/auth/WelcomePage.tsx
+
+AC-01-010  Other Google errors
+Role:   Anyone
+Screen: /welcome
+Given   the Google sign-in fails for another reason (for example pop-up blocked or no internet)
+When    the error comes back
+Then    A message shows: "Could not sign in. Please try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/WelcomePage.tsx; app/src/locales/en/common.json
+
+AC-01-011  User stays signed in
+Role:   Owner, Helper, Customer
+Screen: all screens
+Given   a signed-in person
+When    they close the browser or app and open it again
+Then    They are still signed in.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/firebase-app.ts; brief section 3
+
+AC-01-012  First sign-in creates a profile
+Role:   Owner, Helper, Customer
+Screen: none (data)
+Given   a trusted account that has no profile yet
+When    it signs in and the server confirms there is no profile
+Then    A profile is created with the display name, no phone, phone not verified, no last role and no last business.
+Status: BUILT, rules test written but never run
+Source: app/src/lib/auth-data.ts; firestore.rules (users)
+
+AC-01-013  A user can only read and change their own profile
+Role:   Owner, Helper, Customer
+Screen: none (security rule)
+Given   a signed-in user
+When    they try to read or write another user's profile, or set their own phone as verified
+Then    It is refused. A profile can never be deleted from the app.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (users); tests/rules/firestore.test.ts
+
+--- Email and password: sign in ---
+
+AC-01-014  Email sign-in form
+Role:   Anyone
+Screen: /welcome
+Given   the Welcome page
+When    it shows
+Then    It has "Email" (placeholder "you@example.com"), "Password", a "Sign in" button, and the links "Forgot
+        password?" and "Create account".
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/EmailSignIn.tsx; app/src/lib/email-auth.ts
+
+AC-01-015  Show or hide password
+Role:   Anyone
+Screen: /welcome
+Given   any password box
+When    the person taps the eye button
+Then    The password is shown or hidden. The button is named "Show password" or "Hide password".
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/PasswordField.tsx
+
+AC-01-016  Email is required and checked
+Role:   Anyone
+Screen: /welcome
+Given   the sign-in form
+When    the person taps "Sign in" with an empty or badly written email
+Then    Empty shows "Enter your email". Wrong shape shows "Enter a valid email, like name@example.com". Nothing is
+        sent.
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.ts; app/src/lib/email-auth.test.ts
+
+AC-01-017  Password is required to sign in
+Role:   Anyone
+Screen: /welcome
+Given   the sign-in form
+When    the person taps "Sign in" with an empty password
+Then    "Enter your password" shows. Any length is accepted at sign-in (the 8 letter rule is only for new accounts).
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.ts; app/src/lib/email-auth.test.ts
+
+AC-01-018  Spaces around the email are ignored
+Role:   Anyone
+Screen: /welcome
+Given   an email typed with spaces before or after it
+When    the person signs in, creates an account or asks for a reset
+Then    The spaces are removed before use.
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.ts; app/src/lib/email-auth.test.ts
+
+AC-01-019  Successful email sign-in
+Role:   Anyone
+Screen: /welcome
+Given   a verified email account
+When    the person enters the right password
+Then    They go to the home page for the role selected on Welcome.
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/EmailSignIn.tsx; app/src/lib/email-auth.ts
+
+AC-01-020  Wrong password or unknown email show the same message
+Role:   Anyone
+Screen: /welcome
+Given   the sign-in form
+When    the password is wrong, or no account has that email
+Then    - the message is "Email or password is wrong. If you signed up with Google, use Continue with Google."
+        - a "Continue with Google" button shows inside the message
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.ts; app/src/features/auth/AuthErrorNote.tsx; app/src/lib/email-auth.test.ts
+
+AC-01-021  Too many tries
+Role:   Anyone
+Screen: /welcome
+Given   Firebase has blocked further tries
+When    the person tries again
+Then    "Too many tries. Please wait a few minutes and try again."
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.ts; app/src/lib/email-auth.test.ts
+
+AC-01-022  No internet
+Role:   Anyone
+Screen: /welcome
+Given   no network
+When    the person signs in, creates an account or asks for a reset
+Then    "No internet. Connect and try again."
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.ts; app/src/lib/email-auth.test.ts
+
+AC-01-023  Turned-off account
+Role:   Anyone
+Screen: /welcome
+Given   an account that has been disabled
+When    the person signs in
+Then    "This account has been turned off. Contact support."
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.ts; app/src/lib/email-auth.test.ts
+
+AC-01-024  Any other error
+Role:   Anyone
+Screen: /welcome
+Given   an error the app does not know
+When    it happens during email sign-in or sign-up
+Then    "Something went wrong. Please try again." Only the error code is written to the browser log, never the email
+        or password.
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.ts; app/src/lib/email-auth.test.ts
+
+--- Email and password: create account ---
+
+AC-01-025  Create account sheet
+Role:   Anyone
+Screen: /welcome (Create account sheet)
+Given   the Welcome page
+When    the person taps "Create account"
+Then    A sheet opens titled "Create account" with the text "Use your email and a password of at least 8 characters.
+        We will send a link to verify your email.", the fields Email, Password (hint "At least 8 characters.") and
+        Confirm password, and the button "Create account and send link".
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/CreateAccountSheet.tsx; app/src/lib/email-auth.ts
+
+AC-01-026  Password must be 8 characters or more
+Role:   Anyone
+Screen: /welcome (Create account sheet)
+Given   the create account sheet
+When    the password has 7 characters or fewer
+Then    "Use at least 8 characters" shows and no account is made. Example: 1234567 is refused, 12345678 is accepted.
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.test.ts
+
+AC-01-027  The two passwords must match
+Role:   Anyone
+Screen: /welcome (Create account sheet)
+Given   the create account sheet
+When    Confirm password is empty or different
+Then    Empty shows "Type the password again". Different shows "The two passwords do not match".
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.test.ts
+
+AC-01-028  Account is created and a verification email is sent
+Role:   Anyone
+Screen: /welcome (Create account sheet)
+Given   valid email and passwords
+When    the person taps "Create account and send link"
+Then    - the button is disabled while working
+        - the account is made, a verification email is sent, the sheet closes and the "Check your email" screen
+          shows
+        - if only the sending of the email fails, the account still exists and "Resend email" can be used
+Status: BUILT, not tested with a real account
+Source: app/src/lib/auth-actions.ts
+
+AC-01-029  Email already has an account
+Role:   Anyone
+Screen: /welcome (Create account sheet)
+Given   an email that is already registered
+When    the person tries to create an account with it
+Then    "This email already has an account. Sign in, reset your password, or continue with Google if you used it
+        before." and a "Continue with Google" button. Tapping it closes the sheet and starts Google sign-in.
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.test.ts; app/src/features/auth/CreateAccountSheet.tsx
+
+AC-01-030  Weak password or bad email refused by the server
+Role:   Anyone
+Screen: /welcome (Create account sheet)
+Given   the server refuses the value
+When    the account is being created
+Then    "That password is too weak. Use at least 8 characters." or "That email does not look right." shows.
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.test.ts
+
+--- Verify email gate ---
+
+AC-01-031  Unverified account sees only "Check your email"
+Role:   Anyone with an unverified email + password account
+Screen: "Check your email" (shown in place of every page)
+Given   a signed-in email + password account whose email is not verified
+When    they open any address in the app, including join and pay links
+Then    Only the "Check your email" screen shows, with "We sent a link to {email}. Tap it to verify your email, then
+        come back here." and "Not there? Look in your spam folder."
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/VerifyEmailPage.tsx; app/src/routes.tsx
+
+AC-01-032  Google accounts are never gated
+Role:   Anyone with an unverified email + password account
+Screen: "Check your email" (shown in place of every page)
+Given   a Google account
+When    it signs in
+Then    No verify screen is shown.
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.ts; app/src/lib/email-auth.test.ts
+
+AC-01-033  Unverified account can read and write nothing
+Role:   Anyone with an unverified email + password account
+Screen: none (security rule)
+Given   an unverified email + password account
+When    it tries to read or write any data, even its own profile, a join code or a new business
+Then    Everything is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (trustedIdentity, signedIn); tests/rules/firestore.test.ts
+
+AC-01-034  Same account works normally once verified
+Role:   Anyone with an unverified email + password account
+Screen: none (security rule)
+Given   an email account that has verified its email
+When    it uses the app
+Then    It has the same access as any other account with the same role.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+AC-01-035  "I have verified" when the link was opened
+Role:   Anyone with an unverified email + password account
+Screen: "Check your email" (shown in place of every page)
+Given   the person tapped the link in the email
+When    they come back and tap "I have verified"
+Then    The app checks again, the gate goes away and the page they were on shows.
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/VerifyEmailPage.tsx; app/src/lib/auth-actions.ts
+
+AC-01-036  "I have verified" too early
+Role:   Anyone with an unverified email + password account
+Screen: "Check your email" (shown in place of every page)
+Given   the link has not been opened
+When    they tap "I have verified"
+Then    "Not verified yet. Tap the link in the email first, then try again."
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/VerifyEmailPage.tsx; app/src/routes.tsx
+
+AC-01-037  Resend email has a 60 second wait
+Role:   Anyone with an unverified email + password account
+Screen: "Check your email" (shown in place of every page)
+Given   the verify screen
+When    it first shows, or right after a resend
+Then    - the button reads "Resend in 60s", counts down each second and is disabled
+        - at 0 it reads "Resend email"
+        - after a successful resend "Email sent again." shows and the 60 second wait starts again
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/VerifyEmailPage.tsx; app/src/routes.tsx
+
+AC-01-038  Errors on the verify screen
+Role:   Anyone with an unverified email + password account
+Screen: "Check your email" (shown in place of every page)
+Given   the verify screen
+When    resend or check fails
+Then    The matching message shows (for example "Too many tries..." or "No internet...").
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/VerifyEmailPage.tsx; app/src/routes.tsx
+
+AC-01-039  Use a different email
+Role:   Anyone with an unverified email + password account
+Screen: "Check your email" (shown in place of every page)
+Given   the verify screen
+When    the person taps "Use a different email"
+Then    They are signed out. The unverified account is not deleted.
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/VerifyEmailPage.tsx; app/src/routes.tsx
+
+AC-01-040  Role choice is kept over the verify screen
+Role:   Anyone with an unverified email + password account
+Screen: "Check your email" (shown in place of every page)
+Given   the person chose "I receive" and created an account
+When    they verify and land on Welcome again in the same browser tab
+Then    "I receive" is still selected. They tap "Continue" to go on.
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/WelcomePage.tsx
+
+--- Password reset ---
+
+AC-01-041  Reset sheet
+Role:   Anyone
+Screen: /welcome (Reset password sheet)
+Given   the Welcome page
+When    the person taps "Forgot password?"
+Then    A sheet opens titled "Reset password" with "Enter your email and we will send a link to set a new
+        password.", an email field and "Send reset link".
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/ForgotPasswordSheet.tsx
+
+AC-01-042  Reset email check
+Role:   Anyone
+Screen: /welcome (Reset password sheet)
+Given   the reset sheet
+When    the email is empty or badly written
+Then    "Enter your email" or "Enter a valid email, like name@example.com" shows.
+Status: BUILT, unit tested
+Source: app/src/lib/email-auth.test.ts
+
+AC-01-043  Same answer whether or not the account exists
+Role:   Anyone
+Screen: /welcome (Reset password sheet)
+Given   any well formed email
+When    the person taps "Send reset link"
+Then    "If an account exists for this email, a reset link is on its way. Check your inbox and spam folder." Nothing
+        tells if the account exists.
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/ForgotPasswordSheet.tsx
+
+AC-01-044  Send again after 60 seconds
+Role:   Anyone
+Screen: /welcome (Reset password sheet)
+Given   a reset was just sent
+When    the person looks at the button
+Then    It shows "Resend in 60s" counting down and is disabled, then "Send again".
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/ForgotPasswordSheet.tsx
+
+AC-01-045  Reset errors that are shown
+Role:   Anyone
+Screen: /welcome (Reset password sheet)
+Given   no internet, too many tries, or an unknown error
+When    the person asks for a reset
+Then    The matching message shows and no success message is shown. All other errors look like success.
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/ForgotPasswordSheet.tsx
+
+--- Linking Google to an email account ---
+
+AC-01-046  Google sign-in for an email that already has a password
+Role:   Anyone
+Screen: /welcome
+Given   an email + password account exists and Firebase refuses the Google sign-in for the same email
+When    the person taps "Continue with Google"
+Then    For 10 seconds a message shows: "This email already has an account with a password. Sign in below with that
+        email and password, and Google will be connected to the same account."
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/WelcomePage.tsx; app/src/lib/email-auth.ts
+
+AC-01-047  Google is connected after the password sign-in
+Role:   Anyone
+Screen: /welcome
+Given   the message above was shown and the page was not reloaded
+When    the person signs in with the same email and password, and that email is verified
+Then    Google is connected to the same account and "Google is now connected to your account." shows. No second
+        account is made.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/auth-actions.ts; app/src/features/auth/EmailSignIn.tsx
+
+AC-01-048  Never link two different people
+Role:   Anyone
+Screen: /welcome
+Given   a Google sign-in is waiting to be linked
+When    the person signs in with a different email, or with an email that is not verified
+Then    Nothing is linked and the waiting Google sign-in is thrown away.
+Status: BUILT, unit tested (the same-email check only)
+Source: app/src/lib/auth-actions.ts; app/src/lib/email-auth.test.ts
+
+AC-01-049  Waiting link is not kept
+Role:   Anyone
+Screen: /welcome
+Given   a Google sign-in is waiting to be linked
+When    the person signs out, taps Google again or reloads the page
+Then    The waiting link is forgotten. It is never stored on the phone.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/auth-actions.ts; app/src/features/auth/EmailSignIn.tsx
+
+AC-01-050  Access is by account, never by email text
+Role:   Anyone
+Screen: none (security rule)
+Given   two different accounts that show the same email
+When    the second one tries to open the first one's business or profile
+Then    It is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules; tests/rules/firestore.test.ts
+
+--- Phone OTP (switched off) ---
+
+AC-01-051  Phone button is hidden
+Role:   Anyone
+Screen: /welcome, /join/:code
+Given   the flag VITE_ENABLE_PHONE_AUTH is not "true"
+When    Welcome or a join link page is shown
+Then    No "Use phone number and OTP" button shows.
+Status: SWITCHED OFF (VITE_ENABLE_PHONE_AUTH)
+Source: app/src/components/app/AuthButtons.tsx
+
+AC-01-052  Send a code to an Indian mobile number
+Role:   Anyone
+Screen: /welcome, /join/:code
+Given   the flag is on and the sheet "Sign in with phone" is open ("We will send you a code by SMS.")
+When    the person types a number and taps "Send code"
+Then    - only digits are kept, at most 10
+        - a number that is not 10 digits starting with 6 to 9 shows "Enter a 10-digit mobile number"
+        - a good number gets an SMS to +91 and the sheet changes to "Enter the code", "We sent a 6-digit code to
+          +91 {phone}"
+Status: SWITCHED OFF (VITE_ENABLE_PHONE_AUTH)
+Source: app/src/components/app/PhoneSignInSheet.tsx; app/src/config/features.ts
+
+AC-01-053  Verify the SMS code
+Role:   Anyone
+Screen: /welcome, /join/:code
+Given   the code screen
+When    the person types the code (digits only, at most 6) and taps "Verify and continue"
+Then    A right code signs them in and closes the sheet. "Change number" goes back to the number box.
+Status: SWITCHED OFF (VITE_ENABLE_PHONE_AUTH)
+Source: app/src/components/app/PhoneSignInSheet.tsx; app/src/config/features.ts
+
+AC-01-054  Phone error messages
+Role:   Anyone
+Screen: /welcome, /join/:code
+Given   the phone sheet
+When    sending or verifying fails
+Then    Wrong code: "That code is wrong. Check the SMS and try again." Too many: "Too many tries. Please wait a
+        little and try again." Offline: "No internet. Connect and try again." Other: "Something went wrong. Please
+        try again."
+Status: SWITCHED OFF (VITE_ENABLE_PHONE_AUTH)
+Source: app/src/components/app/PhoneSignInSheet.tsx; app/src/config/features.ts
+
+--- Where each person lands ---
+
+AC-01-055  Opening the app when signed out
+Role:   Anyone
+Screen: /, /welcome
+Given   a signed-out person
+When    they open "/"
+Then    They go to /welcome.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/home-path.ts; app/src/routes.tsx
+
+AC-01-056  Opening the app when signed in
+Role:   Owner, Helper, Customer
+Screen: /, /welcome
+Given   a signed-in person with a saved role
+When    they open "/"
+Then    After their data loads they go to the home page of the saved role and last used business. The page is blank
+        while loading.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/home-path.ts; app/src/routes.tsx
+
+AC-01-057  Signed in but no role yet
+Role:   Owner, Helper, Customer
+Screen: /, /welcome
+Given   a signed-in person with no saved role
+When    they open "/"
+Then    They go to /welcome, which shows the role cards and one "Continue" button instead of sign-in buttons.
+Status: BUILT, not tested with a real account
+Source: app/src/routes.tsx; app/src/features/auth/WelcomePage.tsx
+
+AC-01-058  Signed-in person with a role cannot stay on Welcome
+Role:   Owner, Helper, Customer
+Screen: /, /welcome
+Given   a signed-in person with a saved role
+When    they open /welcome
+Then    They are sent to their home page.
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/WelcomePage.tsx
+
+AC-01-059  Owner home
+Role:   Owner
+Screen: /, /welcome
+Given   role "owner"
+When    the home page is chosen
+Then    With a business: the Today screen of the last used one (else the first owned). With no business: the setup
+        wizard /o/setup.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/home-path.ts; app/src/routes.tsx
+
+AC-01-060  Helper home
+Role:   Helper
+Screen: /, /welcome
+Given   saved role "staff"
+When    the home page is chosen
+Then    With a team: the route screen /s/{business}/today of the last used one (else the first). With none: /join.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/home-path.ts; app/src/routes.tsx
+
+AC-01-061  Customer home
+Role:   Customer
+Screen: /, /welcome
+Given   role "customer"
+When    the home page is chosen
+Then    With at least one vendor: /c/home. With none: /join.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/home-path.ts; app/src/routes.tsx
+
+AC-01-062  Signing in from Welcome goes to the first business
+Role:   Owner
+Screen: /, /welcome
+Given   an owner with two businesses who last used the second
+When    they sign out and sign in again from Welcome
+Then    They land on the first owned business, and the saved "last business" is cleared.
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/WelcomePage.tsx; app/src/lib/auth-actions.ts
+
+AC-01-063  Unknown address
+Role:   Anyone
+Screen: any unknown path
+Given   an address that does not exist
+When    it is opened
+Then    The person is sent to "/".
+Status: BUILT, not tested with a real account
+Source: app/src/routes.tsx
+
+--- Sign-in guard ---
+
+AC-01-064  Private pages need sign-in
+Role:   Anyone
+Screen: /switch, /appearance, /o/*, /s/*, /c/*
+Given   a signed-out person
+When    they open a private page
+Then    They are sent to /welcome. While the session is still loading the page is blank.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/RequireAuth.tsx; app/src/routes.tsx
+
+AC-01-065  No return to the first page after sign-in
+Role:   Anyone
+Screen: /welcome
+Given   a person was sent to Welcome from a private page
+When    they sign in
+Then    They go to the home page of the chosen role, not back to the page they first asked for.
+Status: BUILT, not tested with a real account
+Source: app/src/features/auth/WelcomePage.tsx
+
+AC-01-066  Public pages
+Role:   Anyone
+Screen: /welcome, /join, /join/:code, /pay, /design-system
+Given   a signed-out person
+When    they open one of these
+Then    The page opens without a redirect to Welcome.
+Status: BUILT, not tested with a real account
+Source: app/src/routes.tsx
+
+--- Switch role or business ---
+
+AC-01-067  List of everything the person belongs to
+Role:   Owner, Helper, Customer
+Screen: /switch
+Given   a signed-in person on "Switch role / business"
+When    it shows
+Then    - one button "{business} · Owner" for each owned business ("My business" if unnamed)
+        - one button "{business} · Staff" for each team ("Delivery team" if unnamed)
+        - "My deliveries · 1 vendor" or "My deliveries · 2 vendors" if they are a customer
+        - always "Join a vendor with a code"
+Status: BUILT, not tested with a real account
+Source: app/src/features/shell/SwitchPage.tsx; app/src/locales/en/owner.json
+
+AC-01-068  Start a business
+Role:   Owner, Helper, Customer
+Screen: /switch
+Given   a person who owns no business
+When    the page shows
+Then    "Start my delivery business" is offered and opens /o/setup. It is hidden for anyone who owns a business,
+        including a sample one.
+Status: BUILT, not tested with a real account
+Source: app/src/features/shell/SwitchPage.tsx; app/src/locales/en/owner.json
+
+AC-01-069  Picking a row
+Role:   Owner, Helper, Customer
+Screen: /switch
+Given   the list
+When    the person taps a business, team or "My deliveries"
+Then    Their choice is saved as last role and business, then that home page opens. The page waits for the save, so
+        with no internet the button may seem to do nothing.
+Status: BUILT, not tested with a real account
+Source: app/src/features/shell/SwitchPage.tsx; app/src/locales/en/owner.json
+
+AC-01-070  Removed helpers do not see the team
+Role:   Helper
+Screen: /switch
+Given   a helper whose membership is no longer active
+When    /switch is shown
+Then    That team is not listed.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/auth-data.ts
+
+AC-01-071  How to reach Switch
+Role:   Owner, Helper, Customer
+Screen: /switch
+Given   each kind of user
+When    they look for /switch
+Then    Helpers have a link on their route screen and customers on their Profile. Owner screens have no link to it
+        (only Back on setup step 1).
+Status: PARTLY BUILT (no owner link to switch or sign out)
+Source: app/src/features/today/StaffRouteView.tsx; app/src/features/customer/ProfilePage.tsx;
+        app/src/features/settings/SettingsPage.tsx
+
+--- Sign out ---
+
+AC-01-072  Sign out from the switch page
+Role:   Owner, Helper, Customer
+Screen: /switch
+Given   a signed-in person
+When    they tap "Sign out"
+Then    They are signed out and sent to /welcome.
+Status: BUILT, not tested with a real account
+Source: app/src/features/shell/SwitchPage.tsx
+
+AC-01-073  Sign out from the customer profile
+Role:   Customer
+Screen: /c/profile
+Given   a signed-in customer
+When    they tap "Sign out"
+Then    They are signed out and sent to /welcome.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/ProfilePage.tsx
+
+AC-01-074  Owner has no sign out button
+Role:   Owner
+Screen: /o/:bid/settings
+Given   an owner inside their business
+When    they look for "Sign out"
+Then    There is none in Settings or the tab bar. They must reach /switch another way.
+Status: PARTLY BUILT (no sign out on owner screens)
+Source: app/src/features/settings/SettingsPage.tsx; app/src/features/owner/OwnerLayout.tsx
+
+AC-01-075  Saved data stays on the device after sign out
+Role:   Owner, Helper, Customer
+Screen: none (device storage)
+Given   a person signs out on a shared phone
+When    sign out finishes
+Then    Only the sign-in is ended. The app does not clear the offline data saved in the browser.
+Status: BUILT, not tested with a real account
+Source: app/src/lib/auth-actions.ts; app/src/lib/firebase.ts

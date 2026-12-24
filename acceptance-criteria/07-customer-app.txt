@@ -1,0 +1,1382 @@
+DOORDELEE ACCEPTANCE CRITERIA
+File 07: Customer app
+Covers: Customer layout, vendor switcher, All vendors summary, Home, tomorrow's change, cutoff, pause, plan change,
+        one-time orders, calendar, Bills tab and profile. Paying and 'I have paid' are in file 09. Offers and
+        notifications are in file 11. Not received is in file 10.
+Code read: app/src/features/customer/,
+        app/src/components/app/{VendorSwitcher,vendor,TomorrowCard,CalendarMonth,QuantityStepper,StatusChip,OfflineBanner},
+        app/src/lib/offline-write.ts, shared/src/{vendors,orders,holidays,schedule,dates}.ts, firestore.rules
+============================================================
+
+--- Layout and navigation ---
+
+AC-07-001  Sign-in is needed for customer pages
+Role:   Customer
+Screen: /c/*
+Given   I am not signed in
+When    I open any customer page
+Then    I am sent to the Welcome page.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/RequireAuth.tsx; app/src/routes.tsx
+
+AC-07-002  No linked vendor sends me to Join
+Role:   Customer
+Screen: /c/*
+Given   I am signed in and no vendor has linked me
+When    I open any customer page
+Then    I am sent to /join.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CustomerLayout.tsx
+
+AC-07-003  Loading state of the customer app
+Role:   Customer
+Screen: /c/*
+Given   My account is still loading
+When    I open a customer page
+Then    I see 'Loading…'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CustomerLayout.tsx
+
+AC-07-004  Bottom tabs on phone and small screens
+Role:   Customer
+Screen: /c/*
+Given   My screen is less than 1200 px wide
+When    I open a customer page
+Then    - I see 4 bottom tabs: Home, Calendar, Bills, Profile.
+        - There is no Offers tab. The open tab is highlighted.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CustomerLayout.tsx; brief section 6
+
+AC-07-005  Sidebar on desktop
+Role:   Customer
+Screen: /c/*
+Given   My screen is 1200 px wide or more
+When    I open a customer page
+Then    - A left sidebar shows the logo and: Home, Calendar, Bills, Offers, Profile.
+        - The bottom of the sidebar shows '{my name} · Customer'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CustomerLayout.tsx
+
+AC-07-006  Name used in the greeting
+Role:   Customer
+Screen: /c/home, /c/calendar, /c/bills, /c/offers
+Given   My profile has a display name
+When    I open the page
+Then    - I see 'Hello, {name}' above the title.
+        - The name is my profile name, else my Google name, else 'there'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CustomerLayout.tsx; app/src/features/customer/CustomerPage.tsx
+
+AC-07-007  Unknown address goes to Home
+Role:   Customer
+Screen: /c/*
+Given   I type a customer address that does not exist, or only /c
+When    The page opens
+Then    I am sent to /c/home.
+Status: BUILT, not tested with a real account
+Source: app/src/routes.tsx
+
+AC-07-008  Offline banner
+Role:   Customer
+Screen: /c/*
+Given   My phone has no network
+When    I am on a customer page
+Then    A banner says 'You are offline. What you save stays on this phone and syncs when you are back online.' It
+        goes away when the network returns.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/OfflineBanner.tsx
+
+--- Vendor switcher and vendor separation ---
+
+AC-07-009  Switcher is hidden with one vendor
+Role:   Customer
+Screen: /c/home
+Given   I am linked to only 1 vendor
+When    I open Home, Calendar, Bills or Offers
+Then    No vendor switcher is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/VendorSwitcher.tsx
+
+AC-07-010  Switcher shows one button per vendor
+Role:   Customer
+Screen: /c/home
+Given   I am linked to 2 or more vendors
+When    I open Home, Calendar, Bills or Offers
+Then    - I see one button per vendor with the vendor name. The picked one is filled.
+        - Everything below belongs to the picked vendor only (except the All vendors summary).
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/VendorSwitcher.tsx; app/src/features/customer/CustomerPage.tsx; brief section 6
+
+AC-07-011  First vendor is picked by default
+Role:   Customer
+Screen: /c/home
+Given   The address has no vendor (?v=) or a vendor I am not linked to
+When    The page opens
+Then    The first vendor (the oldest link) is picked.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CustomerLayout.tsx
+
+AC-07-012  Picked vendor stays when I change tabs
+Role:   Customer
+Screen: /c/*
+Given   I picked vendor B
+When    I use the bottom tabs or sidebar
+Then    The next page also shows vendor B (the address keeps ?v=).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CustomerLayout.tsx
+
+AC-07-013  Vendor order and colours stay the same
+Role:   Customer
+Screen: /c/home
+Given   I am linked to vendor A first, then vendor B
+When    I join vendor C later
+Then    A and B keep their place and colour. C is added at the end.
+Status: BUILT, unit tested
+Source: shared/src/vendors.ts (orderLinks); shared/src/vendors.test.ts
+
+AC-07-014  Vendor colours repeat after three
+Role:   Customer
+Screen: /c/home
+Given   I have 4 vendors
+When    I look at the dots and buttons
+Then    There are 3 vendor colours, so vendor 4 has the same colour as vendor 1. The name is always shown.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/vendor.ts
+
+AC-07-015  Switcher scrolls with four or more vendors
+Role:   Customer
+Screen: /c/home
+Given   I have 4 or more vendors
+When    I look at the switcher
+Then    The row scrolls sideways so names stay readable.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/VendorSwitcher.tsx
+
+AC-07-016  Keyboard use of the switcher
+Role:   Customer
+Screen: /c/home
+Given   The focus is on a vendor button
+When    I press an arrow key
+Then    The previous or next vendor is picked and focused. It wraps from last to first.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/VendorSwitcher.tsx
+
+AC-07-017  Vendor name shown
+Role:   Customer
+Screen: /c/*
+Given   The vendor has a public profile with a name
+When    The page loads
+Then    That name is shown. If not, the business name saved on my link is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/data.ts
+
+AC-07-018  Each vendor's data is read only from that vendor
+Role:   Customer
+Screen: /c/*
+Given   I am linked to vendors A and B
+When    The app loads
+Then    Items, rates, holidays, my plans, changes, pauses and deliveries are read per vendor. A delivery whose
+        business id does not match its vendor is not shown.
+Status: BUILT, rules test written but never run
+Source: app/src/features/customer/data.ts; tests/rules/firestore.test.ts
+
+AC-07-019  I never see another customer's records
+Role:   Customer
+Screen: /c/*
+Given   Another customer of the same vendor has orders and pauses
+When    I (or a changed app) try to read them
+Then    The server refuses. I can read only records that carry my own user id.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (ownRecord); tests/rules/firestore.test.ts
+
+AC-07-020  A failed read does not block the screen
+Role:   Customer
+Screen: /c/home
+Given   A vendor's data cannot be read (offline with nothing saved, or unlinked)
+When    The page loads
+Then    That data counts as empty. The screen does not keep loading.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/data.ts
+
+--- Home: today and All vendors summary ---
+
+AC-07-021  Today card with one vendor
+Role:   Customer
+Screen: /c/home
+Given   I have 1 vendor
+When    I open Home
+Then    A 'Today' card shows the vendor name, today's item names and a status. The row cannot be tapped.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+AC-07-022  All vendors summary with two or more vendors
+Role:   Customer
+Screen: /c/home
+Given   I have 2 or more vendors
+When    I open Home
+Then    - The card is titled 'All vendors · today' with one row per vendor, in switcher order.
+        - Each row shows the vendor name, items, today's status and '{Mon} so far {amount}'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx; brief section 6
+
+AC-07-023  Tapping a vendor row switches vendor
+Role:   Customer
+Screen: /c/home
+Given   The All vendors summary is shown
+When    I tap a vendor's row
+Then    That vendor is picked and the rest of Home changes to it.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+AC-07-024  No combined total across vendors
+Role:   Customer
+Screen: /c/home
+Given   Vendor A month so far is ₹605 and vendor B is ₹300
+When    I read the summary
+Then    Each amount is on its own row. No total of ₹905 is shown anywhere.
+Status: BUILT, unit tested
+Source: shared/src/vendors.ts (allVendorsSummary); shared/src/vendors.test.ts; brief section 6
+
+AC-07-025  Delivered status
+Role:   Customer
+Screen: /c/home
+Given   The vendor marked today's delivery delivered
+When    I open Home
+Then    The chip says 'Delivered {time}' (for example 'Delivered 6:42 AM'), or 'Delivered' if there is no time.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx; shared/src/vendors.ts (todayStatus)
+
+AC-07-026  Not delivered status with reason
+Role:   Customer
+Screen: /c/home
+Given   The vendor marked today not delivered with reason 'Door locked'
+When    I open Home
+Then    The chip says 'Not delivered' and the reason is shown under the vendor name.
+Status: BUILT, unit tested
+Source: app/src/features/customer/HomePage.tsx; shared/src/vendors.test.ts
+
+AC-07-027  Skipped status
+Role:   Customer
+Screen: /c/home
+Given   Today is marked skipped, or there is no delivery record yet and today is scheduled but paused, skipped by
+        me or a holiday
+When    I open Home
+Then    The chip says 'Skipped'.
+Status: BUILT, unit tested
+Source: shared/src/vendors.ts; shared/src/vendors.test.ts
+
+AC-07-028  Pending status
+Role:   Customer
+Screen: /c/home
+Given   Today has a pending delivery record, or no record but today is a scheduled day
+When    I open Home
+Then    The chip says 'Pending'.
+Status: BUILT, unit tested
+Source: shared/src/vendors.ts; shared/src/vendors.test.ts
+
+AC-07-029  No delivery status
+Role:   Customer
+Screen: /c/home
+Given   There is no delivery record and today is not a scheduled day
+When    I open Home
+Then    The row says 'No delivery'.
+Status: BUILT, unit tested
+Source: shared/src/vendors.ts; shared/src/vendors.test.ts
+
+--- Home: month so far ---
+
+AC-07-030  Month so far amount
+Role:   Customer
+Screen: /c/home
+Given   Milk rate is ₹30.25 per pack and I received 3 packs on delivered days this month
+When    I open Home
+Then    - The '{Month} so far' card shows ₹91 (₹90.75 rounded once to the rupee).
+        - Only delivered days up to today count. Skipped, not delivered, future and other-month days add nothing.
+Status: BUILT, unit tested
+Source: shared/src/vendors.ts (monthToDate); shared/src/vendors.test.ts
+
+AC-07-031  Partial delivery and rate of the day
+Role:   Customer
+Screen: /c/home
+Given   2 packs were planned but 1 was delivered, at ₹30 per pack
+When    I open Home
+Then    That day adds ₹30. Each day uses the rate valid on that date.
+Status: BUILT, unit tested
+Source: shared/src/vendors.ts; shared/src/vendors.test.ts; shared/src/rates.ts
+
+AC-07-032  Month card counts
+Role:   Customer
+Screen: /c/home
+Given   12 days were delivered and 2 skipped with this vendor
+When    I open Home
+Then    - The card says '12 days delivered · 2 skipped · {vendor} only'.
+        - The skipped part is hidden when the count is 0.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+AC-07-033  Month amount is marked as an estimate
+Role:   Customer
+Screen: /c/home
+Given   All delivered items have a rate
+When    I read the month card
+Then    It says 'An estimate from delivered days. Your bill is sent by the vendor.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+AC-07-034  Items without a rate
+Role:   Customer
+Screen: /c/home
+Given   A delivered item had no rate on its day
+When    I read the month card
+Then    - The item is left out of the amount.
+        - The note says '(some items have no rate yet)', and the All vendors row says '(some items not priced)'.
+Status: BUILT, unit tested
+Source: app/src/features/customer/HomePage.tsx; shared/src/vendors.test.ts
+
+AC-07-035  Pay button on the month card
+Role:   Customer
+Screen: /c/home
+Given   A vendor is picked
+When    I tap 'Pay {vendor} now'
+Then    The Pay page of that vendor opens (see file 09).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+--- Home: links and layout ---
+
+AC-07-036  Link to pause
+Role:   Customer
+Screen: /c/home
+Given   A vendor is picked
+When    I tap 'Pause delivery for a date range'
+Then    The Pause page opens for that vendor.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+AC-07-037  Link to change order
+Role:   Customer
+Screen: /c/home
+Given   A vendor is picked
+When    I tap 'Change my order or order once'
+Then    The Change my order page opens for that vendor.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+AC-07-038  Home order on phone and desktop
+Role:   Customer
+Screen: /c/home
+Given   I open Home
+When    The screen is under 1200 px, or 1200 px and more
+Then    - Phone: today summary, switcher, offers, tomorrow, change order, pause, month so far.
+        - Desktop: offers across the top, today and month on the left, tomorrow, change order and pause on the
+          right.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+--- Home: tomorrow's order ---
+
+AC-07-039  Tomorrow card loading
+Role:   Customer
+Screen: /c/home
+Given   The vendor's data is not all loaded
+When    I open Home
+Then    A grey loading block is shown (label 'Loading tomorrow').
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+AC-07-040  No regular order
+Role:   Customer
+Screen: /c/home
+Given   The vendor has not set a plan for me
+When    I open Home
+Then    The card says '{vendor} has not set up a regular order for you yet. Ask them to add one.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+AC-07-041  Tomorrow card content
+Role:   Customer
+Screen: /c/home
+Given   I have a plan of Milk 1 L daily and changes are open
+When    I open Home
+Then    - Title is 'Tomorrow, {weekday date}', for example 'Tomorrow, Fri 25'.
+        - Each item shows its name, 'Usual: 1 L daily' and a stepper.
+        - The top right says 'Until {cutoff time}', for example 'Until 9:00 PM'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx; app/src/components/app/TomorrowCard.tsx
+
+AC-07-042  Usual text follows the schedule
+Role:   Customer
+Screen: /c/home
+Given   My plan is alternate days, weekdays or Sundays
+When    I read the card
+Then    The usual text ends with 'on alternate days', 'on weekdays' or 'on Sundays' ('daily' for a daily plan).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/plan.ts
+
+AC-07-043  Latest started plan is used
+Role:   Customer
+Screen: /c/home
+Given   I have a plan from 1 Dec (1 L) and a plan from 20 Dec (2 L)
+When    I look at 25 Dec
+Then    The 2 L plan is used. A plan that starts after the day is not used.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/plan.ts (planOn)
+
+AC-07-044  Change quantity for tomorrow
+Role:   Customer
+Screen: /c/home
+Given   Changes are open
+When    I press + or - on an item
+Then    - The quantity changes by one pack size (for a 500 ml pack: 0.5 L).
+        - It is saved at once for tomorrow only. There is no Save button.
+        - The note says 'Saved. Different from your regular order.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx; app/src/features/customer/data.ts (saveDayChange)
+
+AC-07-045  Quantity limits for tomorrow
+Role:   Customer
+Screen: /c/home
+Given   The pack size is 1 L
+When    I keep pressing - or +
+Then    The lowest is 0 and the highest is 20 packs (20 L). The button is disabled at the limit.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/TomorrowCard.tsx; app/src/components/app/QuantityStepper.tsx
+
+AC-07-046  Zero quantity on all items
+Role:   Customer
+Screen: /c/home
+Given   Changes are open
+When    I set every item to 0
+Then    The change is saved. When the delivery list applies it, a zero item is removed and a day with no items is
+        skipped.
+Status: BUILT, unit tested
+Source: shared/src/orders.ts (applyOrderChange); shared/src/shared.test.ts
+
+AC-07-047  Back to the usual quantity
+Role:   Customer
+Screen: /c/home
+Given   I changed tomorrow from 1 L to 2 L
+When    I set it back to 1 L and skip is off
+Then    - The saved change is removed.
+        - The note says 'Saved. Same as your regular order.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/data.ts; app/src/features/customer/HomePage.tsx
+
+AC-07-048  Skip tomorrow
+Role:   Customer
+Screen: /c/home
+Given   Changes are open
+When    I turn on the skip switch
+Then    - The switch label is 'No {item} tomorrow' with one item, else 'Skip tomorrow's delivery'.
+        - Steppers are greyed and disabled.
+        - The note says 'Saved. Skipped: you will not be billed for tomorrow.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+AC-07-049  Undo a skip
+Role:   Customer
+Screen: /c/home
+Given   Tomorrow is skipped and changes are open
+When    I turn the skip switch off
+Then    The day is delivered again. If quantities equal the usual, the saved change is removed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx; app/src/features/customer/data.ts
+
+AC-07-050  Paused day
+Role:   Customer
+Screen: /c/home
+Given   Tomorrow is inside one of my pauses
+When    I open Home
+Then    The card shows only 'Your delivery is paused for this day. It is not billed.' There are no steppers.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+AC-07-051  Vendor holiday tomorrow
+Role:   Customer
+Screen: /c/home
+Given   The vendor marked a holiday for everything tomorrow
+When    I open Home
+Then    The card says '{vendor} has a holiday tomorrow. Nothing is delivered or billed.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx; shared/src/holidays.ts
+
+AC-07-052  Out of stock tomorrow (whole day)
+Role:   Customer
+Screen: /c/home
+Given   The vendor marked the whole day out of stock
+When    I open Home
+Then    The card says '{vendor} has marked your items out of stock tomorrow. Nothing is delivered or billed.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx; app/src/features/customer/plan.ts
+
+AC-07-053  All my items out of stock one by one
+Role:   Customer
+Screen: /c/home
+Given   Each item in my plan is marked out of stock or holiday for tomorrow
+When    I open Home
+Then    As built, the card says '{vendor} has not set up a regular order for you yet. Ask them to add one.' (the
+        out-of-stock message is not reached).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx; app/src/features/customer/plan.ts
+
+AC-07-054  One item out of stock
+Role:   Customer
+Screen: /c/home
+Given   My plan has Milk and Curd and Curd is out of stock tomorrow
+When    I open Home
+Then    Only Milk is shown with a stepper. Curd is left out.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/plan.ts; shared/src/holidays.ts
+
+AC-07-055  Not scheduled tomorrow
+Role:   Customer
+Screen: /c/home
+Given   Tomorrow is not my schedule day or not a vendor delivery day
+When    I open Home
+Then    The card says 'No delivery from {vendor} tomorrow, as per your regular schedule.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx; shared/src/schedule.ts
+
+AC-07-056  Offline change to tomorrow
+Role:   Customer
+Screen: /c/home
+Given   I have no network
+When    I open Home or change tomorrow
+Then    The note says 'You are offline. This change is saved on your phone and will reach the vendor when you are
+        back online.' (shown whenever offline, even before a change).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+--- Cutoff and contacting the vendor ---
+
+AC-07-057  Default cutoff
+Role:   Customer
+Screen: /c/home
+Given   The vendor's profile has no cutoff setting
+When    I change a day
+Then    Changes close at 9:00 PM India time the night before.
+Status: BUILT, unit tested
+Source: shared/src/orders.ts (DEFAULT_CUTOFF); shared/src/step5.test.ts
+
+AC-07-058  Night-before cutoff
+Role:   Customer
+Screen: /c/home
+Given   Cutoff is 9:00 PM the night before
+When    It is 24 Dec 8:59 PM or 9:00 PM and the day is 25 Dec
+Then    - At 8:59 PM I can change 25 Dec.
+        - From 9:00 PM it is closed. India time is used whatever my phone timezone.
+Status: BUILT, unit tested
+Source: shared/src/orders.ts (cutoffAt); shared/src/step5.test.ts
+
+AC-07-059  Same-day cutoff
+Role:   Customer
+Screen: /c/order, /c/pause
+Given   Cutoff is 6:00 AM on the same day
+When    It is 25 Dec 5:00 AM
+Then    25 Dec can still be changed on the order and pause pages. The Home card still shows only tomorrow.
+Status: BUILT, unit tested
+Source: shared/src/orders.ts; shared/src/shared.test.ts; app/src/features/customer/HomePage.tsx
+
+AC-07-060  Screen locks without reload
+Role:   Customer
+Screen: /c/home
+Given   Home is open before the cutoff
+When    The cutoff time passes
+Then    Within 30 seconds (or when I return to the app) the card locks by itself.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CustomerLayout.tsx
+
+AC-07-061  Locked card after cutoff
+Role:   Customer
+Screen: /c/home
+Given   The cutoff for tomorrow has passed
+When    I open Home
+Then    - A lock icon and 'Closed at {time}' are shown.
+        - Steppers and skip cannot be used.
+        - Text: 'Changes closed at {time}. To change tomorrow, contact {vendor}.'
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/TomorrowCard.tsx; app/src/features/customer/HomePage.tsx
+
+AC-07-062  Call button after cutoff
+Role:   Customer
+Screen: /c/home
+Given   The card is locked and the vendor has a phone number
+When    I tap 'Call {vendor}'
+Then    My phone dialler opens with that number. Without a phone number the button is not shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/HomePage.tsx
+
+AC-07-063  Server refuses a late change
+Role:   Customer
+Screen: /c/home
+Given   The cutoff has passed (even if my phone clock is wrong)
+When    A change for that day reaches the server
+Then    - It is refused by the server.
+        - I see 'Changes for tomorrow are closed (9:00 PM). Please call the vendor.' The call part shows only if
+          the vendor has a phone.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (cutoffOpen); tests/rules/firestore.test.ts
+
+AC-07-064  Delete of a change after cutoff is refused
+Role:   Customer
+Screen: /c/home
+Given   I changed tomorrow and the cutoff has now passed
+When    The app tries to remove the change
+Then    The server refuses, so my change stays.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (orderChanges); tests/rules/firestore.test.ts
+
+AC-07-065  Only my own change can be written
+Role:   Customer
+Screen: /c/home
+Given   I am linked to the vendor
+When    A changed app tries to write a change for another customer, a wrong id or extra fields
+Then    The server refuses it.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (orderChanges); tests/rules/firestore.test.ts
+
+--- Pause delivery ---
+
+AC-07-066  Pause page and default dates
+Role:   Customer
+Screen: /c/pause
+Given   The first day I can still change is 25 Dec
+When    I open Pause delivery
+Then    - Title 'Pause delivery', text 'Going away? Deliveries resume on their own.' and the vendor name.
+        - From is 25 Dec and To is 27 Dec (first open day plus 2).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/PausePage.tsx
+
+AC-07-067  Date fields
+Role:   Customer
+Screen: /c/pause
+Given   I am on the Pause page
+When    I pick dates
+Then    - From cannot be picked before the first open day. To cannot be before From.
+        - If I move From past To, To becomes the same as From.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/PausePage.tsx
+
+AC-07-068  Days skipped message
+Role:   Customer
+Screen: /c/pause
+Given   From is 24 Dec and To is 29 Dec
+When    I read the message
+Then    '6 days skipped. Delivery resumes Wed 30 Dec. These days are not billed.' Both end days count.
+Status: BUILT, unit tested
+Source: app/src/features/customer/PausePage.tsx; shared/src/vendors.test.ts
+
+AC-07-069  90 day limit
+Role:   Customer
+Screen: /c/pause
+Given   The range is 91 days or more
+When    I pick it
+Then    - A red message says 'A pause can be at most 90 days.'
+        - 'Confirm pause' is disabled. 90 days is allowed.
+Status: BUILT, unit tested
+Source: app/src/features/customer/PausePage.tsx; shared/src/vendors.test.ts
+
+AC-07-070  90 day limit on the server
+Role:   Customer
+Screen: /c/pause
+Given   A changed app sends a 91 day or a backwards pause
+When    The server receives it
+Then    It is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (pauses); tests/rules/firestore.test.ts
+
+AC-07-071  Overlap with an existing pause
+Role:   Customer
+Screen: /c/pause
+Given   I already have a pause that partly overlaps the new range
+When    I pick the new dates
+Then    - It says 'This overlaps a pause you already have. Overlapping days are skipped once and not billed.'
+        - With Pause all on, it names the vendors. I can still confirm.
+Status: BUILT, unit tested
+Source: app/src/features/customer/PausePage.tsx; shared/src/vendors.test.ts
+
+AC-07-072  Range already paused
+Role:   Customer
+Screen: /c/pause
+Given   An existing pause already covers the whole new range
+When    I pick those dates
+Then    - It says 'Already paused for these dates: {vendor}.'
+        - Nothing is written for that vendor. With no other vendor to write, 'Confirm pause' is disabled.
+Status: BUILT, unit tested
+Source: app/src/features/customer/PausePage.tsx; shared/src/vendors.test.ts
+
+AC-07-073  Cutoff passed for the first day
+Role:   Customer
+Screen: /c/pause
+Given   The first day's cutoff has passed for the vendor
+When    I pick that From date
+Then    - A red message says '{vendor} (closed at 9:00 PM): changes for {date} are closed. Pick a later start date
+        or contact the vendor.'
+        - 'Confirm pause' is disabled if no vendor is left.
+Status: BUILT, unit tested
+Source: app/src/features/customer/PausePage.tsx; shared/src/vendors.test.ts
+
+AC-07-074  Confirm a pause
+Role:   Customer
+Screen: /c/pause
+Given   The range is valid and I am online
+When    I tap 'Confirm pause'
+Then    One pause is saved for this vendor, I see 'Pause saved' and go back to Home.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/PausePage.tsx; app/src/features/customer/data.ts (createPause)
+
+AC-07-075  Pause saved while offline
+Role:   Customer
+Screen: /c/pause
+Given   I have no network
+When    I tap 'Confirm pause'
+Then    I see 'Pause saved on your phone. It will reach the vendor when you are online.' and go back to Home. A
+        later server refusal shows no message.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/PausePage.tsx
+
+AC-07-076  Pause refused by the server
+Role:   Customer
+Screen: /c/pause
+Given   I am online and the server refuses the pause
+When    I tap 'Confirm pause'
+Then    I see 'Could not pause {vendor}. Its cutoff may have passed.' and stay on the page.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/PausePage.tsx
+
+AC-07-077  Pause all option
+Role:   Customer
+Screen: /c/pause
+Given   I have 2 or more vendors
+When    I open the page
+Then    - A switch 'Pause all my vendors too' with 'Creates a separate pause for each vendor' is shown, off by
+        default.
+        - With 1 vendor the switch is not shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/PausePage.tsx; brief section 6
+
+AC-07-078  Pause all preview list
+Role:   Customer
+Screen: /c/pause
+Given   I turn Pause all on
+When    I look at the list
+Then    - Each vendor is listed with '{d} to {d MMM}'.
+        - A vendor past its cutoff shows 'cutoff passed'. One already paused shows 'already paused'. A bad range
+          shows 'pick dates'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/PausePage.tsx
+
+AC-07-079  Pause all makes one pause per vendor
+Role:   Customer
+Screen: /c/pause
+Given   Vendors A and B are both open
+When    I confirm with Pause all on
+Then    Two separate pauses are saved, one in each vendor's records, each with my customer id at that vendor.
+Status: BUILT, unit tested
+Source: shared/src/vendors.ts (planPauses); shared/src/vendors.test.ts; tests/rules/firestore.test.ts
+
+AC-07-080  Pause all when one vendor is closed
+Role:   Customer
+Screen: /c/pause
+Given   At 7:00 PM vendor A closes at 9:00 PM and vendor B closed at 6:00 PM
+When    I pause from tomorrow with Pause all on
+Then    - Only A is paused.
+        - The message names B and says 'The others are paused; pick a later start date for these or contact the
+          vendor.'
+Status: BUILT, unit tested
+Source: app/src/features/customer/PausePage.tsx; shared/src/vendors.test.ts
+
+AC-07-081  Retrying a pause does not double it
+Role:   Customer
+Screen: /c/pause
+Given   A pause for the same dates was saved
+When    The same pause is saved again
+Then    It uses the same id, so there is still only one pause per vendor.
+Status: BUILT, unit tested
+Source: shared/src/vendors.ts (pauseId); shared/src/vendors.test.ts
+
+AC-07-082  List of my pauses
+Role:   Customer
+Screen: /c/pause
+Given   I have pauses that end today or later with this vendor
+When    I open the page
+Then    - 'Your pauses with {vendor}' lists them in start date order as 'Thu 24 Dec to Tue 29 Dec'.
+        - A pause made by the vendor also shows 'set by vendor'. Past pauses are not listed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/PausePage.tsx
+
+AC-07-083  Cancel a pause before it starts
+Role:   Customer
+Screen: /c/pause
+Given   My own pause starts on a day whose cutoff has not passed
+When    I tap 'Cancel' on it
+Then    The pause is removed, with no confirm question.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/PausePage.tsx; app/src/features/customer/data.ts (cancelPause)
+
+AC-07-084  Cannot cancel a started or vendor pause
+Role:   Customer
+Screen: /c/pause
+Given   The pause has started, its first day is past cutoff, or the vendor set it
+When    I look at the list
+Then    There is no Cancel button, and the server also refuses a delete.
+Status: BUILT, rules test written but never run
+Source: app/src/features/customer/PausePage.tsx; firestore.rules (pauses); tests/rules/firestore.test.ts
+
+AC-07-085  Cancel fails
+Role:   Customer
+Screen: /c/pause
+Given   The server refuses the cancel
+When    I tap 'Cancel'
+Then    I see 'Could not cancel the pause.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/PausePage.tsx
+
+--- Change my order: regular plan from a date ---
+
+AC-07-086  Regular plan section
+Role:   Customer
+Screen: /c/order
+Given   I have a plan
+When    I open Change my order
+Then    - 'Regular plan' with 'Changes your regular order from a date you choose'.
+        - Each item shows 'Now {quantity}' and a stepper. 'Starting from' is the first open day.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx
+
+AC-07-087  Plan section with no plan
+Role:   Customer
+Screen: /c/order
+Given   I have no plan that starts on or before the first open day
+When    I open the page
+Then    It says '{vendor} has not set up a regular order for you yet. Ask them to add one.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx
+
+AC-07-088  Plan quantity limits
+Role:   Customer
+Screen: /c/order
+Given   A pack is 500 ml
+When    I use the stepper
+Then    From 0 to 20 packs (0 to 10 L), in steps of 0.5 L.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx
+
+AC-07-089  Save button is enabled only for a real change
+Role:   Customer
+Screen: /c/order
+Given   The plan section is shown
+When    Nothing is changed, every item is 0, or the start date is closed
+Then    'Save new plan' is disabled.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx
+
+AC-07-090  Save a new plan
+Role:   Customer
+Screen: /c/order
+Given   I changed 1 L to 2 L, start date 1 Jan
+When    I tap 'Save new plan'
+Then    - A new plan is saved from 1 Jan with the same schedule (daily etc.). Items set to 0 are left out.
+        - I see 'New plan saved from Fri 1 Jan'. Older days and earlier plans do not change.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx; app/src/features/customer/data.ts (savePlanChange); brief section
+        6
+
+AC-07-091  Schedule days cannot be changed here
+Role:   Customer
+Screen: /c/order
+Given   My plan is on weekdays
+When    I change the plan
+Then    I can change only quantities. The schedule stays 'weekdays'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/data.ts (savePlanChange)
+
+AC-07-092  Start date past cutoff
+Role:   Customer
+Screen: /c/order
+Given   The chosen start date is closed
+When    I pick it
+Then    An error says 'Changes for {date} closed at {time}. Pick a later date or call the vendor.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx
+
+AC-07-093  Plan saved offline
+Role:   Customer
+Screen: /c/order
+Given   I have no network
+When    I tap 'Save new plan'
+Then    I see 'Saved on your phone. It will reach the vendor when you are online.' If the server later refuses it,
+        I see the closed message.
+Status: BUILT, unit tested
+Source: app/src/features/customer/OrderPage.tsx; app/src/lib/offline-write.ts; app/src/lib/offline-write.test.ts
+
+AC-07-094  Server checks a plan change
+Role:   Customer
+Screen: /c/order
+Given   A changed app sends a closed date, a wrong id, no items, an unknown schedule, extra fields or another
+        customer's id
+When    The server receives it
+Then    It is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (plans); tests/rules/firestore.test.ts
+
+AC-07-095  Upcoming plan changes are listed
+Role:   Customer
+Screen: /c/order
+Given   I saved a plan that starts after today
+When    I open the page
+Then    A line 'New plan from {date}' is shown, with 'Cancel' while that date is still open.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx
+
+AC-07-096  Cancel a future plan
+Role:   Customer
+Screen: /c/order
+Given   My plan change has not passed its cutoff
+When    I tap 'Cancel'
+Then    It is removed at once. I cannot delete a plan the vendor wrote.
+Status: BUILT, rules test written but never run
+Source: app/src/features/customer/OrderPage.tsx; firestore.rules (plans); tests/rules/firestore.test.ts
+
+--- One-time order ---
+
+AC-07-097  Only on-demand items can be ordered once
+Role:   Customer
+Screen: /c/order
+Given   The vendor has active items marked on-demand with a pack size
+When    I open the One-time order section
+Then    - The text says 'For items you order now and then, up to 20 packs a time'.
+        - Only those items are listed. An item list appears if there are 2 or more; a pack list if the item has 2
+          or more packs.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx
+
+AC-07-098  No on-demand items
+Role:   Customer
+Screen: /c/order
+Given   The vendor has no active on-demand item
+When    I open the page
+Then    It says '{vendor} has no items you can order once yet.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx
+
+AC-07-099  Price and total
+Role:   Customer
+Screen: /c/order
+Given   Ghee 500 g costs ₹400 on the chosen day
+When    I set 2 packs
+Then    - It shows '₹400 each' and 'Adds to {month} bill' with ₹800.
+        - With no rate it shows 'Price set by the vendor' and '-'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx
+
+AC-07-100  Packs and date limits
+Role:   Customer
+Screen: /c/order
+Given   I am ordering once
+When    I choose packs and 'Deliver on'
+Then    Packs are 1 to 20 (default 1). The date cannot be before the first open day (the default).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx
+
+AC-07-101  Place a one-time order
+Role:   Customer
+Screen: /c/order
+Given   The date is open
+When    I tap 'Place order'
+Then    The order is saved and I see 'Ordered for {date}'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx; app/src/features/customer/data.ts (placeOneTimeOrder)
+
+AC-07-102  Ordering the same thing again replaces the packs
+Role:   Customer
+Screen: /c/order
+Given   I ordered 1 pack of ghee 500 g for 28 Dec
+When    I order 3 packs of the same for 28 Dec
+Then    There is one order of 3 packs, not 4.
+Status: BUILT, rules test written but never run
+Source: app/src/features/customer/data.ts; tests/rules/firestore.test.ts
+
+AC-07-103  Order date past cutoff
+Role:   Customer
+Screen: /c/order
+Given   The chosen date is closed
+When    I pick it
+Then    An error says 'Orders for {date} closed at {time}.' and 'Place order' is disabled.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx
+
+AC-07-104  Server checks a one-time order
+Role:   Customer
+Screen: /c/order
+Given   A changed app sends 0 or 21 packs, a closed date or another customer's id
+When    The server receives it
+Then    It is refused.
+Status: BUILT, rules test written but never run
+Source: firestore.rules (oneTimeOrders); tests/rules/firestore.test.ts
+
+AC-07-105  One-time order offline
+Role:   Customer
+Screen: /c/order
+Given   I have no network
+When    I tap 'Place order'
+Then    I see 'Saved on your phone. It will reach the vendor when you are online.'
+Status: BUILT, unit tested
+Source: app/src/features/customer/OrderPage.tsx; app/src/lib/offline-write.test.ts
+
+AC-07-106  My one-time orders list
+Role:   Customer
+Screen: /c/order
+Given   I have orders for today or later
+When    I open the page
+Then    They are listed by date as '{date} · {packs} × {item} {pack}'. Past orders are not listed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx; app/src/features/customer/data.ts
+
+AC-07-107  Cancel a one-time order
+Role:   Customer
+Screen: /c/order
+Given   The order's date is still open
+When    I tap the X button ('Cancel this order')
+Then    The order is removed. After the cutoff there is no X button.
+Status: BUILT, rules test written but never run
+Source: app/src/features/customer/OrderPage.tsx; tests/rules/firestore.test.ts
+
+AC-07-108  One-time order on a day the vendor does not deliver
+Role:   Customer
+Screen: /c/order
+Given   The vendor does not deliver on Sundays
+When    I order for a Sunday
+Then    The app accepts it, but it is not added to any delivery list.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx; docs/LATER.md item 36
+
+--- Contact vendor ---
+
+AC-07-109  Note about locked orders
+Role:   Customer
+Screen: /c/order
+Given   I am on the page
+When    I read the bottom
+Then    'Orders after {cutoff time} the night before are locked. Use Contact vendor.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx
+
+AC-07-110  Call and WhatsApp buttons
+Role:   Customer
+Screen: /c/order
+Given   The vendor has a phone number
+When    I tap 'Call' or 'WhatsApp'
+Then    - Call opens the dialler.
+        - WhatsApp opens a chat with 'Hello {vendor}, I would like to change my order.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx; app/src/features/setup/share.ts
+
+AC-07-111  Vendor has no phone number
+Role:   Customer
+Screen: /c/order
+Given   The vendor has no phone
+When    I look at the buttons
+Then    Call and WhatsApp are greyed and do nothing.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/OrderPage.tsx
+
+--- Calendar ---
+
+AC-07-112  Month view
+Role:   Customer
+Screen: /c/calendar
+Given   I open Calendar
+When    The page loads
+Then    - The current month is shown, Monday first, with a legend: Delivered, Skipped, Not delivered.
+        - Today is selected and shown in a day panel.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CalendarPage.tsx; app/src/components/app/CalendarMonth.tsx
+
+AC-07-113  Day colours
+Role:   Customer
+Screen: /c/calendar
+Given   The month has delivery records
+When    I look at the grid
+Then    Delivered days are green with a tick, skipped amber with a minus, not delivered red with a cross. Pending
+        and empty days have no colour.
+Status: BUILT, not tested with a real account
+Source: app/src/components/app/CalendarMonth.tsx; app/src/features/customer/CalendarPage.tsx
+
+AC-07-114  Future skips and pauses
+Role:   Customer
+Screen: /c/calendar
+Given   Today or a later day this month is skipped, paused or a holiday and has no record
+When    I look at the grid
+Then    It is shown as Skipped.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CalendarPage.tsx
+
+AC-07-115  Previous and next month
+Role:   Customer
+Screen: /c/calendar
+Given   I am on the current month
+When    I use the arrow buttons
+Then    I can go back to any earlier month. Next is disabled on the current month.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CalendarPage.tsx
+
+AC-07-116  Select a day
+Role:   Customer
+Screen: /c/calendar
+Given   The grid is shown
+When    I tap a day
+Then    It gets a dark outline and the panel shows '{weekday d MMM}', a status chip and details.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CalendarPage.tsx
+
+AC-07-117  Detail for a recorded day
+Role:   Customer
+Screen: /c/calendar
+Given   The day has a record
+When    I select it
+Then    The panel shows items and quantities (delivered quantity if it differs) and 'Extra: …' for extra items.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CalendarPage.tsx
+
+AC-07-118  Detail for not delivered
+Role:   Customer
+Screen: /c/calendar
+Given   The day is not delivered with reason 'Door locked'
+When    I select it
+Then    It shows '… · not delivered' and 'Reason from vendor: door locked. You were not charged.' (or 'not given').
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CalendarPage.tsx
+
+AC-07-119  Detail for skipped days
+Role:   Customer
+Screen: /c/calendar
+Given   The day is skipped
+When    I select it
+Then    - The text is one of: '{vendor} had a holiday. You were not charged.', 'The items were out of stock. You
+        were not charged.',
+        - 'Your delivery was paused. You were not charged.' or 'You skipped this day. You were not charged.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CalendarPage.tsx
+
+AC-07-120  Detail for a coming day
+Role:   Customer
+Screen: /c/calendar
+Given   A scheduled day today or later has no record yet
+When    I select it
+Then    - It shows the items with a 'Pending' chip, or a 'Skipped' chip with 'Out of stock. You will not be
+        charged.',
+        - 'Holiday. You will not be charged.', 'Paused. You will not be charged.' or 'You skipped this day. You
+          will not be charged.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CalendarPage.tsx
+
+AC-07-121  Day with no delivery
+Role:   Customer
+Screen: /c/calendar
+Given   The day has no record and is past or not scheduled
+When    I select it
+Then    'No delivery from {vendor} on this day.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CalendarPage.tsx
+
+AC-07-122  Detail after changing month
+Role:   Customer
+Screen: /c/calendar
+Given   Today is 24 Dec
+When    I go to November and tap no day
+Then    As built, the panel still shows today's date (24 Dec), worked out from the plan because only November
+        records are loaded.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CalendarPage.tsx
+
+AC-07-123  Calendar data loading
+Role:   Customer
+Screen: /c/calendar
+Given   Records are still loading
+When    I open the page
+Then    The day panel is marked busy; days get colours when data arrives.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/CalendarPage.tsx
+
+--- Bills tab ---
+
+AC-07-124  Total payable for one vendor
+Role:   Customer
+Screen: /c/bills
+Given   The vendor's dues cache says I owe ₹1,860
+When    I open Bills
+Then    - 'Total payable to {vendor}' shows ₹1,860.
+        - A grey block shows while loading. Other vendors' money is not included.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/BillsPage.tsx; app/src/features/customer/pay.ts (useMyDues)
+
+AC-07-125  Dues cannot be loaded
+Role:   Customer
+Screen: /c/bills
+Given   The read fails
+When    I open Bills
+Then    'Could not load your dues. Check your connection.' is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/BillsPage.tsx
+
+AC-07-126  Paid in advance
+Role:   Customer
+Screen: /c/bills
+Given   My balance is minus ₹200
+When    I open Bills
+Then    The big amount shows ₹0 and a note '₹200 paid in advance.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/BillsPage.tsx
+
+AC-07-127  Payments waiting
+Role:   Customer
+Screen: /c/bills
+Given   I sent a payment claim that is not confirmed yet
+When    I open Bills
+Then    It says '{amount} you sent is waiting for {vendor} to confirm.' The total does not go down until confirmed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/BillsPage.tsx; shared/src/payments.ts
+
+AC-07-128  Pay now and I have paid buttons
+Role:   Customer
+Screen: /c/bills
+Given   I am on Bills
+When    I tap 'Pay now' or 'I have paid'
+Then    The Pay page or the 'I have paid' sheet opens. Their rules are in file 09.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/BillsPage.tsx
+
+AC-07-129  Previous plus this month line
+Role:   Customer
+Screen: /c/bills
+Given   Older unpaid dues are ₹1,440 and the last closed month December adds ₹900
+When    I read the card
+Then    'Previous unpaid ₹1,440 + December ₹900' (shown only when there are older dues).
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/BillsPage.tsx
+
+AC-07-130  Note about closed months
+Role:   Customer
+Screen: /c/bills
+Given   I am on Bills
+When    I read the card
+Then    'Includes bills {vendor} has closed. This month's deliveries are added when they close the month.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/BillsPage.tsx
+
+AC-07-131  Previous unpaid dues list
+Role:   Customer
+Screen: /c/bills
+Given   I have unpaid older months
+When    I open Bills
+Then    - 'Previous unpaid dues', 'Month by month, oldest first'.
+        - Each month shows '{billed} billed, {paid} paid' or 'Nothing paid yet', the amount due, then 'Previous
+          dues total'.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/BillsPage.tsx; shared/src/bill.ts
+
+AC-07-132  Latest closed month lines
+Role:   Customer
+Screen: /c/bills
+Given   A month is closed and billed
+When    I open Bills
+Then    - '{Month year} charges' lists each item with packs, days, rate and amount, then '{Month} total'.
+        - Only the latest closed month is shown.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/BillsPage.tsx; shared/src/bill.ts (billLineText)
+
+AC-07-133  Skipped days, other charges and advance
+Role:   Customer
+Screen: /c/bills
+Given   The bill has skipped days, extra charges or an advance
+When    I read the month section
+Then    - 'Skipped 2 days (…)' with 'Not charged'.
+        - 'Other charges' line when there are any.
+        - '{amount} paid in advance was taken off this month.' when credit was used.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/BillsPage.tsx
+
+AC-07-134  Month with no deliveries
+Role:   Customer
+Screen: /c/bills
+Given   The stored bill has no lines
+When    I read the month section
+Then    'No deliveries that month.'
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/BillsPage.tsx
+
+AC-07-135  No closed month yet
+Role:   Customer
+Screen: /c/bills
+Given   No month is closed
+When    I open Bills
+Then    No month charges section is shown. Older dues, if any, are still listed.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/BillsPage.tsx
+
+AC-07-136  My recent payments
+Role:   Customer
+Screen: /c/bills
+Given   I sent payment claims
+When    I open Bills
+Then    'Your recent payments' lists up to 5 with their status (details in file 09). With none, the list is hidden.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/BillsPage.tsx; app/src/features/customer/ClaimSheet.tsx
+
+--- Profile ---
+
+AC-07-137  Profile card
+Role:   Customer
+Screen: /c/profile
+Given   I am signed in
+When    I open Profile
+Then    It shows my initial, name and email (if I have one). There is no greeting and no vendor switcher.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/ProfilePage.tsx
+
+AC-07-138  My vendors list
+Role:   Customer
+Screen: /c/profile
+Given   I have vendors
+When    I open Profile
+Then    'My vendors' lists each with its colour dot, name and phone. Tapping the phone opens the dialler.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/ProfilePage.tsx
+
+AC-07-139  Join another vendor
+Role:   Customer
+Screen: /c/profile
+Given   I am on Profile
+When    I tap 'Join another vendor with a code'
+Then    The Join page opens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/ProfilePage.tsx
+
+AC-07-140  Appearance
+Role:   Customer
+Screen: /c/profile
+Given   I am on Profile
+When    I tap 'Appearance'
+Then    The Appearance page opens.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/ProfilePage.tsx
+
+AC-07-141  Switch role
+Role:   Customer
+Screen: /c/profile
+Given   I am on Profile
+When    I tap the switch row
+Then    - It is labelled 'Switch to my business' if I belong to a business, else 'Switch role / business'.
+        - It opens /switch.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/ProfilePage.tsx
+
+AC-07-142  Sign out
+Role:   Customer
+Screen: /c/profile
+Given   I am signed in
+When    I tap 'Sign out'
+Then    I am signed out and sent to the Welcome page. There is no confirm question.
+Status: BUILT, not tested with a real account
+Source: app/src/features/customer/ProfilePage.tsx
